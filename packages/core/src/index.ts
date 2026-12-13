@@ -26,3 +26,4 @@ export * from "./bulk";
 export * from "./assets";
 export * from "./broker/mf-report";
 export * from "./broker/report-statements";
+export * from "./bank-pdf";

@@ -36,9 +36,9 @@ describe("bulk upload", () => {
 
 describe("JSON and table input", () => {
   const cols: BulkColumn[] = [
-    { key: "date", label: "Date", type: "date", required: true },
-    { key: "amount", label: "Amount", type: "number", required: true },
-    { key: "note", label: "Note", type: "text" },
+    { key: "date", label: "Date", type: "date", required: true, example: "2025-04-01" },
+    { key: "amount", label: "Amount", type: "number", required: true, example: "100" },
+    { key: "note", label: "Note", type: "text", example: "" },
   ];
   it("reads a JSON list by column name or key", () => {
     const t = jsonToTable('[{"Date":"05-04-2026","Amount":500},{"date":"2026-04-06","amount":"1,200","note":"x"}]', cols);
