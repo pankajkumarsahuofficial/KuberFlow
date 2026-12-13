@@ -1,6 +1,6 @@
 "use client";
 
-import { parseBankTable, parseCasLines, parseMfReport, parseTradebook } from "@kuberflow/core";
+import { parseBankTable, parseCasLines, parseDividendReport, parseHoldingsStatement, parseMfReport, parseTradebook } from "@kuberflow/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,6 +19,8 @@ const PAGE: Record<ImportKind, string> = {
   depository: "/app/portfolio/statement-import",
   ais: "/app/ais",
   form16: "/app/form16",
+  holdings: "/app/portfolio/report-import",
+  dividends: "/app/portfolio/report-import",
 };
 
 interface Source {
@@ -53,20 +55,26 @@ const SOURCES: Source[] = [
     marks: ["zerodha", "zerodha_api", "zerodha_tradebook"],
   },
   {
-    name: "Groww shares",
-    what: "Holdings by API; trades from the order history report",
+    name: "Groww: share holdings (API)",
+    what: "Current share holdings with your Groww API key",
     fetch: { label: "Fetch", href: "/api/groww/sync", needs: "groww" },
-    open: { label: "Open Groww", href: "https://groww.in/" },
-    steps: "Profile → Reports → Stocks → Order history / Transactions → Download Excel.",
-    marks: ["groww", "groww_tradebook"],
+    marks: ["groww"],
   },
-  {
-    name: "Groww mutual funds",
-    what: "All your Groww fund buys and sells",
-    open: { label: "Open Groww", href: "https://groww.in/" },
-    steps: "Profile → Reports → Mutual Funds → Transactions → full period → Download Excel.",
-    marks: ["mf_report"],
-  },
+  ...(
+    [
+      ["Groww: Mutual Funds order history", "All fund buys/sells (for gains and tax)", "Transactions → Mutual Funds - Order history. Pick the full period.", ["mf_report"]],
+      ["Groww: Stocks order history", "All share trades", "Transactions → Stocks - Order history. Pick the full period.", ["groww_tradebook"]],
+      ["Groww: Mutual Funds holdings statement", "What you hold today in funds", "Holdings → Mutual Funds - Holdings statement.", ["groww_mf"]],
+      ["Groww: Stocks holdings statement", "What you hold today in shares", "Holdings → Stocks - Holdings statement.", ["groww_statement"]],
+      ["Groww: Dividend report", "Dividends received (for tax)", "Profit & Loss → Dividend report. Set From to 1 Apr of the year.", ["dividend_report"]],
+    ] as [string, string, string, string[]][]
+  ).map(([name, what, steps, marks]) => ({
+    name,
+    what,
+    open: { label: "Open Groww reports", href: "https://groww.in/user/profile/report" },
+    steps: `${steps} Click Download (Excel).`,
+    marks,
+  })),
   {
     name: "Kotak Neo",
     what: "Trades (Kotak's API needs MPIN, which Kuberflow never asks for)",
@@ -121,10 +129,12 @@ async function detect(file: File, password: string): Promise<ImportKind> {
     throw new Error("This PDF is not one Kuberflow can read. Supported PDFs: mutual fund CAS, NSDL/CDSL statement, AIS, Form 16.");
   }
   const table = await readTable(file);
+  if (parseHoldingsStatement(table).found) return "holdings";
+  if (parseDividendReport(table).found) return "dividends";
   if (parseMfReport(table).found) return "mf";
   if (parseTradebook(table, file.name).columns) return "trades";
   if (parseBankTable(table).columns) return "bank";
-  throw new Error("Could not tell what this file is. Supported: broker tradebook, mutual fund transactions, bank statement (Excel or CSV).");
+  throw new Error("Could not tell what this file is. Supported: broker tradebook or order history, mutual fund transactions, holdings statement, dividend report, bank statement (Excel or CSV).");
 }
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

@@ -261,10 +261,10 @@ export default function PortfolioPage() {
       {statements.map((st) => (
         <Card
           key={st.source}
-          title={`${st.source === "zerodha" ? "Zerodha holdings" : st.source === "upstox" ? "Upstox holdings" : st.source === "groww" ? "Groww holdings (at buy price)" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
+          title={`${st.source === "zerodha" ? "Zerodha holdings" : st.source === "upstox" ? "Upstox holdings" : st.source === "groww" ? "Groww holdings (at buy price)" : st.source === "groww_statement" ? "Groww shares (statement)" : st.source === "groww_mf" ? "Groww mutual funds" : st.source === "mf_statement" ? "Mutual fund statement" : st.source === "broker_statement" ? "Broker statement" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
         >
           <p className="mb-2 text-xs opacity-60">
-            {st.source === "zerodha" ? "Fetched from your Zerodha account." : st.source === "upstox" ? "Fetched from your Upstox account." : st.source === "groww" ? "Fetched from your Groww account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
+            {st.source === "zerodha" ? "Fetched from your Zerodha account." : st.source === "upstox" ? "Fetched from your Upstox account." : st.source === "groww" ? "Fetched from your Groww account." : st.source.endsWith("_statement") || st.source === "groww_mf" ? "From the holdings statement you imported." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
             units changed after the statement date.
           </p>
           <div className="overflow-x-auto">
