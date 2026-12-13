@@ -6,7 +6,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6 text-sm leading-6">
       <h1 className="text-2xl font-semibold">Privacy policy</h1>
-      <p className="opacity-60">Last updated: 13 December 2026</p>
+      <p className="opacity-60">Last updated: 14 December 2026</p>
       <p>
         Kuberflow is a personal finance and tax tracking app for individuals in India. This page explains what data we keep, why, and the
         choices you have, in line with the Digital Personal Data Protection Act, 2023.
@@ -16,6 +16,7 @@ export default function PrivacyPage() {
         <li>Your email address, used only to log you in.</li>
         <li>Data you add or import: accounts, expenses, payslips, Form 16 figures, trades, dividends, loans, goals and tax deductions.</li>
         <li>A short log of logins and imports, for security.</li>
+        <li>If you save your own broker API app (for example Upstox) in Settings: its key, and its secret encrypted in Supabase Vault. You can remove it any time.</li>
       </ul>
       <h2 className="text-lg font-semibold">What we never store</h2>
       <ul className="list-disc pl-5">

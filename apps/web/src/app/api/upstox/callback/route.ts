@@ -21,8 +21,6 @@ export async function GET(request: NextRequest) {
     return res;
   };
 
-  const cfg = upstoxConfig();
-  if (!cfg) return back("not-configured");
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (!code || !state || state !== request.cookies.get(STATE_COOKIE)?.value) return back("cancelled");
@@ -30,6 +28,8 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.redirect(new URL("/login", origin));
+  const cfg = await upstoxConfig(supabase);
+  if (!cfg) return back("not-configured");
 
   const tokenRes = await fetch("https://api.upstox.com/v2/login/authorization/token", {
     method: "POST",

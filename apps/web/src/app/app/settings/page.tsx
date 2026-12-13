@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
+import BrokerKeys from "@/components/broker-keys";
 
 const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "imports"];
 
@@ -57,6 +58,7 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
+      <BrokerKeys />
       <ErrorNote error={error} />
       <Card title="App PIN">
         <p className="mb-2 text-sm opacity-80">Your PIN is stored only on this phone or computer. Remove the old PIN to set a new one.</p>

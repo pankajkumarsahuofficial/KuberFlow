@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.redirect(new URL("/login", origin));
-  const cfg = upstoxConfig();
+  const cfg = await upstoxConfig(supabase);
   if (!cfg) {
     back.searchParams.set("upstox", "not-configured");
     return NextResponse.redirect(back);

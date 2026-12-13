@@ -150,7 +150,11 @@ export default function TradeImportPage() {
         <p className="text-sm opacity-80">
           Log in on Upstox&apos;s own page and Kuberflow fetches your trades for the last 3 financial years (equity, F&amp;O and mutual funds).
           Kuberflow never sees your Upstox password or PIN, and the access is used once and not saved. Run it again any time to pick up new
-          trades; duplicates are skipped.
+          trades; duplicates are skipped. First time? Save your Upstox API key in{" "}
+          <Link href="/app/settings" className="underline">
+            Settings
+          </Link>
+          .
         </p>
         {upstox && <p className="mt-2 text-sm font-medium">{upstox}</p>}
         <a href="/api/upstox/connect" className={`${btnCls} mt-3 inline-block`}>
