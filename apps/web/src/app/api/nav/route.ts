@@ -24,3 +24,13 @@ export async function POST(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }
 }
+
+/** Health check: how many funds the latest AMFI file has. */
+export async function GET() {
+  try {
+    const text = await navFile();
+    return Response.json({ funds: parseNavAll(text).size, bytes: text.length, head: text.slice(0, 120) });
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 502 });
+  }
+}
