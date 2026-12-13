@@ -127,3 +127,38 @@ export async function applyDueRecurring(): Promise<number> {
   }
   return created;
 }
+
+export interface TradeRec {
+  id: string;
+  broker: string;
+  segment: "EQ" | "FO" | "MF";
+  symbol: string;
+  isin: string | null;
+  trade_date: string;
+  side: "BUY" | "SELL";
+  qty: number;
+  price: number;
+  broker_trade_id: string | null;
+}
+
+/** All trades of the user, oldest first. Reads in pages because the API returns at most 1000 rows a call. */
+export async function listTrades(): Promise<TradeRec[]> {
+  const out: TradeRec[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from("trades")
+      .select("id,broker,segment,symbol,isin,trade_date,side,qty,price,broker_trade_id")
+      .order("trade_date")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data as TradeRec[]).map((t) => ({ ...t, qty: Number(t.qty), price: Number(t.price) })));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+/** Indian financial year of a date: "2026-05-01" -> "2026-27". */
+export function fyOf(iso: string): string {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= 4 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}

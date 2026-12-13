@@ -18,7 +18,9 @@ const tabs = [
   ["/app/accounts", "Accounts"],
   ["/app/budgets", "Budget"],
   ["/app/recurring", "Recurring"],
-  ["/app/import", "Import"],
+  ["/app/portfolio", "Portfolio"],
+  ["/app/dividends", "Dividend"],
+  ["/app/import", "Bank import"],
   ["/app/salary", "Salary"],
   ["/app/tax", "Tax"],
 ];
