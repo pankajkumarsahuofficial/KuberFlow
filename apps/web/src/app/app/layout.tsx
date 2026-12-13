@@ -15,6 +15,7 @@ async function UserEmail() {
 const tabs = [
   ["/app", "Home"],
   ["/app/money", "Expenses"],
+  ["/app/insights", "Insights"],
   ["/app/accounts", "Accounts"],
   ["/app/budgets", "Budget"],
   ["/app/recurring", "Recurring"],
