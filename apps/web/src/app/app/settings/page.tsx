@@ -6,6 +6,7 @@ import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import BrokerKeys from "@/components/broker-keys";
 import DeviceLockSettings from "@/components/device-lock-settings";
+import EmailRemindersSetting from "@/components/email-reminders-setting";
 import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
 
 const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "rebalance_steps", "assets", "insurance_policies", "imports"];
@@ -66,6 +67,7 @@ export default function SettingsPage() {
       <BrokerKeys broker="groww" />
       <ErrorNote error={error} />
       <DeviceLockSettings />
+      <EmailRemindersSetting />
       <Card title="Download your data">
         <p className="mb-2 text-sm opacity-80">All your data (entries, trades, salary, goals) in one JSON file. This is your right under the DPDP Act.</p>
         <button className={btnCls} disabled={busy} onClick={exportAll}>
