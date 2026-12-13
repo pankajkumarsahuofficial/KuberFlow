@@ -1,6 +1,6 @@
 "use client";
 
-import { parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
+import { markDuplicates, parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
@@ -51,6 +51,20 @@ export default function TradeImportPage() {
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
+  /** Saved trades in the shape the duplicate check needs. */
+  async function savedTrades() {
+    return (await listTrades()).map((t) => ({
+      broker: t.broker,
+      tradeId: t.broker_trade_id,
+      date: t.trade_date,
+      symbol: t.symbol,
+      isin: t.isin,
+      side: t.side,
+      qty: Number(t.qty),
+      price: Number(t.price),
+    }));
+  }
+
   async function onFile(file: File) {
     setError(null);
     setDone(null);
@@ -65,9 +79,8 @@ export default function TradeImportPage() {
       }
       if (parsed.broker !== "other") setBroker(parsed.broker);
       const b = parsed.broker !== "other" ? parsed.broker : broker;
-      const existing = new Set((await listTrades()).filter((t) => t.broker === b).map((t) => t.broker_trade_id));
       setSkipped(parsed.skipped);
-      setRows(parsed.rows.map((r) => ({ ...r, duplicate: existing.has(r.tradeId) })));
+      setRows(markDuplicates(parsed.rows, await savedTrades(), b));
     } catch (e) {
       setError(`Could not read the file: ${(e as Error).message}`);
     }
@@ -78,7 +91,13 @@ export default function TradeImportPage() {
     setError(null);
     try {
       const uid = await userId();
-      const fresh = rows.filter((r) => !r.duplicate);
+      // Check again just before saving, in case the same file was imported in another tab meanwhile.
+      const fresh = markDuplicates(rows, await savedTrades(), broker).filter((r) => !r.duplicate);
+      if (fresh.length === 0) {
+        setDone("Nothing new to import: all these trades are already saved.");
+        setRows([]);
+        return;
+      }
       const imp = await db()
         .from("imports")
         .insert({

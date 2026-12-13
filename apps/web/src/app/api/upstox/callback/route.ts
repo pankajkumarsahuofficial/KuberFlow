@@ -1,4 +1,4 @@
-import { mapUpstoxTrades, upstoxWindows, type UpstoxTrade } from "@kuberflow/core";
+import { mapUpstoxTrades, markDuplicates, upstoxWindows, type UpstoxTrade } from "@kuberflow/core";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
@@ -67,7 +67,24 @@ export async function GET(request: NextRequest) {
     return back("error", { reason: (e as Error).message });
   }
 
-  const { rows, skipped } = mapUpstoxTrades(all);
+  const mapped = mapUpstoxTrades(all);
+  // Skip trades already saved from a file import or an earlier connection.
+  const saved: { broker: string; broker_trade_id: string | null; trade_date: string; symbol: string; isin: string | null; side: string; qty: number; price: number }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("trades")
+      .select("broker,broker_trade_id,trade_date,symbol,isin,side,qty,price")
+      .range(from, from + 999);
+    if (error) return back("error", { reason: error.message });
+    saved.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const rows = markDuplicates(
+    mapped.rows,
+    saved.map((t) => ({ broker: t.broker, tradeId: t.broker_trade_id, date: t.trade_date, symbol: t.symbol, isin: t.isin, side: t.side, qty: Number(t.qty), price: Number(t.price) })),
+    "upstox",
+  ).filter((r) => !r.duplicate);
+  const skipped = mapped.skipped + (mapped.rows.length - rows.length);
   const imp = await supabase
     .from("imports")
     .insert({ user_id: auth.user.id, source: "upstox_api", file_name: "Upstox (connected)", rows_imported: rows.length, rows_skipped: skipped })
@@ -99,5 +116,5 @@ export async function GET(request: NextRequest) {
     added += data?.length ?? 0;
   }
   await supabase.from("audit_log").insert({ user_id: auth.user.id, action: "upstox_import" });
-  return back("done", { found: String(rows.length), added: String(added) });
+  return back("done", { found: String(mapped.rows.length), added: String(added) });
 }
