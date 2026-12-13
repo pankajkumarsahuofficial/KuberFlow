@@ -1,5 +1,6 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { formatINR, guessCategory, parseBankTable, type BankRow } from "@kuberflow/core";
 import { useEffect, useState } from "react";
 import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
@@ -27,6 +28,8 @@ export default function ImportPage() {
       setAccountId(a.find((x) => x.kind === "bank")?.id ?? a[0]?.id ?? "");
     })().catch((e) => setError((e as Error).message));
   }, []);
+
+  usePendingFile("bank", (f) => void onFile(f));
 
   async function onFile(file: File) {
     setError(null);

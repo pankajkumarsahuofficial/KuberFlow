@@ -1,5 +1,6 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { fromPaise, parseForm16Lines, toPaise } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -21,6 +22,19 @@ const blank = { fy: "", employer: "", tan: "", gross: "", exempt: "", pt: "", td
 export default function Form16Page() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [auto, setAuto] = useState(false);
+  usePendingFile("form16", (f, pw) => {
+    setFile(f);
+    setPassword(pw);
+    setAuto(true);
+  });
+  useEffect(() => {
+    if (!auto || !file) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    setAuto(false);
+    void read({ preventDefault() {} } as React.FormEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
+  }, [auto, file]);
   const [form, setForm] = useState<typeof blank | null>(null);
   const [rows, setRows] = useState<Form16Row[]>([]);
   const [busy, setBusy] = useState(false);

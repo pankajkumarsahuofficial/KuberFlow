@@ -1,8 +1,9 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { markDuplicates, parseCasLines, parseMfReport, type CasResult } from "@kuberflow/core";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
@@ -11,6 +12,19 @@ import { readTable } from "@/lib/read-table";
 export default function MfImportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [auto, setAuto] = useState(false);
+  usePendingFile("mf", (f, pw) => {
+    setFile(f);
+    setPassword(pw);
+    setAuto(true);
+  });
+  useEffect(() => {
+    if (!auto || !file) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    setAuto(false);
+    void read();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
+  }, [auto, file]);
   const [result, setResult] = useState<(CasResult & { fresh: number; source: "cas" | "report" }) | null>(null);
   const isPdf = !file || /\.pdf$/i.test(file.name);
   const [busy, setBusy] = useState(false);

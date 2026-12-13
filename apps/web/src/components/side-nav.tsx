@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 
+/** Main menu groups (top ribbon) and their pages (left panel). The first page opens when a group is clicked. */
 const GROUPS: [string, [string, string][]][] = [
-  ["", [["/app", "Home"]]],
+  [
+    "Home",
+    [
+      ["/app", "Overview"],
+      ["/app/sync", "Sync everything"],
+      ["/app/help", "Guide"],
+    ],
+  ],
   [
     "Money",
     [
@@ -33,116 +40,78 @@ const GROUPS: [string, [string, string][]][] = [
   [
     "Tax",
     [
-      ["/app/salary", "Salary"],
-      ["/app/form16", "Form 16"],
       ["/app/tax", "My tax"],
       ["/app/tax-years", "Tax by year"],
       ["/app/harvest", "Save tax"],
+      ["/app/salary", "Salary"],
+      ["/app/form16", "Form 16"],
       ["/app/advance-tax", "Advance tax"],
       ["/app/losses", "Past losses"],
       ["/app/ais", "AIS check"],
       ["/app/itr", "ITR"],
     ],
   ],
-  ["", [
-    ["/app/help", "Guide"],
-    ["/app/profile", "Profile"],
-    ["/app/settings", "Settings"],
-  ]],
+  [
+    "Account",
+    [
+      ["/app/profile", "Profile"],
+      ["/app/settings", "Settings"],
+    ],
+  ],
 ];
 
-function Links({ onPick }: { onPick?: () => void }) {
+const isActive = (path: string, href: string) => (href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`));
+
+/** The group whose page is open (the longest matching link wins, so /app/portfolio/import stays under Investments). */
+function currentGroup(path: string) {
+  let best = { group: GROUPS[0]!, len: -1 };
+  for (const g of GROUPS) for (const [href] of g[1]) if (isActive(path, href) && href.length > best.len) best = { group: g, len: href.length };
+  return best.group;
+}
+
+const pill = (on: boolean) =>
+  on ? "bg-emerald-700/15 font-medium text-emerald-800 dark:text-emerald-300" : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10";
+
+/** Top ribbon with the main menu. Scrolls sideways on phones. */
+export function TopNav() {
   const path = usePathname();
-  const active = (href: string) =>
-    href === "/app"
-      ? path === "/app"
-      : path === href || path.startsWith(`${href}/`);
-  // Groups start open; the one holding the current page always stays open.
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the saved menu state after load
-      setClosed(JSON.parse(localStorage.getItem("kf_nav_closed") ?? "{}") as Record<string, boolean>);
-    } catch {
-      // No saved state.
-    }
-  }, []);
-  const toggle = (title: string) => {
-    const next = { ...closed, [title]: !closed[title] };
-    setClosed(next);
-    try {
-      localStorage.setItem("kf_nav_closed", JSON.stringify(next));
-    } catch {
-      // Private mode: keep it for this visit only.
-    }
-  };
+  const [title] = currentGroup(path);
   return (
-    <div className="flex flex-col gap-2">
-      {GROUPS.map(([title, items], i) => {
-        const hasActive = items.some(([href]) => active(href));
-        const open = !title || !closed[title] || hasActive;
-        return (
-          <div key={i} className="flex flex-col gap-0.5">
-            {title && (
-              <button
-                type="button"
-                onClick={() => toggle(title)}
-                aria-expanded={open}
-                className="flex items-center justify-between rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wide opacity-60 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-              >
-                {title}
-                <span
-                  aria-hidden
-                  className={`transition-transform ${open ? "rotate-90" : ""}`}
-                >
-                  ›
-                </span>
-              </button>
-            )}
-            {open &&
-              items.map(([href, label]) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={onPick}
-                  className={`rounded-lg px-3 py-1.5 text-sm ${
-                    active(href)
-                      ? "bg-emerald-700/15 font-medium text-emerald-800 dark:text-emerald-300"
-                      : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {label}
-                </Link>
-              ))}
-          </div>
-        );
-      })}
-    </div>
+    <nav className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 dark:border-white/10">
+      {GROUPS.map(([t, items]) => (
+        <Link key={t} href={items[0]![0]} className={`shrink-0 rounded-lg px-3 py-1.5 text-sm ${pill(t === title)}`}>
+          {t}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
-/** Left sidebar on wide screens; a Menu button that opens the same list on phones. */
+/** Pages of the selected group: a left panel on wide screens, a sideways-scrolling row on phones. */
 export default function SideNav() {
-  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const [title, items] = currentGroup(path);
+  const links = (cls: string) =>
+    items.map(([href, label]) => (
+      <Link key={href} href={href} className={`${cls} rounded-lg px-3 py-1.5 text-sm ${pill(bestHref(path, items) === href)}`}>
+        {label}
+      </Link>
+    ));
   return (
     <>
-      <aside className="print:hidden sticky top-0 hidden h-[calc(100dvh-57px)] w-52 shrink-0 overflow-y-auto border-r border-black/10 px-2 py-4 md:block dark:border-white/10">
-        <Links />
+      <aside className="print:hidden sticky top-0 hidden h-[calc(100dvh-100px)] w-52 shrink-0 overflow-y-auto border-r border-black/10 px-2 py-4 md:block dark:border-white/10">
+        <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide opacity-60">{title}</div>
+        <div className="flex flex-col gap-0.5">{links("")}</div>
       </aside>
-      <div className="print:hidden border-b border-black/10 px-4 py-2 md:hidden dark:border-white/10">
-        <button
-          className="text-sm font-medium"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-        >
-          {open ? "✕ Close menu" : "☰ Menu"}
-        </button>
-        {open && (
-          <div className="mt-2 pb-2">
-            <Links onPick={() => setOpen(false)} />
-          </div>
-        )}
-      </div>
+      <div className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">{links("shrink-0")}</div>
     </>
   );
+}
+
+/** The single most specific link for this page (so "Overview" is not lit on every page). */
+function bestHref(path: string, items: [string, string][]) {
+  return items
+    .filter(([href]) => isActive(path, href))
+    .map(([href]) => href)
+    .sort((a, b) => b.length - a.length)[0];
 }

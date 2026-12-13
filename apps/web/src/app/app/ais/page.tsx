@@ -1,8 +1,9 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { parseAisLines, type AisCategory, type AisResult } from "@kuberflow/core";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { pdfLines } from "@/lib/pdf";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
@@ -21,6 +22,19 @@ const CAT_LABEL: Record<AisCategory, string> = {
 export default function AisPage() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [auto, setAuto] = useState(false);
+  usePendingFile("ais", (f, pw) => {
+    setFile(f);
+    setPassword(pw);
+    setAuto(true);
+  });
+  useEffect(() => {
+    if (!auto || !file) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    setAuto(false);
+    void read({ preventDefault() {} } as React.FormEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
+  }, [auto, file]);
   const [ais, setAis] = useState<AisResult | null>(null);
   const [mine, setMine] = useState<TaxData | null>(null);
   const [busy, setBusy] = useState(false);

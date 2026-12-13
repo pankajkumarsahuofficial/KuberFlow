@@ -1,5 +1,6 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { markDuplicates, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
 import { readTable } from "@/lib/read-table";
 import Link from "next/link";
@@ -34,6 +35,8 @@ export default function TradeImportPage() {
       price: Number(t.price),
     }));
   }
+
+  usePendingFile("trades", (f) => void onFile(f));
 
   async function onFile(file: File) {
     setError(null);

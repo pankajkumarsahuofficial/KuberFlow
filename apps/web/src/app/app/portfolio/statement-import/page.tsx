@@ -1,8 +1,9 @@
 "use client";
 
+import { usePendingFile } from "@/lib/pending-file";
 import { parseDepositoryCas, toPaise, type DepositoryCas } from "@kuberflow/core";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
@@ -12,6 +13,19 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 export default function StatementImportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [auto, setAuto] = useState(false);
+  usePendingFile("depository", (f, pw) => {
+    setFile(f);
+    setPassword(pw);
+    setAuto(true);
+  });
+  useEffect(() => {
+    if (!auto || !file) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    setAuto(false);
+    void read({ preventDefault() {} } as React.FormEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
+  }, [auto, file]);
   const [cas, setCas] = useState<DepositoryCas | null>(null);
   const [asOn, setAsOn] = useState("");
   const [busy, setBusy] = useState(false);

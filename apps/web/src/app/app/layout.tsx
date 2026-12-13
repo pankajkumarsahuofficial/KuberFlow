@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import PageHelp from "@/components/page-help";
 import PinLock from "@/components/pin-lock";
 import ThemeToggle from "@/components/theme-toggle";
-import SideNav from "@/components/side-nav";
+import SideNav, { TopNav } from "@/components/side-nav";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -44,6 +44,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <SignOutButton />
           </div>
         </header>
+        <Suspense fallback={null}>
+          <TopNav />
+        </Suspense>
         <div className="flex flex-1 flex-col md:flex-row">
           <Suspense fallback={null}>
             <SideNav />
