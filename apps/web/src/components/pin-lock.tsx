@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { biometricEnabled, biometricUnlock, pinKey } from "@/lib/device-lock";
 
 /**
  * App lock with a 4-6 digit PIN, kept on this device only (salted SHA-256 in localStorage).
@@ -10,7 +11,6 @@ import { createClient } from "@/lib/supabase/client";
  * Each signed-in account on the device has its own PIN.
  */
 const OLD_KEY = "kuberflow.pin";
-const keyFor = (userId: string) => `kuberflow.pin.${userId}`;
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 const MAX_TRIES = 5;
 
@@ -41,7 +41,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
         setUser({ id: data.user.id, email: data.user.email ?? data.user.phone ?? "" });
       });
   }, [router]);
-  const KEY = user ? keyFor(user.id) : "";
+  const KEY = user ? pinKey(user.id) : "";
   const raw = useSyncExternalStore(subscribe, () => (KEY ? localStorage.getItem(KEY) : SSR), () => SSR);
   const [justSet, setStored] = useState<Stored | null>(null);
   const stored: Stored | null | undefined =
@@ -107,8 +107,30 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     await check(pin, true);
   }
 
+  const [bio, setBio] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read device setting after sign-in is known
+    setBio(!!user && biometricEnabled(user.id));
+  }, [user]);
+
+  const tryBio = useCallback(async () => {
+    if (!user) return;
+    if (await biometricUnlock(user.id)) {
+      setLocked(false);
+      setTries(0);
+      setError(null);
+    }
+  }, [user]);
+
+  // Ask for fingerprint / face as soon as the lock screen shows.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the device prompt resolves later
+    if (bio && locked && stored) void tryBio();
+  }, [bio, locked, stored, tryBio]);
+
   async function logOut(forgot: boolean) {
     if (forgot && KEY) localStorage.removeItem(KEY);
+    if (forgot && user) localStorage.removeItem(`kuberflow.bio.${user.id}`);
     await createClient().auth.signOut();
     router.replace("/login");
     router.refresh();
@@ -140,6 +162,11 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
           <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white" disabled={tries >= MAX_TRIES}>
             Unlock
           </button>
+          {bio && (
+            <button type="button" className="rounded-lg border border-black/15 px-4 py-2 font-medium dark:border-white/20" onClick={() => void tryBio()}>
+              Use fingerprint / face
+            </button>
+          )}
           <div className="flex justify-between text-sm">
             <button type="button" className="underline opacity-70" onClick={() => void logOut(true)}>
               Forgot PIN?

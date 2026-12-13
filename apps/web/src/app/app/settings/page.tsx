@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import BrokerKeys from "@/components/broker-keys";
+import DeviceLockSettings from "@/components/device-lock-settings";
 
 const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "imports"];
 
@@ -50,7 +51,7 @@ export default function SettingsPage() {
       setBusy(false);
       return setError(error.message);
     }
-    localStorage.removeItem("kuberflow.pin");
+    for (const k of Object.keys(localStorage)) if (k.startsWith("kuberflow.")) localStorage.removeItem(k);
     await db().auth.signOut();
     router.replace("/");
   }
@@ -61,18 +62,7 @@ export default function SettingsPage() {
       <BrokerKeys broker="upstox" />
       <BrokerKeys broker="zerodha" />
       <ErrorNote error={error} />
-      <Card title="App PIN">
-        <p className="mb-2 text-sm opacity-80">Your PIN is stored only on this phone or computer. Remove the old PIN to set a new one.</p>
-        <button
-          className={ghostBtnCls}
-          onClick={() => {
-            localStorage.removeItem("kuberflow.pin");
-            window.location.reload();
-          }}
-        >
-          Change PIN
-        </button>
-      </Card>
+      <DeviceLockSettings />
       <Card title="Download your data">
         <p className="mb-2 text-sm opacity-80">All your data (entries, trades, salary, goals) in one JSON file. This is your right under the DPDP Act.</p>
         <button className={btnCls} disabled={busy} onClick={exportAll}>
