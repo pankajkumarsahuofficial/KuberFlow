@@ -11,3 +11,4 @@ export * from "./tax/itr";
 export * from "./gains/charges";
 export * from "./reminders";
 export * from "./broker/cas";
+export * from "./broker/amfi";

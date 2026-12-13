@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
+import { fetchNavs } from "@/lib/nav";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -13,13 +14,20 @@ const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" :
 export default function HarvestPage() {
   const [data, setData] = useState<TaxData | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [auto, setAuto] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const fy = fyOf(today());
 
   const load = useCallback(async () => {
     const [d, p] = await Promise.all([loadTaxData(fy, true), db().from("holding_prices").select("symbol,price")]);
     if (p.error) throw new Error(p.error.message);
-    setPrices(Object.fromEntries((p.data ?? []).map((r) => [r.symbol, String(Number(r.price))])));
+    // Mutual funds get today's NAV from AMFI; shares use the price the user typed.
+    const navs = await fetchNavs(d.lots.map((l) => l.symbol));
+    setAuto(new Set(Object.keys(navs)));
+    setPrices({
+      ...Object.fromEntries((p.data ?? []).map((r) => [r.symbol, String(Number(r.price))])),
+      ...Object.fromEntries(Object.entries(navs).map(([k, v]) => [k, String(v.nav)])),
+    });
     setData(d);
   }, [fy]);
 
@@ -54,7 +62,7 @@ export default function HarvestPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Save tax (FY {fy})</h1>
       <p className="text-sm opacity-70">
-        Enter today’s price for each share (check your broker app). You will then see how selling a share would change this year’s tax.
+        Enter today’s price for each share (check your broker app); mutual fund NAVs are filled in automatically. You will then see how selling a share would change this year’s tax.
         This is only a calculation, not advice to buy or sell. A demat sale always sells your oldest shares first (FIFO), and these numbers
         follow the same rule.
       </p>
@@ -88,6 +96,11 @@ export default function HarvestPage() {
                     <tr key={s} className="border-t border-black/5 dark:border-white/10">
                       <td className="py-1">{name(s)}</td>
                       <td>
+                        {auto.has(s) ? (
+                          <span className="tabular-nums">
+                            ₹{prices[s]} <span className="text-xs opacity-60">NAV (AMFI)</span>
+                          </span>
+                        ) : (
                         <input
                           inputMode="decimal"
                           className={`${inputCls} w-28`}
@@ -95,6 +108,7 @@ export default function HarvestPage() {
                           onChange={(e) => setPrices({ ...prices, [s]: e.target.value.replace(/[^\d.]/g, "") })}
                           onBlur={() => savePrice(s)}
                         />
+                        )}
                       </td>
                       <td className={`text-right tabular-nums ${h ? tone(h.shortTerm) : ""}`}>{h ? inr(h.shortTerm) : "-"}</td>
                       <td className={`text-right tabular-nums ${h ? tone(h.longTerm) : ""}`}>{h ? inr(h.longTerm) : "-"}</td>

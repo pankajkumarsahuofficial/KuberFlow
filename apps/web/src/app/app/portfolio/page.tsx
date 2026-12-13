@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
-import { fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
+import { db, fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
+import { fetchNavs } from "@/lib/nav";
 
 const rs = (n: number) => formatINR(toPaise(n));
 const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600");
@@ -50,10 +51,21 @@ export default function PortfolioPage() {
     }
   }
 
+  const [price, setPrice] = useState<Record<string, number>>({});
+
   useEffect(() => {
-    listTrades()
-      .then(setTrades)
-      .catch((e) => setError((e as Error).message));
+    void (async () => {
+      const t = await listTrades();
+      setTrades(t);
+      const [saved, navs] = await Promise.all([
+        db().from("holding_prices").select("symbol,price"),
+        fetchNavs(t.filter((x) => x.segment === "MF").map((x) => x.isin || x.symbol)),
+      ]);
+      setPrice({
+        ...Object.fromEntries((saved.data ?? []).map((r) => [r.symbol, Number(r.price)])),
+        ...Object.fromEntries(Object.entries(navs).map(([k, v]) => [k, v.nav])),
+      });
+    })().catch((e) => setError((e as Error).message));
   }, []);
 
   const view = useMemo(() => {
@@ -99,6 +111,7 @@ export default function PortfolioPage() {
   const name = (k: string) => view.names.get(k) ?? k;
   const charges = chargesFor(trades!, fy, exactSaved);
   const invested = view.holdings.reduce((n, [, h]) => n + h.cost, 0);
+  const current = view.holdings.reduce((n, [k, h]) => n + (price[k] ? h.qty * price[k] : h.cost), 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -213,7 +226,7 @@ export default function PortfolioPage() {
         </div>
       </Card>
 
-      <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)}`}>
+      <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)} · value ${rs(current)}`}>
         {view.holdings.length === 0 ? (
           <p className="text-sm opacity-60">No open holdings.</p>
         ) : (
@@ -225,6 +238,7 @@ export default function PortfolioPage() {
                   <th className="text-right">Qty</th>
                   <th className="text-right">Avg price</th>
                   <th className="text-right">Invested</th>
+                  <th className="text-right">Current value</th>
                   <th className="text-right">First bought</th>
                 </tr>
               </thead>
@@ -237,6 +251,9 @@ export default function PortfolioPage() {
                       <td className="text-right tabular-nums">{h.qty}</td>
                       <td className="text-right tabular-nums">₹{(h.cost / h.qty).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</td>
                       <td className="text-right tabular-nums">{rs(h.cost)}</td>
+                      <td className={`text-right tabular-nums ${price[k] ? tone(h.qty * price[k] - h.cost) : "opacity-40"}`}>
+                        {price[k] ? rs(h.qty * price[k]) : "-"}
+                      </td>
                       <td className="text-right tabular-nums">{h.first}</td>
                     </tr>
                   ))}

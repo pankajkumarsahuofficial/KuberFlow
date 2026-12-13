@@ -4,6 +4,7 @@ import { computeGains, formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { balances, db, listAccounts, listTrades, listTxns, today, userId } from "@/lib/db";
+import { fetchNavs } from "@/lib/nav";
 
 interface Goal {
   id: string;
@@ -49,6 +50,7 @@ export default function GoalsPage() {
     const lots = computeGains(
       trades.filter((t) => t.segment !== "FO").map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
     ).open;
+    for (const [k, v] of Object.entries(await fetchNavs(lots.map((l) => l.symbol)))) priceOf.set(k, v.nav);
     let invested = 0;
     let market = 0;
     let priced = lots.length > 0;
