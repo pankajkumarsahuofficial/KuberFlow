@@ -1,18 +1,39 @@
 "use client";
 
-import { compareRegimes, toPaise } from "@kuberflow/core";
+import { compareRegimes, formatINR, toPaise } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ResultCard } from "@/components/tax-calculator";
-import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import {
+  Card,
+  ErrorNote,
+  Field,
+  btnCls,
+  ghostBtnCls,
+  inputCls,
+} from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
-import { SECTIONS, loadTaxData, type Section, type TaxData } from "@/lib/tax-data";
+import {
+  SECTIONS,
+  loadTaxData,
+  type Section,
+  type TaxData,
+} from "@/lib/tax-data";
+import { incomeHeads } from "@/lib/tax-heads";
 import BulkUpload from "@/components/bulk-upload";
 import { deductionsBulk } from "@/lib/bulk";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-function Line({ label, value, href }: { label: string; value: number; href?: string }) {
+function Line({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value: number;
+  href?: string;
+}) {
   return (
     <div className="flex justify-between gap-3 py-1 text-sm">
       <span className="opacity-80">
@@ -23,16 +44,24 @@ function Line({ label, value, href }: { label: string; value: number; href?: str
           </Link>
         )}
       </span>
-      <span className={`tabular-nums ${value < 0 ? "text-red-600" : ""}`}>{inr(value)}</span>
+      <span className={`tabular-nums ${value < 0 ? "text-red-600" : ""}`}>
+        {inr(value)}
+      </span>
     </div>
   );
 }
+
+const formatRs = (n: number) => formatINR(toPaise(n));
 
 export default function MyTaxPage() {
   const [fy, setFy] = useState(fyOf(today()));
   const [annualise, setAnnualise] = useState(true);
   const [data, setData] = useState<TaxData | null>(null);
-  const [form, setForm] = useState<{ section: Section; description: string; amount: string }>({ section: "80C", description: "", amount: "" });
+  const [form, setForm] = useState<{
+    section: Section;
+    description: string;
+    amount: string;
+  }>({ section: "80C", description: "", amount: "" });
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -55,7 +84,13 @@ export default function MyTaxPage() {
     if (!(amount > 0)) return setError("Please enter an amount.");
     const { error } = await db()
       .from("tax_deductions")
-      .insert({ user_id: await userId(), tax_year: fy, section: form.section, description: form.description || null, amount_paise: amount });
+      .insert({
+        user_id: await userId(),
+        tax_year: fy,
+        section: form.section,
+        description: form.description || null,
+        amount_paise: amount,
+      });
     if (error) return setError(error.message);
     setForm({ ...form, description: "", amount: "" });
     await load();
@@ -69,7 +104,12 @@ export default function MyTaxPage() {
 
   const thisFy = fyOf(today());
   const years = [thisFy, fyOf(`${Number(thisFy.slice(0, 4)) - 1}-06-01`)];
-  if (!data) return error ? <ErrorNote error={error} /> : <p className="text-sm opacity-60">Loading...</p>;
+  if (!data)
+    return error ? (
+      <ErrorNote error={error} />
+    ) : (
+      <p className="text-sm opacity-60">Loading...</p>
+    );
 
   const result = compareRegimes(data.input);
   const best = result[result.better];
@@ -78,14 +118,19 @@ export default function MyTaxPage() {
   const d = i.deductions ?? {};
   const cf = best.carryForward;
   const bfUsed = best.broughtForwardUsed;
-  const bfTotal = bfUsed.stcl + bfUsed.ltcl + bfUsed.speculative + bfUsed.nonSpeculative;
+  const bfTotal =
+    bfUsed.stcl + bfUsed.ltcl + bfUsed.speculative + bfUsed.nonSpeculative;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">My tax</h1>
         <div className="flex gap-2">
-          <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+          <select
+            className={`${inputCls} w-32`}
+            value={fy}
+            onChange={(e) => setFy(e.target.value)}
+          >
             {years.map((y) => (
               <option key={y} value={y}>
                 FY {y}
@@ -98,7 +143,8 @@ export default function MyTaxPage() {
         </div>
       </div>
       <p className="text-sm opacity-70">
-        Built automatically from your payslips, trades, dividends and interest entries.{" "}
+        Built automatically from your payslips, trades, dividends and interest
+        entries.{" "}
         <Link href="/tax" className="underline">
           Use the calculator to try your own numbers
         </Link>
@@ -114,24 +160,42 @@ export default function MyTaxPage() {
         ) : (
           <>none yet</>
         )}
-        . <Link href="/app/form16" className="underline">Import Form 16</Link> ·{" "}
-        <Link href="/app/losses" className="underline">Past losses</Link>
+        .{" "}
+        <Link href="/app/form16" className="underline">
+          Import Form 16
+        </Link>{" "}
+        ·{" "}
+        <Link href="/app/losses" className="underline">
+          Past losses
+        </Link>
       </p>
 
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <p className="text-xs opacity-60">Regime with lower tax</p>
-            <p className="text-xl font-semibold">{result.better === "new" ? "New regime" : "Old regime"}</p>
-            <p className="text-xs opacity-60">{inr(result.saving)} less than the other</p>
+            <p className="text-xl font-semibold">
+              {result.better === "new" ? "New regime" : "Old regime"}
+            </p>
+            <p className="text-xs opacity-60">
+              {inr(result.saving)} less than the other
+            </p>
           </div>
           <div>
             <p className="text-xs opacity-60">Total tax for the year</p>
-            <p className="text-xl font-semibold tabular-nums">{inr(best.totalTax)}</p>
+            <p className="text-xl font-semibold tabular-nums">
+              {inr(best.totalTax)}
+            </p>
           </div>
           <div>
-            <p className="text-xs opacity-60">{due >= 0 ? "Still payable after TDS" : "Expected refund"}</p>
-            <p className={`text-xl font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>{inr(Math.abs(due))}</p>
+            <p className="text-xs opacity-60">
+              {due >= 0 ? "Still payable after TDS" : "Expected refund"}
+            </p>
+            <p
+              className={`text-xl font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}
+            >
+              {inr(Math.abs(due))}
+            </p>
             <p className="text-xs opacity-60">
               TDS deducted: {inr(data.tdsPaid)}
               {data.taxPaid > 0 && <> · Tax paid: {inr(data.taxPaid)}</>} ·{" "}
@@ -143,34 +207,116 @@ export default function MyTaxPage() {
         </div>
       </Card>
 
+      <Card
+        title={`Income under each head (${best.regime} regime, as in the ITR)`}
+      >
+        <div className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
+          {incomeHeads(data, best.regime).map((h) => (
+            <div key={h.id}>
+              <p className="flex justify-between font-medium">
+                <span>{h.title}</span>
+                <span className="tabular-nums">{formatRs(h.total)}</span>
+              </p>
+              {h.lines.length === 0 && (
+                <p className="text-xs opacity-50">Nothing this year</p>
+              )}
+              {h.lines.map((l, k) => (
+                <p
+                  key={k}
+                  className="flex justify-between gap-2 text-xs opacity-75"
+                >
+                  <span>
+                    {l.label}
+                    {l.note && <span className="opacity-60"> · {l.note}</span>}
+                  </span>
+                  <span className="tabular-nums">{formatRs(l.value)}</span>
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs opacity-60">
+          Before setting off losses and before Chapter VI-A deductions. Rent,
+          freelance and business income come from Money entries in categories
+          named like &quot;Rent received&quot;, &quot;Freelance&quot; or
+          &quot;Business&quot;; interest with FD/RD in its description counts as
+          deposit interest.
+        </p>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Income">
-          <Line label={`Salary (${data.months} payslip${annualise && data.months > 0 && data.months < 12 ? ", projected to 12 months" : ""})`} value={i.salary} href="/app/salary" />
+          <Line
+            label={`Salary (${data.months} payslip${annualise && data.months > 0 && data.months < 12 ? ", projected to 12 months" : ""})`}
+            value={i.salary}
+            href="/app/salary"
+          />
           {data.months > 0 && data.months < 12 && (
             <label className="flex items-center gap-2 py-1 text-xs opacity-80">
-              <input type="checkbox" checked={annualise} onChange={(e) => setAnnualise(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={annualise}
+                onChange={(e) => setAnnualise(e.target.checked)}
+              />
               Assume the same salary for the remaining months
             </label>
           )}
-          {data.months === 0 && <p className="text-xs text-amber-700">Add payslips on the Salary page to include your salary.</p>}
+          {data.months === 0 && (
+            <p className="text-xs text-amber-700">
+              Add payslips on the Salary page to include your salary.
+            </p>
+          )}
           <Line label="Dividend" value={data.dividends} href="/app/dividends" />
-          <Line label="Interest (entries in the 'Interest' category)" value={data.interest} />
-          <Line label="Shares STCG" value={i.stcgEquity ?? 0} href="/app/portfolio" />
-          <Line label="Shares LTCG" value={i.ltcgEquity ?? 0} href="/app/portfolio" />
+          <Line
+            label="Interest (entries in the 'Interest' category)"
+            value={data.interest}
+          />
+          <Line
+            label="Shares STCG"
+            value={i.stcgEquity ?? 0}
+            href="/app/portfolio"
+          />
+          <Line
+            label="Shares LTCG"
+            value={i.ltcgEquity ?? 0}
+            href="/app/portfolio"
+          />
           <Line label="Intraday" value={i.intradayIncome ?? 0} />
           <Line label="F&O" value={i.fnoIncome ?? 0} />
         </Card>
         <Card title="Deductions (old regime only)">
-          <Line label="80C (includes PF and home loan principal)" value={d.sec80C ?? 0} />
+          <Line
+            label="80C (includes PF and home loan principal)"
+            value={d.sec80C ?? 0}
+          />
           <Line label="80D" value={d.sec80D ?? 0} />
           <Line label="80CCD(1B) NPS" value={d.sec80CCD1B ?? 0} />
           <Line label="HRA exemption" value={d.hraExemption ?? 0} />
-          <Line label="Home loan interest (incl. Loans page)" value={d.homeLoanInterest ?? 0} href="/app/loans" />
-          {(d.sec80E ?? 0) > 0 && <Line label="80E education loan interest" value={d.sec80E ?? 0} href="/app/loans" />}
+          <Line
+            label="Home loan interest (incl. Loans page)"
+            value={d.homeLoanInterest ?? 0}
+            href="/app/loans"
+          />
+          {(d.sec80E ?? 0) > 0 && (
+            <Line
+              label="80E education loan interest"
+              value={d.sec80E ?? 0}
+              href="/app/loans"
+            />
+          )}
           <Line label="Professional tax" value={d.professionalTax ?? 0} />
-          <form onSubmit={addDeduction} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_7rem_auto]">
+          <form
+            onSubmit={addDeduction}
+            className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_7rem_auto]"
+          >
             <Field label="Section">
-              <select className={inputCls} value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value as Section })}>
+              <select
+                className={inputCls}
+                value={form.section}
+                onChange={(e) =>
+                  setForm({ ...form, section: e.target.value as Section })
+                }
+              >
                 {SECTIONS.map(([k, l]) => (
                   <option key={k} value={k}>
                     {l}
@@ -179,10 +325,22 @@ export default function MyTaxPage() {
               </select>
             </Field>
             <Field label="Description">
-              <input className={inputCls} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="ELSS SIP" />
+              <input
+                className={inputCls}
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+                placeholder="ELSS SIP"
+              />
             </Field>
             <Field label="₹">
-              <input inputMode="decimal" className={inputCls} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+              <input
+                inputMode="decimal"
+                className={inputCls}
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              />
             </Field>
             <div className="flex items-end">
               <button className={btnCls}>Add</button>
@@ -191,13 +349,20 @@ export default function MyTaxPage() {
           {data.deductions.length > 0 && (
             <ul className="mt-2 divide-y divide-black/5 text-sm dark:divide-white/10">
               {data.deductions.map((x) => (
-                <li key={x.id} className="flex items-center justify-between gap-2 py-1.5">
+                <li
+                  key={x.id}
+                  className="flex items-center justify-between gap-2 py-1.5"
+                >
                   <span>
-                    <span className="text-xs opacity-60">{x.section}</span> {x.description}
+                    <span className="text-xs opacity-60">{x.section}</span>{" "}
+                    {x.description}
                   </span>
                   <span className="flex items-center gap-2 tabular-nums">
                     {inr(x.amount_paise / 100)}
-                    <button className={ghostBtnCls} onClick={() => removeDeduction(x.id)}>
+                    <button
+                      className={ghostBtnCls}
+                      onClick={() => removeDeduction(x.id)}
+                    >
                       Remove
                     </button>
                   </span>
@@ -209,30 +374,46 @@ export default function MyTaxPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <ResultCard title="New regime" r={result.new} best={result.better === "new"} />
-        <ResultCard title="Old regime" r={result.old} best={result.better === "old"} />
+        <ResultCard
+          title="New regime"
+          r={result.new}
+          best={result.better === "new"}
+        />
+        <ResultCard
+          title="Old regime"
+          r={result.old}
+          best={result.better === "old"}
+        />
       </div>
       {bfTotal > 0 && (
         <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-          Earlier years&apos; losses used this year: short-term {inr(bfUsed.stcl)}, long-term {inr(bfUsed.ltcl)}, F&amp;O {inr(bfUsed.nonSpeculative)},
-          intraday {inr(bfUsed.speculative)}.
+          Earlier years&apos; losses used this year: short-term{" "}
+          {inr(bfUsed.stcl)}, long-term {inr(bfUsed.ltcl)}, F&amp;O{" "}
+          {inr(bfUsed.nonSpeculative)}, intraday {inr(bfUsed.speculative)}.
         </p>
       )}
       {data.pastLosses.expired.length > 0 && (
         <p className="text-xs text-red-600">
-          {data.pastLosses.expired.length} past loss entr{data.pastLosses.expired.length === 1 ? "y has" : "ies have"} expired and cannot be used
-          now. <Link href="/app/losses" className="underline">See Past losses</Link>.
+          {data.pastLosses.expired.length} past loss entr
+          {data.pastLosses.expired.length === 1 ? "y has" : "ies have"} expired
+          and cannot be used now.{" "}
+          <Link href="/app/losses" className="underline">
+            See Past losses
+          </Link>
+          .
         </p>
       )}
       {(cf.intraday > 0 || cf.fno > 0 || cf.capital > 0) && (
         <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
-          Loss to carry forward to future years: short-term capital {inr(cf.stcl)}, long-term capital {inr(cf.ltcl)}, F&amp;O {inr(cf.fno)},
-          intraday {inr(cf.intraday)}. You must file your ITR by the due date to claim this. Add it in Past losses next year.
+          Loss to carry forward to future years: short-term capital{" "}
+          {inr(cf.stcl)}, long-term capital {inr(cf.ltcl)}, F&amp;O{" "}
+          {inr(cf.fno)}, intraday {inr(cf.intraday)}. You must file your ITR by
+          the due date to claim this. Add it in Past losses next year.
         </p>
       )}
       <p className="text-xs opacity-60">
-        An estimate, not tax advice. Please confirm brokerage and charges, the past losses you entered, and the exact
-        80C/80D limits with a CA.
+        An estimate, not tax advice. Please confirm brokerage and charges, the
+        past losses you entered, and the exact 80C/80D limits with a CA.
       </p>
       <BulkUpload {...deductionsBulk()} onDone={() => void load()} />
     </div>

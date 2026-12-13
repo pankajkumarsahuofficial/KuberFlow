@@ -18,6 +18,10 @@ export interface TaxInput {
   otherIncome?: number;
   /** Net F&O result (non-speculative business). Negative = loss. */
   fnoIncome?: number;
+  /** Profit from a business or profession other than trading (e.g. presumptive 44ADA / 44AD). Slab rate. */
+  businessIncome?: number;
+  /** Income from house property after the 30% standard deduction (let-out property). Slab rate. */
+  housePropertyIncome?: number;
   /** Net intraday equity result (speculative business). Negative = loss. */
   intradayIncome?: number;
   /** Net short-term gain on listed equity / equity MF (section 111A). */
@@ -110,7 +114,8 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   }
 
   let other = input.otherIncome ?? 0;
-  let fno = input.fnoIncome ?? 0;
+  // Business/profession and F&O are the same head (non-speculative business): losses set off within it first.
+  let fno = (input.fnoIncome ?? 0) + pos(input.businessIncome ?? 0);
   let intraday = input.intradayIncome ?? 0;
   let stcg = input.stcgEquity ?? 0;
   let ltcg = input.ltcgEquity ?? 0;
@@ -185,7 +190,7 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   carryForward.ltcl += left - used.ltcl;
   carryForward.capital = carryForward.stcl + carryForward.ltcl;
 
-  let slabIncome = salary + pos(other) + fno + intraday;
+  let slabIncome = salary + pos(other) + fno + intraday + pos(input.housePropertyIncome ?? 0);
 
   // 5. Old regime Chapter VI-A deductions (not against special-rate gains).
   if (regime === "old") {

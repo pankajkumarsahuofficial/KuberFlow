@@ -54,6 +54,14 @@ export interface TaxData {
   salarySource: "form16" | "payslips" | "none";
   /** Advance and self-assessment tax already paid for this year. */
   taxPaid: number;
+  /** Bank interest split: savings account vs deposits (FD/RD). */
+  savingsInterest: number;
+  depositInterest: number;
+  /** Money received, from income entries in these categories. */
+  receipts: { professional: number; business: number; rent: number };
+  /** Allowances exempt under section 10 (Form 16) and professional tax. */
+  exemptAllowances: number;
+  professionalTax: number;
 }
 
 export interface Form16Row {
@@ -111,7 +119,20 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const factor = annualise && months > 0 && months < 12 ? 12 / months : 1;
 
   const interestCat = new Set(cats.filter((c) => c.kind === "income" && /interest|byaj/i.test(c.name)).map((c) => c.id));
-  const interest = fromPaise(txns.filter((t) => t.kind === "income" && t.category_id && interestCat.has(t.category_id)).reduce((n, t) => n + t.amount_paise, 0));
+  const interestTx = txns.filter((t) => t.kind === "income" && t.category_id && interestCat.has(t.category_id));
+  const interest = fromPaise(interestTx.reduce((n, t) => n + t.amount_paise, 0));
+  const depositInterest = fromPaise(
+    interestTx.filter((t) => /\b(fd|rd|td|term|deposit|fixed|recurring)\b/i.test(t.note ?? "")).reduce((n, t) => n + t.amount_paise, 0),
+  );
+  const catSum = (re: RegExp) => {
+    const ids = new Set(cats.filter((c) => c.kind === "income" && re.test(c.name)).map((c) => c.id));
+    return fromPaise(txns.filter((t) => t.kind === "income" && t.category_id && ids.has(t.category_id)).reduce((n, t) => n + t.amount_paise, 0));
+  };
+  const receipts = {
+    professional: catSum(/freelanc|professional|consult|fees received/i),
+    business: catSum(/business|shop|sales/i),
+    rent: catSum(/rent (received|income)|rental/i),
+  };
   const dividends = fromPaise((divs.data ?? []).reduce((n, d) => n + Number(d.gross_paise), 0));
 
   const names = new Map<string, string>();
@@ -184,6 +205,10 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       ltcgEquity: Math.round(fyGains.LTCG),
       intradayIncome: Math.round(fyGains.INTRADAY),
       fnoIncome: Math.round(fnoNet),
+      // Presumptive income: 50% of professional receipts (44ADA), 6% of business receipts received digitally (44AD).
+      businessIncome: Math.round(receipts.professional * 0.5 + receipts.business * 0.06),
+      // Let-out property: 30% standard deduction on rent (sec 24a).
+      housePropertyIncome: Math.round(receipts.rent * 0.7),
       deductions,
       broughtForward: bf.total,
     },
@@ -207,6 +232,11 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     form16: f16,
     salarySource: useF16 ? "form16" : months > 0 ? "payslips" : "none",
     taxPaid,
+    savingsInterest: interest - depositInterest,
+    depositInterest,
+    receipts,
+    exemptAllowances: useF16 ? f16sum("exempt_allowances_paise") : 0,
+    professionalTax: deductions.professionalTax ?? 0,
     unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
   };
 }
