@@ -54,7 +54,7 @@ export default function HarvestPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Save tax (FY {fy})</h1>
       <p className="text-sm opacity-70">
-        Enter today's price for each share (check your broker app). You will then see how selling a share would change this year's tax.
+        Enter today’s price for each share (check your broker app). You will then see how selling a share would change this year’s tax.
         This is only a calculation, not advice to buy or sell. A demat sale always sells your oldest shares first (FIFO), and these numbers
         follow the same rule.
       </p>
@@ -76,7 +76,7 @@ export default function HarvestPage() {
               <thead className="text-left text-xs opacity-60">
                 <tr>
                   <th className="py-1">Share</th>
-                  <th>Today's price ₹</th>
+                  <th>Today’s price ₹</th>
                   <th className="text-right">Short term</th>
                   <th className="text-right">Long term</th>
                 </tr>
@@ -113,7 +113,7 @@ export default function HarvestPage() {
         ) : (
           <>
             <p className="mb-2 text-sm">
-              This year's gains (STCG {inr(data.input.stcgEquity ?? 0)}, LTCG {inr(data.input.ltcgEquity ?? 0)}) can be reduced by booking losses.
+              This year’s gains (STCG {inr(data.input.stcgEquity ?? 0)}, LTCG {inr(data.input.ltcgEquity ?? 0)}) can be reduced by booking losses.
               A short-term loss can offset both, a long-term loss only LTCG. Booking all of them could cut your tax by about{" "}
               <b>{inr(lossSaved)}</b> (each share is worked out separately).
             </p>

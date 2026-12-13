@@ -119,7 +119,7 @@ export default function ItrPage() {
 
       {data.unmatched > 0 && (
         <p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-900 print:hidden">
-          {data.unmatched} sell trades have no matching buy. Please import earlier years' tradebooks too, or capital gains will be wrong.
+          {data.unmatched} sell trades have no matching buy. Please import earlier years’ tradebooks too, or capital gains will be wrong.
         </p>
       )}
 
@@ -180,7 +180,7 @@ export default function ItrPage() {
             <div className="mt-3" />
             <Row label="LTCG sec 112A (12.5%, ₹1.25L exempt)" value={i.ltcgEquity ?? 0} />
             <Quarters values={ltcgQ} />
-            <p className="mt-2 text-xs opacity-60">Your broker's capital gains report has the full list of sale values and costs. Please match with it.</p>
+            <p className="mt-2 text-xs opacity-60">Your broker’s capital gains report has the full list of sale values and costs. Please match with it.</p>
           </Card>
         ) : null}
 
@@ -191,7 +191,7 @@ export default function ItrPage() {
             <Row label="Intraday net (speculative)" value={i.intradayIncome ?? 0} />
             <p className="mt-2 text-xs opacity-60">
               In the no-account case these numbers go into &quot;Profit and Loss&quot; and &quot;Trading Account&quot;. You can claim brokerage and
-              STT as expenses (from your broker's P&amp;L report).
+              STT as expenses (from your broker’s P&amp;L report).
             </p>
           </Card>
         )}

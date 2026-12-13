@@ -127,7 +127,7 @@ export default function GoalsPage() {
             </div>
           </div>
           {!worth.priced && worth.invested > 0 && (
-            <p className="mt-2 text-xs opacity-60">Enter today's share prices on the &quot;Save tax&quot; page to see the current value.</p>
+            <p className="mt-2 text-xs opacity-60">Enter today’s share prices on the &quot;Save tax&quot; page to see the current value.</p>
           )}
         </Card>
       )}

@@ -98,7 +98,7 @@ export default function PortfolioPage() {
       {view.unmatched.length > 0 && (
         <p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-900">
           {view.unmatched.length} sell trades have no matching buy ({[...new Set(view.unmatched.map((u) => name(u.symbol)))].slice(0, 4).join(", ")}
-          ). These shares were probably bought in an earlier year. Please import that year's tradebook too, or the P&amp;L will be incomplete.
+          ). These shares were probably bought in an earlier year. Please import that year’s tradebook too, or the P&amp;L will be incomplete.
         </p>
       )}
 
@@ -117,7 +117,7 @@ export default function PortfolioPage() {
       </div>
       <p className="text-xs opacity-60">
         P&amp;L is before brokerage and charges. LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;
-        please match them with your broker's P&amp;L report before filing.
+        please match them with your broker’s P&amp;L report before filing.
       </p>
 
       <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)}`}>
