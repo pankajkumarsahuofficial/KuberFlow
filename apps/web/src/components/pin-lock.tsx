@@ -20,7 +20,7 @@ async function hash(pin: string, salt: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-type Stored = { salt: string; hash: string };
+type Stored = { salt: string; hash: string; len?: number };
 
 const SSR = "__ssr__";
 const subscribe = (cb: () => void) => {
@@ -69,7 +69,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     if (!/^\d{4,6}$/.test(pin)) return setError("PIN must be 4 to 6 digits");
     if (pin !== confirm) return setError("The two PINs do not match");
     const salt = crypto.randomUUID();
-    const value = { salt, hash: await hash(pin, salt) };
+    const value = { salt, hash: await hash(pin, salt), len: pin.length };
     localStorage.setItem(KEY, JSON.stringify(value));
     setStored(value);
     setLocked(false);
@@ -78,19 +78,33 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     setError(null);
   }
 
-  async function unlock(e: React.FormEvent) {
-    e.preventDefault();
-    if (!stored) return;
-    if ((await hash(pin, stored.salt)) === stored.hash) {
+  /** Checks the PIN. A wrong try is counted only once the PIN is as long as the saved one (or 6 digits). */
+  async function check(value: string, submitted: boolean) {
+    if (!stored || tries >= MAX_TRIES) return;
+    if ((await hash(value, stored.salt)) === stored.hash) {
       setLocked(false);
       setTries(0);
       setError(null);
-    } else {
-      const n = tries + 1;
-      setTries(n);
-      setError(n >= MAX_TRIES ? "Too many wrong attempts. Tap Forgot PIN to log in again and set a new PIN." : "Wrong PIN");
+      setPin("");
+      return;
     }
+    const full = stored.len ? value.length >= stored.len : value.length >= 6;
+    if (!submitted && !full) return;
+    const n = tries + 1;
+    setTries(n);
+    setError(n >= MAX_TRIES ? "Too many wrong attempts. Tap Forgot PIN to log in again and set a new PIN." : "Wrong PIN");
     setPin("");
+  }
+
+  function onPinChange(v: string) {
+    const digits = v.replace(/\D/g, "").slice(0, 6);
+    setPin(digits);
+    if (digits.length >= 4) void check(digits, false);
+  }
+
+  async function unlock(e: React.FormEvent) {
+    e.preventDefault();
+    await check(pin, true);
   }
 
   async function logOut(forgot: boolean) {
@@ -121,7 +135,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
       {stored ? (
         <form onSubmit={unlock} className="flex flex-col gap-3">
           <h1 className="text-center text-lg font-semibold">Enter PIN</h1>
-          <input {...pinProps} autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} disabled={tries >= MAX_TRIES} />
+          <input {...pinProps} autoFocus value={pin} onChange={(e) => onPinChange(e.target.value)} disabled={tries >= MAX_TRIES} />
           {error && <p className="text-center text-sm text-red-600">{error}</p>}
           <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white" disabled={tries >= MAX_TRIES}>
             Unlock
