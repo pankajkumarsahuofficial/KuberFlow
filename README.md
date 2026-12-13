@@ -28,8 +28,9 @@ The tax calculator at `/tax` works without Supabase.
 
 1. Create a free project at supabase.com, region **Mumbai (ap-south-1)**.
 2. SQL Editor: paste and run `supabase/migrations/0001_init.sql`.
-3. Authentication > Email Templates > **Magic Link**: put `{{ .Token }}` in the body so users get a 6-digit code
-   (the login screen asks for a code, not a link).
+3. Authentication > URL Configuration: set **Site URL** to the deployed app URL and add
+   `https://<your-app>/auth/callback` under Redirect URLs. Login uses the email link (the free plan's default
+   template); the code box also works if a custom SMTP template includes `{{ .Token }}`.
 4. Settings > API: copy Project URL and publishable (anon) key into `apps/web/.env.local`.
    Never put the service role key in the web app.
 

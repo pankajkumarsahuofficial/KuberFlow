@@ -21,7 +21,11 @@ export default function LoginForm() {
     setError(null);
     const { error } = await createClient().auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: true, data: { consent_version: CONSENT_VERSION } },
+      options: {
+        shouldCreateUser: true,
+        data: { consent_version: CONSENT_VERSION },
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
     });
     setBusy(false);
     if (error) setError(error.message);
@@ -54,7 +58,10 @@ export default function LoginForm() {
   if (step === "code") {
     return (
       <form onSubmit={verify} className="flex flex-col gap-3">
-        <p className="text-sm opacity-80">{email} par code bheja hai. Wo yahan daalein.</p>
+        <p className="rounded-lg bg-emerald-600/10 p-3 text-sm">
+          <b>{email}</b> par login email bheja hai. Usme <b>Sign in</b> link par isi phone/computer ke browser me
+          click karein. Email me code aaya ho to neeche daal dein.
+        </p>
         <input
           className={`${input} tracking-[0.4em]`}
           inputMode="numeric"
