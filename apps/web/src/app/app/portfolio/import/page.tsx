@@ -2,7 +2,7 @@
 
 import { parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 
@@ -31,6 +31,25 @@ export default function TradeImportPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [upstox, setUpstox] = useState<string | null>(null);
+
+  // Result of the "Connect Upstox" round trip, passed back in the address bar.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const st = q.get("upstox");
+    if (!st) return;
+    const msg =
+      st === "done"
+        ? `Upstox connected. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new trades added (the rest were already here).`
+        : st === "not-configured"
+          ? "Upstox connection is not set up on this site yet."
+          : st === "cancelled"
+            ? "Upstox login was cancelled or expired. Please try again."
+            : `Upstox import failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
+    setUpstox(msg);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   async function onFile(file: File) {
     setError(null);
@@ -108,6 +127,18 @@ export default function TradeImportPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Trades import (Upstox / Groww)</h1>
+      <Card title="Upstox: automatic import">
+        <p className="text-sm opacity-80">
+          Log in on Upstox&apos;s own page and Kuberflow fetches your trades for the last 3 financial years (equity, F&amp;O and mutual funds).
+          Kuberflow never sees your Upstox password or PIN, and the access is used once and not saved. Run it again any time to pick up new
+          trades; duplicates are skipped.
+        </p>
+        {upstox && <p className="mt-2 text-sm font-medium">{upstox}</p>}
+        <a href="/api/upstox/connect" className={`${btnCls} mt-3 inline-block`}>
+          Connect Upstox
+        </a>
+      </Card>
+      <p className="text-sm opacity-70">Groww, or Upstox without connecting: import the tradebook file.</p>
       <div className="text-sm opacity-80">
         <p className="mb-1">Where to get the file:</p>
         <ul className="list-disc pl-5">
