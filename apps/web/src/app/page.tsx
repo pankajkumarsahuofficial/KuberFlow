@@ -42,6 +42,15 @@ export default function Home() {
         Kuberflow is a tracking and calculation tool only. It does not give investment or tax advice. Please
         confirm with a CA before filing your return.
       </p>
+      <footer className="mt-10 text-center text-xs opacity-60">
+        <Link href="/privacy" className="underline">
+          Privacy policy
+        </Link>{" "}
+        ·{" "}
+        <Link href="/terms" className="underline">
+          Terms of use
+        </Link>
+      </footer>
     </main>
   );
 }
