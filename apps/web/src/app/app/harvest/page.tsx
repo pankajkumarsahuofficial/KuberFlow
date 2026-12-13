@@ -45,38 +45,38 @@ export default function HarvestPage() {
   }, [data, prices]);
 
   if (error) return <ErrorNote error={error} />;
-  if (!data || !report) return <p className="text-sm opacity-60">Load ho raha hai...</p>;
+  if (!data || !report) return <p className="text-sm opacity-60">Loading...</p>;
   const name = (k: string) => data.names.get(k) ?? k;
   const symbols = [...new Set(data.lots.map((l) => l.symbol))];
   const lossSaved = report.losses.reduce((n, l) => n + l.taxSaved, 0);
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Tax bachayein (FY {fy})</h1>
+      <h1 className="text-2xl font-semibold">Save tax (FY {fy})</h1>
       <p className="text-sm opacity-70">
-        Har share ka aaj ka bhav daalein (broker app me dekh kar). Phir dikhega ki kisi share ko bechne se is saal ka tax kitna badlega. Ye
-        sirf hisaab hai, kharidne ya bechne ki salah nahi. Demat me bechne par sabse purane shares pehle bikte hain (FIFO), hisaab usi tarah
-        hai.
+        Enter today's price for each share (check your broker app). You will then see how selling a share would change this year's tax.
+        This is only a calculation, not advice to buy or sell. A demat sale always sells your oldest shares first (FIFO), and these numbers
+        follow the same rule.
       </p>
 
       {symbols.length === 0 ? (
         <Card>
           <p className="text-sm">
-            Koi holding nahi mili. Pehle{" "}
+            No holdings found. Please{" "}
             <Link href="/app/portfolio/import" className="underline">
-              trades import karein
-            </Link>
-            .
+              import your trades
+            </Link>{" "}
+            first.
           </p>
         </Card>
       ) : (
-        <Card title="Aaj ka bhav">
+        <Card title="Today's price">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs opacity-60">
                 <tr>
                   <th className="py-1">Share</th>
-                  <th>Aaj ka bhav ₹</th>
+                  <th>Today's price ₹</th>
                   <th className="text-right">Short term</th>
                   <th className="text-right">Long term</th>
                 </tr>
@@ -109,13 +109,13 @@ export default function HarvestPage() {
 
       <Card title="1. Loss booking (tax loss harvesting)">
         {report.losses.length === 0 ? (
-          <p className="text-sm opacity-60">Bhav daalne ke baad, jin shares me nuksaan hai wo yahan dikhenge.</p>
+          <p className="text-sm opacity-60">Once you enter prices, shares in loss will show here.</p>
         ) : (
           <>
             <p className="mb-2 text-sm">
-              Is saal ka munafa (STCG {inr(data.input.stcgEquity ?? 0)}, LTCG {inr(data.input.ltcgEquity ?? 0)}) loss se kam ho sakta hai.
-              Short term loss dono se katta hai, long term loss sirf LTCG se. Sab loss book karne par lagbhag{" "}
-              <b>{inr(lossSaved)}</b> tak tax kam ho sakta hai (har share alag se gina gaya hai).
+              This year's gains (STCG {inr(data.input.stcgEquity ?? 0)}, LTCG {inr(data.input.ltcgEquity ?? 0)}) can be reduced by booking losses.
+              A short-term loss can offset both, a long-term loss only LTCG. Booking all of them could cut your tax by about{" "}
+              <b>{inr(lossSaved)}</b> (each share is worked out separately).
             </p>
             <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
               {report.losses.map((l) => (
@@ -124,26 +124,26 @@ export default function HarvestPage() {
                     {name(l.symbol)} <span className="text-xs opacity-60">({l.qty} shares)</span>
                   </span>
                   <span className="tabular-nums">
-                    <span className="text-red-600">{inr(l.loss)}</span> · tax kam: <b>{inr(l.taxSaved)}</b>
+                    <span className="text-red-600">{inr(l.loss)}</span> · tax saved: <b>{inr(l.taxSaved)}</b>
                   </span>
                 </li>
               ))}
             </ul>
             <p className="mt-2 text-xs opacity-60">
-              Tax kam ₹0 dikhe to is saal koi munafa nahi hai jisse loss kate. Loss phir bhi 8 saal tak carry forward ho sakta hai (ITR time par
-              file karna zaroori).
+              If tax saved shows ₹0, there are no gains this year for the loss to offset. The loss can still be carried forward for 8 years
+              (only if you file your ITR on time).
             </p>
           </>
         )}
       </Card>
 
-      <Card title="2. LTCG ₹1.25 lakh chhoot ka faayda (gain harvesting)">
+      <Card title="2. Use the ₹1.25 lakh LTCG exemption (gain harvesting)">
         <p className="mb-2 text-sm">
-          Is saal {inr(report.exemptionLeft)} tak long term munafa bina tax ke book ho sakta hai. Bech kar wapas kharidne se aapki kharid
-          keemat upar ho jaati hai, aur aage tax kam lagta hai.
+          You can book up to {inr(report.exemptionLeft)} of long-term gains this year without tax. Selling and buying back raises your
+          purchase cost, so you pay less tax later.
         </p>
         {report.gains.length === 0 ? (
-          <p className="text-sm opacity-60">Bhav daalne ke baad, 12 mahine se purane munafe wale shares yahan dikhenge.</p>
+          <p className="text-sm opacity-60">Once you enter prices, shares held over 12 months with gains will show here.</p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {report.gains.map((g) => (
@@ -151,15 +151,15 @@ export default function HarvestPage() {
                 <span>
                   {name(g.symbol)}: <b>{g.qty}</b> shares
                 </span>
-                <span className="tabular-nums text-emerald-700 dark:text-emerald-400">{inr(g.gain)} munafa, tax ₹0</span>
+                <span className="tabular-nums text-emerald-700 dark:text-emerald-400">{inr(g.gain)} gain, tax ₹0</span>
               </li>
             ))}
           </ul>
         )}
       </Card>
       <p className="text-xs opacity-60">
-        Hisaab {report.regime === "new" ? "new" : "old"} regime par (aapke liye jo sasta hai). Brokerage, STT aur DP charges shaamil nahi. Ye SEBI
-        registered advice nahi hai.
+        Worked out on the {report.regime === "new" ? "new" : "old"} regime (the cheaper one for you). Brokerage, STT and DP charges are
+        not included. This is not SEBI-registered advice.
       </p>
     </div>
   );

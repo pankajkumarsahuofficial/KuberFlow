@@ -79,7 +79,7 @@ export default function GoalsPage() {
     e.preventDefault();
     setError(null);
     const target = toPaise(form.target);
-    if (!form.name.trim() || !(target > 0)) return setError("Goal ka naam aur amount bharein.");
+    if (!form.name.trim() || !(target > 0)) return setError("Please enter a goal name and amount.");
     const { error } = await db()
       .from("goals")
       .insert({ user_id: await userId(), name: form.name.trim(), target_paise: target, saved_paise: toPaise(form.saved || 0), target_date: form.date || null });
@@ -89,7 +89,7 @@ export default function GoalsPage() {
   }
 
   async function addSaved(g: Goal) {
-    const v = window.prompt(`${g.name}: kitna aur jama kiya? (₹)`);
+    const v = window.prompt(`${g.name}: how much did you add? (₹)`);
     if (!v) return;
     const { error } = await db().from("goals").update({ saved_paise: g.saved_paise + toPaise(v) }).eq("id", g.id);
     if (error) return setError(error.message);
@@ -104,7 +104,7 @@ export default function GoalsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Net worth aur goals</h1>
+      <h1 className="text-2xl font-semibold">Net worth and goals</h1>
       <ErrorNote error={error} />
       {worth && (
         <Card>
@@ -114,40 +114,40 @@ export default function GoalsPage() {
               <p className="text-lg font-semibold tabular-nums">{formatINR(worth.cash)}</p>
             </div>
             <div>
-              <p className="text-xs opacity-60">Shares ({worth.priced ? "aaj ke bhav se" : "kharid keemat se"})</p>
+              <p className="text-xs opacity-60">Shares ({worth.priced ? "at today's price" : "at purchase price"})</p>
               <p className="text-lg font-semibold tabular-nums">{formatINR(worth.market)}</p>
             </div>
             <div>
-              <p className="text-xs opacity-60">Karz (card, loan)</p>
+              <p className="text-xs opacity-60">Debt (cards, loans)</p>
               <p className="text-lg font-semibold tabular-nums text-red-600">{formatINR(worth.debt)}</p>
             </div>
             <div>
-              <p className="text-xs opacity-60">Kul net worth</p>
+              <p className="text-xs opacity-60">Total net worth</p>
               <p className="text-2xl font-semibold tabular-nums">{formatINR(worth.cash + worth.market + worth.debt)}</p>
             </div>
           </div>
           {!worth.priced && worth.invested > 0 && (
-            <p className="mt-2 text-xs opacity-60">Shares ka aaj ka bhav &quot;Tax bachayein&quot; page par daalein, tab sahi value dikhegi.</p>
+            <p className="mt-2 text-xs opacity-60">Enter today's share prices on the &quot;Save tax&quot; page to see the current value.</p>
           )}
         </Card>
       )}
 
-      <Card title="Naya goal">
+      <Card title="New goal">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-5">
           <Field label="Goal">
             <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Emergency fund" />
           </Field>
-          <Field label="Kitna chahiye ₹">
+          <Field label="Target amount ₹">
             <input inputMode="decimal" className={inputCls} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
           </Field>
-          <Field label="Abhi tak jama ₹">
+          <Field label="Saved so far ₹">
             <input inputMode="decimal" className={inputCls} value={form.saved} onChange={(e) => setForm({ ...form, saved: e.target.value })} placeholder="0" />
           </Field>
-          <Field label="Kab tak">
+          <Field label="Target date">
             <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </Field>
           <div className="flex items-end">
-            <button className={`${btnCls} w-full`}>Jodein</button>
+            <button className={`${btnCls} w-full`}>Add</button>
           </div>
         </form>
       </Card>
@@ -162,10 +162,10 @@ export default function GoalsPage() {
             right={
               <div className="flex gap-2">
                 <button className={ghostBtnCls} onClick={() => addSaved(g)}>
-                  + Jama
+                  + Add savings
                 </button>
                 <button className={ghostBtnCls} onClick={() => remove(g.id)}>
-                  Hatayein
+                  Remove
                 </button>
               </div>
             }
@@ -173,7 +173,7 @@ export default function GoalsPage() {
             <Bar value={g.saved_paise} max={g.target_paise} />
             <p className="mt-2 text-sm">
               {formatINR(g.saved_paise)} / {formatINR(g.target_paise)}
-              {left === 0 ? " · Goal poora! 🎉" : months ? ` · har mahine ${formatINR(Math.ceil(left / months))} chahiye (${months} mahine)` : ""}
+              {left === 0 ? " · Goal reached! 🎉" : months ? ` · ${formatINR(Math.ceil(left / months))} needed per month (${months} months)` : ""}
             </p>
           </Card>
         );

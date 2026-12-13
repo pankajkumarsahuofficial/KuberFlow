@@ -76,11 +76,11 @@ export default function SalaryPage() {
       {year.length > 0 && (
         <div className="grid grid-cols-2 gap-3 text-sm">
           <Card>
-            <p className="opacity-70">Gross (pichhle {year.length} mahine)</p>
+            <p className="opacity-70">Gross (last {year.length} months)</p>
             <p className="text-lg font-semibold tabular-nums">{formatINR(yGross)}</p>
           </Card>
           <Card>
-            <p className="opacity-70">In-hand (pichhle {year.length} mahine)</p>
+            <p className="opacity-70">In-hand (last {year.length} months)</p>
             <p className="text-lg font-semibold tabular-nums">{formatINR(yNet)}</p>
           </Card>
         </div>
@@ -94,12 +94,12 @@ export default function SalaryPage() {
               Gross <b className="tabular-nums">{formatINR(gross)}</b> − Deductions <b className="tabular-nums">{formatINR(deductions)}</b> ={" "}
               In-hand <b className="tabular-nums text-emerald-700 dark:text-emerald-400">{formatINR(gross - deductions)}</b>
             </span>
-            <button className={btnCls}>Save karein</button>
+            <button className={btnCls}>Save</button>
           </div>
         </form>
       </Card>
       {slips.length > 0 && (
-        <Card title="Pichhli payslips">
+        <Card title="Past payslips">
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {slips.map((s) => (
               <li key={s.id} className="flex justify-between py-2">

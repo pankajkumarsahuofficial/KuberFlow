@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Kuberflow",
     short_name: "Kuberflow",
-    description: "Salary, kharcha, portfolio aur trading tax: ek hi jagah.",
+    description: "Salary, expenses, portfolio and trading tax, all in one place.",
     start_url: "/app",
     display: "standalone",
     background_color: "#f8faf9",

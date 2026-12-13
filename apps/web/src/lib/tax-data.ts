@@ -7,7 +7,7 @@ export const SECTIONS = [
   ["80C", "80C (PPF, ELSS, LIC, tuition fee, home loan principal)"],
   ["80D", "80D (health insurance)"],
   ["80CCD1B", "80CCD(1B) (NPS, extra ₹50k)"],
-  ["HRA", "HRA exemption (CA/employer se)"],
+  ["HRA", "HRA exemption (from your employer or CA)"],
   ["24B", "Home loan interest (sec 24b)"],
 ] as const;
 export type Section = (typeof SECTIONS)[number][0];

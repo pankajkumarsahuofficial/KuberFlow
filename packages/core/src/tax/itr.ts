@@ -30,12 +30,12 @@ export interface ItrChoice {
 export function chooseItr(f: ItrFacts, taxYearStart: number): ItrChoice {
   const july = `31 July ${taxYearStart + 1}`;
   if (f.hasBusinessTrades || f.intraday !== 0 || f.fno !== 0) {
-    return { form: "ITR-3", why: "F&O ya intraday trading business income maani jaati hai, isliye ITR-3.", dueDate: `31 August ${taxYearStart + 1}` };
+    return { form: "ITR-3", why: "F&O and intraday trading count as business income, so you need ITR-3.", dueDate: `31 August ${taxYearStart + 1}` };
   }
   if (f.stcg !== 0 || f.ltcg > EQUITY_GAINS.ltcgExemption || f.ltcg < 0 || f.hasCarryForward || f.totalIncome > 5_000_000) {
-    return { form: "ITR-2", why: "Shares par STCG/loss hai ya LTCG ₹1.25 lakh se zyada hai (ya income ₹50 lakh se upar), isliye ITR-2.", dueDate: july };
+    return { form: "ITR-2", why: "You have STCG or a capital loss, LTCG above ₹1.25 lakh, or income above ₹50 lakh, so you need ITR-2.", dueDate: july };
   }
-  return { form: "ITR-1", why: "Sirf salary, interest/dividend aur ₹1.25 lakh tak LTCG hai, isliye sabse aasaan ITR-1 (Sahaj).", dueDate: july };
+  return { form: "ITR-1", why: "You have only salary, interest or dividend, and LTCG up to ₹1.25 lakh, so you can use the simplest form, ITR-1 (Sahaj).", dueDate: july };
 }
 
 /** Quarter windows the return asks for (dividend in Schedule OS, 111A/112A gains in Schedule CG). */

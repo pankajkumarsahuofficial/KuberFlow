@@ -40,7 +40,7 @@ export default function LoginForm() {
     const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
     if (error || !data.user) {
       setBusy(false);
-      setError(error?.message ?? "Code galat hai");
+      setError(error?.message ?? "That code is incorrect");
       return;
     }
     await supabase
@@ -59,8 +59,8 @@ export default function LoginForm() {
     return (
       <form onSubmit={verify} className="flex flex-col gap-3">
         <p className="rounded-lg bg-emerald-600/10 p-3 text-sm">
-          <b>{email}</b> par login email bheja hai. Usme <b>Sign in</b> link par isi phone/computer ke browser me
-          click karein. Email me code aaya ho to neeche daal dein.
+          We have sent a sign-in email to <b>{email}</b>. Please open the <b>Sign in</b> link in a browser on this
+          phone or computer. If the email has a code, enter it below.
         </p>
         <input
           className={`${input} tracking-[0.4em]`}
@@ -74,10 +74,10 @@ export default function LoginForm() {
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className={button} disabled={busy || code.length < 6}>
-          Verify karein
+          Verify
         </button>
         <button type="button" className="text-sm underline opacity-70" onClick={() => setStep("email")}>
-          Email badlein
+          Change email
         </button>
       </form>
     );
@@ -91,19 +91,19 @@ export default function LoginForm() {
         autoComplete="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="aapka@email.com"
+        placeholder="you@example.com"
         required
       />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
         <span>
-          Main samajhta/samajhti hoon ki Kuberflow mera financial data sirf tracking aur tax calculation ke liye
-          rakhega. Main kabhi bhi apna data download ya delete kar sakta/sakti hoon.
+          I understand that Kuberflow will keep my financial data only for tracking and tax calculation. I can
+          download or delete my data at any time.
         </span>
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button className={button} disabled={busy || !consent}>
-        Login link bhejein
+        Send login link
       </button>
     </form>
   );

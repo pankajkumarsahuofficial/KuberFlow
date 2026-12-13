@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: { default: "Kuberflow", template: "%s · Kuberflow" },
-  description: "Salary, kharcha, portfolio aur trading tax: ek hi jagah.",
+  description: "Salary, expenses, portfolio and trading tax, all in one place.",
   applicationName: "Kuberflow",
   appleWebApp: { capable: true, title: "Kuberflow", statusBarStyle: "default" },
 };

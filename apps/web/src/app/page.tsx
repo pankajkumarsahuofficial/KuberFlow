@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const features = [
-  ["Salary + kharcha", "Payslip breakup, budgets, bank CSV import, recurring entries"],
+  ["Salary + expenses", "Payslip breakup, budgets, bank CSV import, recurring entries"],
   ["Portfolio + trades", "Upstox / Groww import, holdings, intraday, STCG, LTCG, F&O P&L"],
   ["Tax planner", "Old vs new regime, 80C tracker, tax loss harvesting what-if"],
 ];
@@ -15,18 +15,18 @@ export default function Home() {
           <span className="text-xl font-semibold">Kuberflow</span>
         </div>
         <h1 className="text-4xl font-semibold leading-tight">
-          Salary, portfolio aur trading tax: ek hi jagah.
+          Salary, portfolio and trading tax, all in one place.
         </h1>
         <p className="text-lg opacity-80">
-          Salaried investors aur traders ke liye. Har mahine ka hisaab, har trade ka P&amp;L, aur saal ka
-          tax pehle se pata.
+          Built for salaried investors and traders. Track every month, see the P&amp;L of every trade, and know
+          your tax for the year in advance.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/login" className="rounded-lg bg-emerald-700 px-5 py-3 font-medium text-white">
             Login / Sign up
           </Link>
           <Link href="/tax" className="rounded-lg border border-emerald-700 px-5 py-3 font-medium text-emerald-700 dark:text-emerald-400">
-            Tax calculator try karo
+            Try the tax calculator
           </Link>
         </div>
       </header>
@@ -39,8 +39,8 @@ export default function Home() {
         ))}
       </section>
       <p className="text-xs opacity-60">
-        Kuberflow sirf tracking aur calculation tool hai. Ye investment ya tax advice nahi deta. Tax file karne se
-        pehle CA se confirm karein.
+        Kuberflow is a tracking and calculation tool only. It does not give investment or tax advice. Please
+        confirm with a CA before filing your return.
       </p>
     </main>
   );

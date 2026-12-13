@@ -61,14 +61,14 @@ export default function PortfolioPage() {
   }, [trades, fy]);
 
   if (error) return <ErrorNote error={error} />;
-  if (!view) return <p className="text-sm opacity-60">Load ho raha hai...</p>;
+  if (!view) return <p className="text-sm opacity-60">Loading...</p>;
   const name = (k: string) => view.names.get(k) ?? k;
   const invested = view.holdings.reduce((n, [, h]) => n + h.cost, 0);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Portfolio aur P&amp;L</h1>
+        <h1 className="text-2xl font-semibold">Portfolio and P&amp;L</h1>
         <div className="flex gap-2">
           <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
             {view.years.map((y) => (
@@ -86,9 +86,9 @@ export default function PortfolioPage() {
       {trades!.length === 0 && (
         <Card>
           <p className="text-sm">
-            Abhi koi trade nahi hai. Upstox ya Groww ki tradebook file{" "}
+            No trades yet. Please{" "}
             <Link href="/app/portfolio/import" className="underline">
-              import karein
+              import your Upstox or Groww tradebook
             </Link>
             .
           </p>
@@ -97,8 +97,8 @@ export default function PortfolioPage() {
 
       {view.unmatched.length > 0 && (
         <p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-900">
-          {view.unmatched.length} sell trades ka buy nahi mila ({[...new Set(view.unmatched.map((u) => name(u.symbol)))].slice(0, 4).join(", ")}
-          ). Shayad ye shares pehle ke saal me kharide the. Us saal ki tradebook bhi import karein, warna P&amp;L adhoora rahega.
+          {view.unmatched.length} sell trades have no matching buy ({[...new Set(view.unmatched.map((u) => name(u.symbol)))].slice(0, 4).join(", ")}
+          ). These shares were probably bought in an earlier year. Please import that year's tradebook too, or the P&amp;L will be incomplete.
         </p>
       )}
 
@@ -116,13 +116,13 @@ export default function PortfolioPage() {
         </Card>
       </div>
       <p className="text-xs opacity-60">
-        P&amp;L brokerage aur charges se pehle ka hai. LTCG par saal me ₹1.25 lakh tak tax nahi lagta. Ye numbers sirf jaankari ke liye
-        hain, tax filing se pehle broker ki P&amp;L report se milaan karein.
+        P&amp;L is before brokerage and charges. LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;
+        please match them with your broker's P&amp;L report before filing.
       </p>
 
-      <Card title={`Holdings (${view.holdings.length}) · lagaya paisa ${rs(invested)}`}>
+      <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)}`}>
         {view.holdings.length === 0 ? (
-          <p className="text-sm opacity-60">Koi khuli holding nahi.</p>
+          <p className="text-sm opacity-60">No open holdings.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -131,8 +131,8 @@ export default function PortfolioPage() {
                   <th className="py-1">Share</th>
                   <th className="text-right">Qty</th>
                   <th className="text-right">Avg price</th>
-                  <th className="text-right">Lagaya</th>
-                  <th className="text-right">Pehli kharid</th>
+                  <th className="text-right">Invested</th>
+                  <th className="text-right">First bought</th>
                 </tr>
               </thead>
               <tbody>
@@ -153,9 +153,9 @@ export default function PortfolioPage() {
         )}
       </Card>
 
-      <Card title={`Bechi gayi shares (FY ${fy})`}>
+      <Card title={`Shares sold (FY ${fy})`}>
         {view.realised.length === 0 ? (
-          <p className="text-sm opacity-60">Is saal koi sell nahi.</p>
+          <p className="text-sm opacity-60">No sales this year.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -163,8 +163,8 @@ export default function PortfolioPage() {
                 <tr>
                   <th className="py-1">Share</th>
                   <th>Type</th>
-                  <th>Kharida</th>
-                  <th>Becha</th>
+                  <th>Bought</th>
+                  <th>Sold</th>
                   <th className="text-right">Qty</th>
                   <th className="text-right">P&amp;L</th>
                 </tr>
@@ -192,7 +192,7 @@ export default function PortfolioPage() {
             {view.fno.bySymbol.map((s) => (
               <li key={s.symbol} className="flex justify-between gap-2 py-1.5">
                 <span className="truncate">
-                  {s.symbol} {s.open !== 0 && <span className="text-xs opacity-60">(khula: {s.open})</span>}
+                  {s.symbol} {s.open !== 0 && <span className="text-xs opacity-60">(open: {s.open})</span>}
                 </span>
                 <span className={`tabular-nums ${tone(s.pnl)}`}>{rs(s.pnl)}</span>
               </li>

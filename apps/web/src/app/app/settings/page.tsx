@@ -56,10 +56,10 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Settings aur privacy</h1>
+      <h1 className="text-2xl font-semibold">Settings and privacy</h1>
       <ErrorNote error={error} />
       <Card title="App PIN">
-        <p className="mb-2 text-sm opacity-80">PIN sirf is phone/computer par rehta hai. Naya PIN banane ke liye purana hatayein.</p>
+        <p className="mb-2 text-sm opacity-80">Your PIN is stored only on this phone or computer. Remove the old PIN to set a new one.</p>
         <button
           className={ghostBtnCls}
           onClick={() => {
@@ -67,19 +67,19 @@ export default function SettingsPage() {
             window.location.reload();
           }}
         >
-          PIN badlein
+          Change PIN
         </button>
       </Card>
-      <Card title="Apna data download karein">
-        <p className="mb-2 text-sm opacity-80">Aapka saara data (entries, trades, salary, goals) ek JSON file me. Ye aapka haq hai (DPDP Act).</p>
+      <Card title="Download your data">
+        <p className="mb-2 text-sm opacity-80">All your data (entries, trades, salary, goals) in one JSON file. This is your right under the DPDP Act.</p>
         <button className={btnCls} disabled={busy} onClick={exportAll}>
-          {busy ? "Ban raha hai..." : "Data download"}
+          {busy ? "Preparing..." : "Data download"}
         </button>
       </Card>
-      <Card title="Account delete karein">
+      <Card title="Delete account">
         <p className="mb-2 text-sm opacity-80">
-          Isse aapka account aur saara data hamesha ke liye mit jaayega, wapas nahi aayega. Pehle data download kar lein. Confirm karne ke
-          liye neeche <b>DELETE</b> likhein.
+          This permanently deletes your account and all your data. It cannot be undone. Please download your data first. To
+          confirm, type <b>DELETE</b> below.
         </p>
         <div className="flex flex-wrap gap-2">
           <input className={`${inputCls} w-40`} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" />

@@ -52,7 +52,7 @@ export default function ItrPage() {
   }, [fy]);
 
   if (error) return <ErrorNote error={error} />;
-  if (!data) return <p className="text-sm opacity-60">Load ho raha hai...</p>;
+  if (!data) return <p className="text-sm opacity-60">Loading...</p>;
 
   const startYear = Number(fy.slice(0, 4));
   const i = data.input;
@@ -110,16 +110,16 @@ export default function ItrPage() {
       <h1 className="hidden text-xl font-semibold print:block">Kuberflow ITR summary, FY {fy}</h1>
 
       <p className="rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10 print:hidden">
-        Kuberflow aapki ITR ki taiyari karta hai: kaunsa form, har schedule me kya bharna hai, aur 112A ki CSV. Return file aap khud{" "}
+        Kuberflow prepares your ITR: which form to use, what goes in each schedule, and the 112A CSV. You file the return yourself on{" "}
         <a href="https://www.incometax.gov.in" target="_blank" rel="noreferrer" className="underline">
           incometax.gov.in
-        </a>{" "}
-        par karte ho. Seedha app se file karne ke liye Income Tax Department ki ERI registration chahiye, jo abhi nahi hai.
+        </a>
+        . Filing directly from the app needs ERI registration with the Income Tax Department, which we do not have yet.
       </p>
 
       {data.unmatched > 0 && (
         <p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-900 print:hidden">
-          {data.unmatched} sell trades ka buy nahi mila. Pichhle saalon ki tradebook bhi import karein, warna capital gains galat honge.
+          {data.unmatched} sell trades have no matching buy. Please import earlier years' tradebooks too, or capital gains will be wrong.
         </p>
       )}
 
@@ -132,42 +132,42 @@ export default function ItrPage() {
           <div>
             <p className="text-xs opacity-60">Regime</p>
             <p className="text-lg font-semibold">{regime === "new" ? "New (default)" : "Old"}</p>
-            <p className="text-xs opacity-60">doosre se {inr(result.saving)} kam</p>
+            <p className="text-xs opacity-60">{inr(result.saving)} less than the other</p>
           </div>
           <div>
-            <p className="text-xs opacity-60">Aakhri tareekh</p>
+            <p className="text-xs opacity-60">Due date</p>
             <p className="text-lg font-semibold">{choice.dueDate}</p>
           </div>
           <div>
-            <p className="text-xs opacity-60">{due >= 0 ? "Bharna baaki" : "Refund"}</p>
+            <p className="text-xs opacity-60">{due >= 0 ? "Balance payable" : "Refund"}</p>
             <p className={`text-lg font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>{inr(Math.abs(due))}</p>
           </div>
         </div>
         <p className="mt-2 text-sm opacity-80">{choice.why}</p>
         {regime === "old" && choice.form === "ITR-3" && (
-          <p className="mt-1 text-xs text-amber-700">ITR-3 me old regime ke liye due date se pehle Form 10-IEA bharna hota hai.</p>
+          <p className="mt-1 text-xs text-amber-700">To choose the old regime in ITR-3, you must file Form 10-IEA before the due date.</p>
         )}
         {data.fnoTurnover > 100_000_000 && (
-          <p className="mt-1 text-xs text-amber-700">F&amp;O turnover ₹10 crore se zyada hai, tax audit lag sakta hai. CA se baat karein.</p>
+          <p className="mt-1 text-xs text-amber-700">F&amp;O turnover is above ₹10 crore, so a tax audit may apply. Please speak to a CA.</p>
         )}
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Schedule S: Salary">
-          <Row label="Gross salary (payslips se)" value={i.salary} note={`${data.months} payslip mile${data.months < 12 ? ". Form 16 se milaan karein." : ""}`} />
+          <Row label="Gross salary (from payslips)" value={i.salary} note={`${data.months} payslips found${data.months < 12 ? ". Please match with Form 16." : ""}`} />
           <Row label="Standard deduction" value={-std} />
           {regime === "old" && <Row label="Professional tax" value={-(d.professionalTax ?? 0)} />}
           {regime === "old" && (d.hraExemption ?? 0) > 0 && <Row label="HRA exemption (sec 10)" value={-(d.hraExemption ?? 0)} />}
-          <Row label="TDS salary par (Form 16)" value={data.tdsPaid} />
+          <Row label="TDS on salary (Form 16)" value={data.tdsPaid} />
         </Card>
 
         <Card title="Schedule OS: Other sources">
           <Row label="Dividend" value={data.dividends} />
           <Row label="Interest" value={data.interest} />
-          <Row label="TDS dividend par" value={divTds} />
+          <Row label="TDS on dividend" value={divTds} />
           {data.dividends > 0 && (
             <>
-              <p className="mt-2 text-xs opacity-60">Dividend quarter-wise (form me alag maanga jaata hai):</p>
+              <p className="mt-2 text-xs opacity-60">Dividend by quarter (the form asks for this separately):</p>
               <Quarters values={divQ} />
             </>
           )}
@@ -178,20 +178,20 @@ export default function ItrPage() {
             <Row label="STCG sec 111A (20%)" value={i.stcgEquity ?? 0} />
             <Quarters values={stcgQ} />
             <div className="mt-3" />
-            <Row label="LTCG sec 112A (12.5%, ₹1.25L chhoot)" value={i.ltcgEquity ?? 0} />
+            <Row label="LTCG sec 112A (12.5%, ₹1.25L exempt)" value={i.ltcgEquity ?? 0} />
             <Quarters values={ltcgQ} />
-            <p className="mt-2 text-xs opacity-60">Sale value aur cost ki poori list broker ki capital gains report me bhi hoti hai, usse milaan karein.</p>
+            <p className="mt-2 text-xs opacity-60">Your broker's capital gains report has the full list of sale values and costs. Please match with it.</p>
           </Card>
         ) : null}
 
         {choice.form === "ITR-3" && (
           <Card title="Schedule BP: Trading (business)">
             <Row label="F&O net profit/loss (non-speculative)" value={i.fnoIncome ?? 0} />
-            <Row label="F&O turnover" value={data.fnoTurnover} note="Har trade ke profit/loss ka absolute total" />
+            <Row label="F&O turnover" value={data.fnoTurnover} note="Sum of absolute profit or loss of every trade" />
             <Row label="Intraday net (speculative)" value={i.intradayIncome ?? 0} />
             <p className="mt-2 text-xs opacity-60">
-              No-account case me &quot;Profit and Loss&quot; aur &quot;Trading Account&quot; me ye numbers jaate hain. Brokerage aur STT expense
-              ke roop me ghata sakte ho (broker ki P&amp;L report se).
+              In the no-account case these numbers go into &quot;Profit and Loss&quot; and &quot;Trading Account&quot;. You can claim brokerage and
+              STT as expenses (from your broker's P&amp;L report).
             </p>
           </Card>
         )}
@@ -205,15 +205,15 @@ export default function ItrPage() {
           </Card>
         )}
 
-        <Card title="Tax ka hisaab">
+        <Card title="Tax computation">
           <Row label="Total income" value={r.totalIncome} />
-          <Row label="Tax (slab + gains + cess, rebate ke baad)" value={r.totalTax} />
-          <Row label="TDS kul" value={tdsTotal} />
-          <Row label={due >= 0 ? "Bharna baaki (self-assessment)" : "Refund"} value={Math.abs(due)} />
+          <Row label="Tax (slab + gains + cess, after rebate)" value={r.totalTax} />
+          <Row label="Total TDS" value={tdsTotal} />
+          <Row label={due >= 0 ? "Balance payable (self-assessment)" : "Refund"} value={Math.abs(due)} />
           {(r.carryForward.capital > 0 || r.carryForward.fno > 0 || r.carryForward.intraday > 0) && (
             <p className="mt-2 text-xs text-amber-700">
               Carry forward loss (Schedule CFL): capital {inr(r.carryForward.capital)}, F&amp;O {inr(r.carryForward.fno)}, intraday{" "}
-              {inr(r.carryForward.intraday)}. Ye sirf due date tak file karne par milta hai.
+              {inr(r.carryForward.intraday)}. You get this only if you file by the due date.
             </p>
           )}
         </Card>
@@ -244,9 +244,9 @@ export default function ItrPage() {
                 {rows112A.map((x) => (
                   <tr key={x.isin || x.name} className="border-t border-black/5 dark:border-white/10">
                     <td className="py-1">
-                      {x.name} {x.grandfathered && <span className="text-xs text-amber-700">(2018 se pehle)</span>}
+                      {x.name} {x.grandfathered && <span className="text-xs text-amber-700">(before 2018)</span>}
                     </td>
-                    <td className="text-xs">{x.isin || <span className="text-amber-700">ISIN daalein</span>}</td>
+                    <td className="text-xs">{x.isin || <span className="text-amber-700">Add ISIN</span>}</td>
                     <td className="text-right tabular-nums">{x.qty}</td>
                     <td className="text-right tabular-nums">{inr(x.saleValue)}</td>
                     <td className="text-right tabular-nums">{inr(x.cost)}</td>
@@ -257,32 +257,32 @@ export default function ItrPage() {
             </table>
           </div>
           <p className="mt-2 text-xs opacity-60">
-            Portal par Schedule 112A me &quot;Download CSV template&quot; ke columns se is file ko milaa kar upload karein. &quot;2018 se pehle&quot; wale
-            shares me 31 Jan 2018 ka bhav khud bharna hoga (grandfathering).
+            In Schedule 112A on the portal, match this file to the columns of &quot;Download CSV template&quot; and upload it. For shares marked
+            &quot;before 2018&quot; you must fill in the 31 Jan 2018 price yourself (grandfathering).
           </p>
         </Card>
       )}
 
-      <Card title="File kaise karein (step by step)">
+      <Card title="How to file (step by step)">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>
             <a href="https://www.incometax.gov.in" target="_blank" rel="noreferrer" className="underline">
               incometax.gov.in
-            </a>{" "}
-            par PAN se login karein.
+            </a>
+            : log in with your PAN.
           </li>
-          <li>AIS aur Form 26AS kholein. Salary, dividend, interest aur share sales yahan ke numbers se milayein. Farak ho to sahi number ka proof rakhein.</li>
+          <li>Open AIS and Form 26AS. Match salary, dividend, interest and share sales with the numbers here. If they differ, keep proof of the correct figure.</li>
           <li>
-            e-File &gt; Income Tax Returns &gt; File Income Tax Return. Saal chunein, &quot;Online&quot; mode, phir <b>{choice.form}</b> chunein.
+            e-File &gt; Income Tax Returns &gt; File Income Tax Return. Choose the year, &quot;Online&quot; mode, then <b>{choice.form}</b>.
           </li>
-          <li>Pre-filled data check karein, phir upar ke har schedule ke numbers bharein.</li>
-          {rows112A.length > 0 && <li>Schedule 112A me CSV upload karein.</li>}
-          {due > 0 && <li>Bacha hua tax {inr(due)} &quot;e-Pay Tax&quot; se bharein (Challan 280, self-assessment), phir challan ki detail return me daalein.</li>}
-          <li>Submit karke Aadhaar OTP se e-verify karein. Ye 30 din ke andar zaroori hai, warna return maana nahi jaata.</li>
+          <li>Check the pre-filled data, then enter the numbers from each schedule above.</li>
+          {rows112A.length > 0 && <li>Upload the CSV in Schedule 112A.</li>}
+          {due > 0 && <li>Pay the balance tax of {inr(due)} through &quot;e-Pay Tax&quot; (Challan 280, self-assessment), then enter the challan details in the return.</li>}
+          <li>Submit and e-verify with Aadhaar OTP. This must be done within 30 days, or the return is treated as not filed.</li>
         </ol>
         <p className="mt-2 text-xs opacity-60">
-          Ye taiyari ke liye hisaab hai, tax advice nahi. Bade amount, foreign income/assets, ya F&amp;O me nuksaan ho to CA se ek baar confirm
-          karein. <Link href="/app/tax">Mera tax</Link> page par deductions badal sakte ho.
+          This is a preparation aid, not tax advice. For large amounts, foreign income or assets, or F&amp;O losses, please confirm with a CA.
+          You can change deductions on the <Link href="/app/tax">My tax</Link> page.
         </p>
       </Card>
     </div>

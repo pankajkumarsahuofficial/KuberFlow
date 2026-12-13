@@ -14,7 +14,7 @@ async function UserEmail() {
 
 const tabs = [
   ["/app", "Home"],
-  ["/app/money", "Kharcha"],
+  ["/app/money", "Expenses"],
   ["/app/accounts", "Accounts"],
   ["/app/budgets", "Budget"],
   ["/app/recurring", "Recurring"],
@@ -22,8 +22,8 @@ const tabs = [
   ["/app/dividends", "Dividend"],
   ["/app/import", "Bank import"],
   ["/app/salary", "Salary"],
-  ["/app/tax", "Mera tax"],
-  ["/app/harvest", "Tax bachayein"],
+  ["/app/tax", "My tax"],
+  ["/app/harvest", "Save tax"],
   ["/app/itr", "ITR"],
   ["/app/goals", "Goals"],
   ["/app/settings", "Settings"],

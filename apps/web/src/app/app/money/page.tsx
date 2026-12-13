@@ -61,7 +61,7 @@ export default function MoneyPage() {
     e.preventDefault();
     setError(null);
     if (kind === "transfer" && (!toAccountId || toAccountId === accountId))
-      return setError("Transfer ke liye doosra account chunein");
+      return setError("Choose a different account for the transfer");
     const { error } = await db()
       .from("transactions")
       .insert({
@@ -91,7 +91,7 @@ export default function MoneyPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Kharcha aur income</h1>
+        <h1 className="text-2xl font-semibold">Expenses and income</h1>
         <input type="month" className={`${inputCls} w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />
       </div>
       <ErrorNote error={error} />
@@ -101,16 +101,16 @@ export default function MoneyPage() {
           <p className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{formatINR(income)}</p>
         </Card>
         <Card>
-          <p className="opacity-70">Kharcha</p>
+          <p className="opacity-70">Expenses</p>
           <p className="text-lg font-semibold tabular-nums text-red-600">{formatINR(expense)}</p>
         </Card>
         <Card>
-          <p className="opacity-70">Bachat</p>
+          <p className="opacity-70">Savings</p>
           <p className="text-lg font-semibold tabular-nums">{formatINR(income - expense)}</p>
         </Card>
       </div>
 
-      <Card title="Nayi entry">
+      <Card title="New entry">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <div className="flex gap-2 sm:col-span-3">
             {(["expense", "income", "transfer"] as const).map((k) => (
@@ -123,14 +123,14 @@ export default function MoneyPage() {
                 }}
                 className={`rounded-full px-3 py-1 text-sm ${kind === k ? "bg-emerald-700 text-white" : "border border-black/15 dark:border-white/20"}`}
               >
-                {k === "expense" ? "Kharcha" : k === "income" ? "Income" : "Transfer"}
+                {k === "expense" ? "Expense" : k === "income" ? "Income" : "Transfer"}
               </button>
             ))}
           </div>
           <Field label="Amount (₹)">
             <input className={inputCls} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
           </Field>
-          <Field label={kind === "transfer" ? "Kis account se" : "Account"}>
+          <Field label={kind === "transfer" ? "From account" : "Account"}>
             <select className={inputCls} value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -140,9 +140,9 @@ export default function MoneyPage() {
             </select>
           </Field>
           {kind === "transfer" ? (
-            <Field label="Kis account me">
+            <Field label="To account">
               <select className={inputCls} value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
-                <option value="">Chunein</option>
+                <option value="">Select</option>
                 {accounts.filter((a) => a.id !== accountId).map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -153,7 +153,7 @@ export default function MoneyPage() {
           ) : (
             <Field label="Category">
               <select className={inputCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Bina category</option>
+                <option value="">Uncategorised</option>
                 {kindCats.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -170,7 +170,7 @@ export default function MoneyPage() {
           </Field>
           <div className="flex items-end">
             <button className={`${btnCls} w-full`} disabled={!accounts.length}>
-              Save karein
+              Save
             </button>
           </div>
         </form>
@@ -178,7 +178,7 @@ export default function MoneyPage() {
 
       <Card title={`Entries (${txns.length})`}>
         {txns.length === 0 ? (
-          <p className="text-sm opacity-60">Is mahine koi entry nahi.</p>
+          <p className="text-sm opacity-60">No entries this month.</p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {txns.map((t) => (
@@ -187,7 +187,7 @@ export default function MoneyPage() {
                   <p className="truncate">
                     {t.kind === "transfer"
                       ? `${accName.get(t.account_id)} → ${accName.get(t.transfer_account_id ?? "")}`
-                      : (catName.get(t.category_id ?? "") ?? "Bina category")}
+                      : (catName.get(t.category_id ?? "") ?? "Uncategorised")}
                     {t.note && <span className="opacity-60"> · {t.note}</span>}
                   </p>
                   <p className="text-xs opacity-60">

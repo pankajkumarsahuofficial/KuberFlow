@@ -8,8 +8,8 @@ export default function LinkError() {
   if (params.get("error") !== "link") return null;
   return (
     <p className="rounded-lg bg-red-100 p-3 text-sm text-red-900">
-      Login link kaam nahi kiya. Ho sakta hai link purana ho, pehle use ho chuka ho, ya kisi doosre browser me khula
-      ho. Neeche se naya link mangwa lijiye.
+      That sign-in link did not work. It may have expired, been used already, or been opened in a different
+      browser. Please request a fresh link below.
     </p>
   );
 }

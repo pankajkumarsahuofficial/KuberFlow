@@ -51,7 +51,7 @@ export default function BudgetsPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Budget, {month}</h1>
       <ErrorNote error={error} />
-      <Card title="Is mahine" right={<span className="text-sm tabular-nums">{formatINR(totalSpent)} / {formatINR(totalBudget)}</span>}>
+      <Card title="This month" right={<span className="text-sm tabular-nums">{formatINR(totalSpent)} / {formatINR(totalBudget)}</span>}>
         <Bar value={totalSpent} max={totalBudget} />
       </Card>
       <Card title="Category wise">
@@ -85,9 +85,9 @@ export default function BudgetsPage() {
           })}
         </ul>
       </Card>
-      <Card title="Nayi category">
+      <Card title="New category">
         <form onSubmit={addCategory} className="flex gap-2">
-          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Jaise: Education" required />
+          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="e.g. Education" required />
           <button className={btnCls}>Add</button>
         </form>
       </Card>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listAccounts, listCategories, today, userId, type Account, type Category, type RecurringRule } from "@/lib/db";
 
-const FREQ: Record<Frequency, string> = { daily: "Roz", weekly: "Har hafte", monthly: "Har mahine", yearly: "Har saal" };
+const FREQ: Record<Frequency, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
 export default function RecurringPage() {
   const [rules, setRules] = useState<RecurringRule[]>([]);
@@ -75,18 +75,18 @@ export default function RecurringPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Recurring entries</h1>
-      <p className="text-sm opacity-70">Salary, rent, EMI, SIP jaisi entries. Date aane par app khud entry bana dega.</p>
+      <p className="text-sm opacity-70">Entries like salary, rent, EMI or SIP. The app adds them automatically on the due date.</p>
       <ErrorNote error={error} />
-      <Card title="Chalu rules">
+      <Card title="Active rules">
         {rules.length === 0 ? (
-          <p className="text-sm opacity-60">Abhi koi rule nahi.</p>
+          <p className="text-sm opacity-60">No rules yet.</p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {rules.map((r) => (
               <li key={r.id} className={`flex items-center justify-between gap-3 py-2 ${r.active ? "" : "opacity-50"}`}>
                 <div>
                   <p>
-                    {r.note || catName.get(r.category_id ?? "") || (r.kind === "income" ? "Income" : "Kharcha")} ·{" "}
+                    {r.note || catName.get(r.category_id ?? "") || (r.kind === "income" ? "Income" : "Expense")} ·{" "}
                     {FREQ[r.frequency]}
                   </p>
                   <p className="text-xs opacity-60">Agli date: {r.next_date}</p>
@@ -96,7 +96,7 @@ export default function RecurringPage() {
                     {formatINR(r.amount_paise)}
                   </span>
                   <button className="text-xs underline opacity-70" onClick={() => toggle(r)}>
-                    {r.active ? "Rok do" : "Chalu karo"}
+                    {r.active ? "Pause" : "Resume"}
                   </button>
                 </div>
               </li>
@@ -104,18 +104,18 @@ export default function RecurringPage() {
           </ul>
         )}
       </Card>
-      <Card title="Naya rule">
+      <Card title="New rule">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <Field label="Type">
             <select className={inputCls} value={form.kind} onChange={set("kind")}>
-              <option value="expense">Kharcha</option>
+              <option value="expense">Expense</option>
               <option value="income">Income</option>
             </select>
           </Field>
           <Field label="Amount (₹)">
             <input className={inputCls} inputMode="decimal" required value={form.amount} onChange={set("amount")} />
           </Field>
-          <Field label="Kitni baar">
+          <Field label="How often">
             <select className={inputCls} value={form.frequency} onChange={set("frequency")}>
               {Object.entries(FREQ).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -135,7 +135,7 @@ export default function RecurringPage() {
           </Field>
           <Field label="Category">
             <select className={inputCls} value={form.category_id} onChange={set("category_id")}>
-              <option value="">Bina category</option>
+              <option value="">Uncategorised</option>
               {cats.filter((c) => c.kind === form.kind).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -143,14 +143,14 @@ export default function RecurringPage() {
               ))}
             </select>
           </Field>
-          <Field label="Pehli date">
+          <Field label="First date">
             <input type="date" className={inputCls} value={form.next_date} onChange={set("next_date")} required />
           </Field>
-          <Field label="Naam / note">
-            <input className={inputCls} value={form.note} onChange={set("note")} placeholder="Jaise: Ghar ka rent" />
+          <Field label="Name / note">
+            <input className={inputCls} value={form.note} onChange={set("note")} placeholder="e.g. House rent" />
           </Field>
           <div className="flex items-end sm:col-span-2">
-            <button className={btnCls}>Rule banao</button>
+            <button className={btnCls}>Create rule</button>
           </div>
         </form>
       </Card>

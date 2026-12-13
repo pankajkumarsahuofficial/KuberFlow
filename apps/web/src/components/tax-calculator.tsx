@@ -8,10 +8,10 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 type Field = { key: string; label: string; hint?: string; allowNegative?: boolean };
 
 const incomeFields: Field[] = [
-  { key: "salary", label: "Gross salary (saal ka)" },
+  { key: "salary", label: "Gross salary (annual)" },
   { key: "otherIncome", label: "Interest, dividend, other income" },
-  { key: "stcgEquity", label: "Shares/equity MF STCG", hint: "12 mahine se kam", allowNegative: true },
-  { key: "ltcgEquity", label: "Shares/equity MF LTCG", hint: "12 mahine se zyada", allowNegative: true },
+  { key: "stcgEquity", label: "Shares/equity MF STCG", hint: "held 12 months or less", allowNegative: true },
+  { key: "ltcgEquity", label: "Shares/equity MF LTCG", hint: "held over 12 months", allowNegative: true },
   { key: "fnoIncome", label: "F&O net profit/loss", allowNegative: true },
   { key: "intradayIncome", label: "Intraday net profit/loss", allowNegative: true },
 ];
@@ -39,7 +39,7 @@ export function ResultCard({ title, r, best }: { title: string; r: TaxResult; be
     <div className={`rounded-xl border p-4 ${best ? "border-emerald-600 bg-emerald-600/5" : "border-black/10 dark:border-white/15"}`}>
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-semibold">{title}</h3>
-        {best && <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs text-white">Kam tax</span>}
+        {best && <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs text-white">Lower tax</span>}
       </div>
       <Row label="Slab income" value={r.slabIncome} />
       <Row label="Slab tax" value={r.slabTax} />
@@ -97,30 +97,30 @@ export default function TaxCalculator() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Tax calculator, Tax Year {TAX_YEAR}</h1>
-        <p className="text-sm opacity-70">Salary + trading income dono ke saath old vs new regime. Loss minus me likhein.</p>
+        <p className="text-sm opacity-70">Old vs new regime with salary and trading income together. Enter losses as negative numbers.</p>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">Income</h2>
           {incomeFields.map(field)}
-          <h2 className="mt-2 font-semibold">Deductions (sirf old regime)</h2>
+          <h2 className="mt-2 font-semibold">Deductions (old regime only)</h2>
           {oldFields.map(field)}
         </section>
         <section className="flex flex-col gap-4">
           <ResultCard title="New regime" r={result.new} best={result.better === "new"} />
           <ResultCard title="Old regime" r={result.old} best={result.better === "old"} />
           <p className="text-sm">
-            {result.better === "new" ? "New" : "Old"} regime me {inr(result.saving)} kam tax ban raha hai.
+            {result.better === "new" ? "New" : "Old"} regime saves you {inr(result.saving)}.
           </p>
           {(cf.intraday > 0 || cf.fno > 0 || cf.capital > 0) && (
             <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
-              Agle saalon ke liye carry forward loss: capital {inr(cf.capital)}, F&amp;O {inr(cf.fno)}, intraday{" "}
-              {inr(cf.intraday)}. Iske liye ITR time par file karna zaroori hai.
+              Loss to carry forward to future years: capital {inr(cf.capital)}, F&amp;O {inr(cf.fno)}, intraday{" "}
+              {inr(cf.intraday)}. You must file your ITR by the due date to claim this.
             </p>
           )}
           <p className="text-xs opacity-60">
-            Andaaza, tax advice nahi. Resident individual, 60 saal se kam. Surcharge marginal relief aur pichhle saal ka
-            carry forward abhi shaamil nahi. CA se confirm karein.
+            An estimate, not tax advice. Assumes a resident individual below 60. Surcharge marginal relief and
+            losses brought forward from earlier years are not included yet. Please confirm with a CA.
           </p>
         </section>
       </div>

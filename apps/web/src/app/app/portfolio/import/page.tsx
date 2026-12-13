@@ -41,7 +41,7 @@ export default function TradeImportPage() {
       const parsed = parseTradebook(await readTable(file), file.name);
       if (!parsed.columns) {
         return setError(
-          "Is file me Date, Symbol, Buy/Sell aur Quantity column nahi mile. Broker se 'Tradebook' ya 'Order history' report download karein (Excel ya CSV).",
+          "Could not find Date, Symbol, Buy/Sell and Quantity columns in this file. Please download the 'Tradebook' or 'Order history' report from your broker (Excel or CSV).",
         );
       }
       if (parsed.broker !== "other") setBroker(parsed.broker);
@@ -50,7 +50,7 @@ export default function TradeImportPage() {
       setSkipped(parsed.skipped);
       setRows(parsed.rows.map((r) => ({ ...r, duplicate: existing.has(r.tradeId) })));
     } catch (e) {
-      setError(`File padhne me dikkat: ${(e as Error).message}`);
+      setError(`Could not read the file: ${(e as Error).message}`);
     }
   }
 
@@ -93,7 +93,7 @@ export default function TradeImportPage() {
           );
         if (error) throw new Error(error.message);
       }
-      setDone(`${fresh.length} trades import ho gaye.`);
+      setDone(`${fresh.length} trades imported.`);
       setRows([]);
     } catch (e) {
       setError((e as Error).message);
@@ -109,18 +109,18 @@ export default function TradeImportPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Trades import (Upstox / Groww)</h1>
       <div className="text-sm opacity-80">
-        <p className="mb-1">File kaise milegi:</p>
+        <p className="mb-1">Where to get the file:</p>
         <ul className="list-disc pl-5">
           <li>
-            <b>Upstox:</b> app ya website me Reports &gt; Trade &gt; Tradebook, Equity aur F&amp;O dono ka financial year chunke download karein.
+            <b>Upstox:</b> in the app or website, go to Reports &gt; Trade &gt; Tradebook, choose the financial year and download both Equity and F&amp;O.
           </li>
           <li>
-            <b>Groww:</b> Profile &gt; Reports &gt; Stocks &gt; Order history (ya F&amp;O ke liye Trade history) download karein.
+            <b>Groww:</b> go to Profile &gt; Reports &gt; Stocks &gt; Order history (or Trade history for F&amp;O) and download it.
           </li>
         </ul>
         <p className="mt-1">
-          Excel (.xlsx) aur CSV dono chalte hain. File sirf aapke browser me padhi jaati hai. Purane saal ke trades bhi daalein, tabhi
-          LTCG aur holdings sahi aayenge.
+          Both Excel (.xlsx) and CSV work. The file is read only in your browser. Please import earlier years too, so that
+          LTCG and holdings come out right.
         </p>
       </div>
       <ErrorNote error={error} />
@@ -128,7 +128,7 @@ export default function TradeImportPage() {
         <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">
           {done}{" "}
           <Link href="/app/portfolio" className="underline">
-            Portfolio dekhein
+            View portfolio
           </Link>
         </p>
       )}
@@ -138,7 +138,7 @@ export default function TradeImportPage() {
             <select className={inputCls} value={broker} onChange={(e) => setBroker(e.target.value as Broker)}>
               <option value="upstox">Upstox</option>
               <option value="groww">Groww</option>
-              <option value="other">Doosra broker</option>
+              <option value="other">Other broker</option>
             </select>
           </Field>
           <Field label="Tradebook file (.xlsx / .csv)">
@@ -156,14 +156,14 @@ export default function TradeImportPage() {
           title={`Preview: ${rows.length} trades (Equity ${seg("EQ")}, F&O ${seg("FO")}, MF ${seg("MF")})`}
           right={
             <button className={btnCls} disabled={busy || !fresh} onClick={importRows}>
-              {busy ? "Import ho raha hai..." : `${fresh} import karein`}
+              {busy ? "Importing..." : `Import ${fresh}`}
             </button>
           }
         >
           {(rows.length - fresh > 0 || skipped > 0) && (
             <p className="mb-2 text-xs opacity-70">
-              {rows.length - fresh > 0 && `${rows.length - fresh} trades pehle se maujood hain, unhe chhod denge. `}
-              {skipped > 0 && `${skipped} lines (cancelled ya adhoori) chhodi gayi.`}
+              {rows.length - fresh > 0 && `${rows.length - fresh} trades already exist and will be skipped. `}
+              {skipped > 0 && `${skipped} lines (cancelled or incomplete) were skipped.`}
             </p>
           )}
           <div className="overflow-x-auto">
@@ -191,7 +191,7 @@ export default function TradeImportPage() {
                 ))}
               </tbody>
             </table>
-            {rows.length > 300 && <p className="mt-2 text-xs opacity-60">Pehle 300 dikhaye hain, import sab honge.</p>}
+            {rows.length > 300 && <p className="mt-2 text-xs opacity-60">Showing the first 300. All of them will be imported.</p>}
           </div>
         </Card>
       )}

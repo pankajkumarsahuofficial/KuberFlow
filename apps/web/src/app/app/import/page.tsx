@@ -35,7 +35,7 @@ export default function ImportPage() {
     const parsed = parseBankCsv(await file.text());
     if (!parsed.columns) {
       setRows([]);
-      return setError("Is file me Date aur Narration/Description column nahi mila. Bank se CSV format me statement download karein.");
+      return setError("Could not find Date and Narration/Description columns in this file. Please download the statement from your bank in CSV format.");
     }
     const dates = parsed.rows.map((r) => r.date).sort();
     const existing = dates.length ? await listTxns(dates[0], dates.at(-1)) : [];
@@ -79,7 +79,7 @@ export default function ImportPage() {
           );
         if (error) throw new Error(error.message);
       }
-      setDone(`${chosen.length} entries import ho gayi.`);
+      setDone(`${chosen.length} entries imported.`);
       setRows([]);
     } catch (e) {
       setError((e as Error).message);
@@ -95,14 +95,14 @@ export default function ImportPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Bank statement import</h1>
       <p className="text-sm opacity-70">
-        Net banking se statement <b>CSV</b> format me download karein (HDFC, SBI, ICICI, Axis, Kotak sab chalte hain). File
-        sirf aapke browser me padhi jaati hai, kahin upload nahi hoti.
+        Download your statement from net banking in <b>CSV</b> format (HDFC, SBI, ICICI, Axis and Kotak all work). The file
+        is read only in your browser and is never uploaded.
       </p>
       <ErrorNote error={error} />
       {done && <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">{done}</p>}
       <Card>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Kis account me">
+          <Field label="Into account">
             <select className={inputCls} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -121,12 +121,12 @@ export default function ImportPage() {
           title={`Preview: ${rows.length} entries`}
           right={
             <button className={btnCls} disabled={busy || !count} onClick={importRows}>
-              {busy ? "Import ho raha hai..." : `${count} import karein`}
+              {busy ? "Importing..." : `Import ${count}`}
             </button>
           }
         >
           {rows.some((r) => r.duplicate) && (
-            <p className="mb-2 text-xs opacity-70">Jo entries pehle se maujood lag rahi hain, unka tick hata diya hai.</p>
+            <p className="mb-2 text-xs opacity-70">Entries that look like they already exist have been unticked.</p>
           )}
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {rows.map((r, i) => (
@@ -135,7 +135,7 @@ export default function ImportPage() {
                 <span className="w-24 text-xs tabular-nums opacity-70">{r.date}</span>
                 <span className="min-w-0 flex-1 truncate">{r.description}</span>
                 <select className={`${inputCls} w-36`} value={r.categoryId} onChange={(e) => update(i, { categoryId: e.target.value })}>
-                  <option value="">Bina category</option>
+                  <option value="">Uncategorised</option>
                   {cats.filter((c) => c.kind === r.kind).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}

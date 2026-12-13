@@ -49,8 +49,8 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
 
   async function setNewPin(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^\d{4,6}$/.test(pin)) return setError("PIN 4 se 6 digit ka ho");
-    if (pin !== confirm) return setError("Dono PIN same nahi hain");
+    if (!/^\d{4,6}$/.test(pin)) return setError("PIN must be 4 to 6 digits");
+    if (pin !== confirm) return setError("The two PINs do not match");
     const salt = crypto.randomUUID();
     const value = { salt, hash: await hash(pin, salt) };
     localStorage.setItem(KEY, JSON.stringify(value));
@@ -71,7 +71,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     } else {
       const n = tries + 1;
       setTries(n);
-      setError(n >= MAX_TRIES ? "Bahut galat try. Logout karke dobara login karein." : "Galat PIN");
+      setError(n >= MAX_TRIES ? "Too many wrong attempts. Please log out and log in again." : "Wrong PIN");
     }
     setPin("");
   }
@@ -93,7 +93,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
       <img src="/icon.svg" alt="" className="mx-auto h-12 w-12" />
       {stored ? (
         <form onSubmit={unlock} className="flex flex-col gap-3">
-          <h1 className="text-center text-lg font-semibold">PIN daalein</h1>
+          <h1 className="text-center text-lg font-semibold">Enter PIN</h1>
           <input {...pinProps} autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} disabled={tries >= MAX_TRIES} />
           {error && <p className="text-center text-sm text-red-600">{error}</p>}
           <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white" disabled={tries >= MAX_TRIES}>
@@ -102,11 +102,11 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
         </form>
       ) : (
         <form onSubmit={setNewPin} className="flex flex-col gap-3">
-          <h1 className="text-center text-lg font-semibold">App lock ke liye PIN banayein</h1>
+          <h1 className="text-center text-lg font-semibold">Set a PIN to lock the app</h1>
           <input {...pinProps} autoFocus placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
-          <input {...pinProps} placeholder="Dobara" value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ""))} />
+          <input {...pinProps} placeholder="Repeat PIN" value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ""))} />
           {error && <p className="text-center text-sm text-red-600">{error}</p>}
-          <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white">PIN set karein</button>
+          <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white">Set PIN</button>
         </form>
       )}
     </div>

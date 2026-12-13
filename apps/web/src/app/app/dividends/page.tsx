@@ -37,7 +37,7 @@ export default function DividendsPage() {
     setError(null);
     try {
       const gross = toPaise(form.gross);
-      if (!form.symbol.trim() || !(gross > 0)) throw new Error("Share ka naam aur amount bharein.");
+      if (!form.symbol.trim() || !(gross > 0)) throw new Error("Please enter the share name and amount.");
       const { error } = await db()
         .from("dividends")
         .insert({ user_id: await userId(), symbol: form.symbol.trim().toUpperCase(), pay_date: form.date, gross_paise: gross, tds_paise: toPaise(form.tds || 0) });
@@ -77,23 +77,23 @@ export default function DividendsPage() {
       <ErrorNote error={error} />
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
-          <p className="text-xs opacity-60">Kul dividend</p>
+          <p className="text-xs opacity-60">Total dividend</p>
           <p className="text-xl font-semibold tabular-nums">{formatINR(gross)}</p>
         </Card>
         <Card>
-          <p className="text-xs opacity-60">TDS kata</p>
+          <p className="text-xs opacity-60">TDS deducted</p>
           <p className="text-xl font-semibold tabular-nums">{formatINR(tds)}</p>
         </Card>
         <Card>
-          <p className="text-xs opacity-60">Bank me aaya</p>
+          <p className="text-xs opacity-60">Received in bank</p>
           <p className="text-xl font-semibold tabular-nums">{formatINR(gross - tds)}</p>
         </Card>
       </div>
       <p className="text-xs opacity-60">
-        Dividend aapki salary ke saath slab rate par taxable hai. Ek company se saal me ₹10,000 se zyada par 10% TDS katta hai, jo Form
-        26AS / AIS me dikhta hai.
+        Dividend is taxed at your slab rate along with salary. A company deducts 10% TDS once it pays you over ₹10,000 in a year,
+        and this shows in Form 26AS / AIS.
       </p>
-      <Card title="Naya dividend">
+      <Card title="New dividend">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-5">
           <Field label="Share">
             <input className={inputCls} value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })} placeholder="ITC" />
@@ -101,7 +101,7 @@ export default function DividendsPage() {
           <Field label="Date">
             <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </Field>
-          <Field label="Kul amount ₹">
+          <Field label="Gross amount ₹">
             <input inputMode="decimal" className={inputCls} value={form.gross} onChange={(e) => setForm({ ...form, gross: e.target.value })} />
           </Field>
           <Field label="TDS ₹">
@@ -109,14 +109,14 @@ export default function DividendsPage() {
           </Field>
           <div className="flex items-end">
             <button className={`${btnCls} w-full`} disabled={busy}>
-              Jodein
+              Add
             </button>
           </div>
         </form>
       </Card>
       <Card title={`FY ${fy} (${shown.length})`}>
         {shown.length === 0 ? (
-          <p className="text-sm opacity-60">Is saal koi dividend nahi.</p>
+          <p className="text-sm opacity-60">No dividends this year.</p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {shown.map((d) => (
@@ -128,7 +128,7 @@ export default function DividendsPage() {
                   {d.tds_paise > 0 && <span className="text-xs opacity-60"> (TDS {formatINR(d.tds_paise)})</span>}
                 </span>
                 <button className={ghostBtnCls} onClick={() => remove(d.id)}>
-                  Hatayein
+                  Remove
                 </button>
               </li>
             ))}

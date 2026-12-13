@@ -62,16 +62,16 @@ export default function AccountsPage() {
                   {formatINR(bal.get(a.id) ?? 0)}
                 </span>
                 <button className="text-xs underline opacity-60" onClick={() => archive(a.id)}>
-                  Hatao
+                  Archive
                 </button>
               </span>
             </li>
           ))}
         </ul>
       </Card>
-      <Card title="Naya account">
+      <Card title="New account">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-4 sm:items-end">
-          <Field label="Naam">
+          <Field label="Name">
             <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="HDFC savings" required />
           </Field>
           <Field label="Type">
@@ -83,12 +83,12 @@ export default function AccountsPage() {
               ))}
             </select>
           </Field>
-          <Field label="Abhi ka balance (₹)">
+          <Field label="Current balance (₹)">
             <input className={inputCls} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value.replace(/[^\d.-]/g, ""))} placeholder="0" />
           </Field>
-          <button className={btnCls}>Add karein</button>
+          <button className={btnCls}>Add</button>
         </form>
-        <p className="mt-2 text-xs opacity-60">Credit card ya loan ka bakaya minus me likhein, jaise -25000.</p>
+        <p className="mt-2 text-xs opacity-60">Enter credit card or loan dues as a negative number, e.g. -25000.</p>
       </Card>
     </div>
   );

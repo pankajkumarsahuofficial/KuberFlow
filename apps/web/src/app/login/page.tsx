@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Login" };
 export default function LoginPage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold">Kuberflow me login karein</h1>
+      <h1 className="text-2xl font-semibold">Log in to Kuberflow</h1>
       <Suspense fallback={null}>
         <LinkError />
       </Suspense>
@@ -17,7 +17,7 @@ export default function LoginPage() {
         <LoginForm />
       ) : (
         <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
-          Login abhi setup nahi hua: NEXT_PUBLIC_SUPABASE_URL aur NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY set karein.
+          Login is not set up yet: please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
         </p>
       )}
     </main>
