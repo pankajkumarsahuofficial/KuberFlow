@@ -75,6 +75,8 @@ export default function MyTaxPage() {
   const i = data.input;
   const d = i.deductions ?? {};
   const cf = best.carryForward;
+  const bfUsed = best.broughtForwardUsed;
+  const bfTotal = bfUsed.stcl + bfUsed.ltcl + bfUsed.speculative + bfUsed.nonSpeculative;
 
   return (
     <div className="flex flex-col gap-4">
@@ -101,6 +103,18 @@ export default function MyTaxPage() {
         .
       </p>
       <ErrorNote error={error} />
+      <p className="text-xs opacity-60">
+        Salary source:{" "}
+        {data.salarySource === "form16" ? (
+          <>Form 16 ({data.form16.map((f) => f.employer).join(", ")})</>
+        ) : data.salarySource === "payslips" ? (
+          <>payslips ({data.months} months)</>
+        ) : (
+          <>none yet</>
+        )}
+        . <Link href="/app/form16" className="underline">Import Form 16</Link> ·{" "}
+        <Link href="/app/losses" className="underline">Past losses</Link>
+      </p>
 
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -190,14 +204,26 @@ export default function MyTaxPage() {
         <ResultCard title="New regime" r={result.new} best={result.better === "new"} />
         <ResultCard title="Old regime" r={result.old} best={result.better === "old"} />
       </div>
+      {bfTotal > 0 && (
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+          Earlier years&apos; losses used this year: short-term {inr(bfUsed.stcl)}, long-term {inr(bfUsed.ltcl)}, F&amp;O {inr(bfUsed.nonSpeculative)},
+          intraday {inr(bfUsed.speculative)}.
+        </p>
+      )}
+      {data.pastLosses.expired.length > 0 && (
+        <p className="text-xs text-red-600">
+          {data.pastLosses.expired.length} past loss entr{data.pastLosses.expired.length === 1 ? "y has" : "ies have"} expired and cannot be used
+          now. <Link href="/app/losses" className="underline">See Past losses</Link>.
+        </p>
+      )}
       {(cf.intraday > 0 || cf.fno > 0 || cf.capital > 0) && (
         <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
-          Loss to carry forward to future years: capital {inr(cf.capital)}, F&amp;O {inr(cf.fno)}, intraday {inr(cf.intraday)}. You must file
-          your ITR by the due date to claim this.
+          Loss to carry forward to future years: short-term capital {inr(cf.stcl)}, long-term capital {inr(cf.ltcl)}, F&amp;O {inr(cf.fno)},
+          intraday {inr(cf.intraday)}. You must file your ITR by the due date to claim this. Add it in Past losses next year.
         </p>
       )}
       <p className="text-xs opacity-60">
-        An estimate, not tax advice. Please confirm brokerage and charges, losses brought forward from earlier years, and the exact
+        An estimate, not tax advice. Please confirm brokerage and charges, the past losses you entered, and the exact
         80C/80D limits with a CA.
       </p>
     </div>

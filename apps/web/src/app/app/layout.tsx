@@ -26,6 +26,8 @@ const tabs = [
   ["/app/tax", "My tax"],
   ["/app/harvest", "Save tax"],
   ["/app/itr", "ITR"],
+  ["/app/form16", "Form 16"],
+  ["/app/losses", "Past losses"],
   ["/app/loans", "Loans"],
   ["/app/goals", "Goals"],
   ["/app/settings", "Settings"],

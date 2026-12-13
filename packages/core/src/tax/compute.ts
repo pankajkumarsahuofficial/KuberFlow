@@ -26,6 +26,19 @@ export interface TaxInput {
   ltcgEquity?: number;
   /** Old regime only. Ignored under the new regime. */
   deductions?: OldRegimeDeductions;
+  /** Unabsorbed losses from earlier years (positive numbers), as shown in last year's ITR Schedule CFL. */
+  broughtForward?: BroughtForward;
+}
+
+export interface BroughtForward {
+  /** Short-term capital loss: sets off against STCG and LTCG. 8 years. */
+  stcl?: number;
+  /** Long-term capital loss: sets off against LTCG only. 8 years. */
+  ltcl?: number;
+  /** Speculative (intraday) loss: only against speculative income. 4 years. */
+  speculative?: number;
+  /** Non-speculative business (F&O) loss: against business income, not salary. 8 years. */
+  nonSpeculative?: number;
 }
 
 export interface OldRegimeDeductions {
@@ -53,8 +66,10 @@ export interface TaxResult {
   surcharge: number;
   cess: number;
   totalTax: number;
-  /** Losses that cannot be used this year and go to carry-forward. */
-  carryForward: { intraday: number; fno: number; capital: number };
+  /** Losses that cannot be used this year and go to carry-forward (this year's and unused earlier ones). */
+  carryForward: { intraday: number; fno: number; capital: number; stcl: number; ltcl: number };
+  /** How much of each earlier-year loss was used this year. */
+  broughtForwardUsed: Required<BroughtForward>;
   notes: string[];
 }
 
@@ -80,7 +95,7 @@ function surchargeRate(totalIncome: number, bands: Array<[number, number]>): num
 
 /**
  * v1 tax engine: resident individual below 60.
- * Not handled yet: surcharge marginal relief, carry-forward from earlier years,
+ * Not handled yet: surcharge marginal relief,
  * 80CCD(2) employer NPS, other heads (house property rent, non-equity gains).
  */
 export function computeTax(input: TaxInput, regime: Regime): TaxResult {
@@ -99,7 +114,7 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   let intraday = input.intradayIncome ?? 0;
   let stcg = input.stcgEquity ?? 0;
   let ltcg = input.ltcgEquity ?? 0;
-  const carryForward = { intraday: 0, fno: 0, capital: 0 };
+  const carryForward = { intraday: 0, fno: 0, capital: 0, stcl: 0, ltcl: 0 };
 
   // 2. Intraday (speculative) loss only sets off against speculative income.
   if (intraday < 0) {
@@ -114,11 +129,11 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     stcg += used;
   }
   if (stcg < 0) {
-    carryForward.capital += -stcg;
+    carryForward.stcl += -stcg;
     stcg = 0;
   }
   if (ltcg < 0) {
-    carryForward.capital += -ltcg;
+    carryForward.ltcl += -ltcg;
     ltcg = 0;
   }
 
@@ -141,6 +156,34 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     carryForward.fno = loss;
     fno = 0;
   }
+
+  // 4b. Losses brought forward from earlier years, after this year's own set-off (sec 72, 73, 74).
+  const bf = input.broughtForward ?? {};
+  const used = { stcl: 0, ltcl: 0, speculative: 0, nonSpeculative: 0 };
+  const take = (have: number, against: number) => Math.min(pos(have), pos(against));
+  let left = pos(bf.speculative ?? 0);
+  used.speculative = take(left, intraday);
+  intraday -= used.speculative;
+  carryForward.intraday += left - used.speculative;
+  left = pos(bf.nonSpeculative ?? 0);
+  const onFno = take(left, fno);
+  fno -= onFno;
+  const onIntraday = take(left - onFno, intraday);
+  intraday -= onIntraday;
+  used.nonSpeculative = onFno + onIntraday;
+  carryForward.fno += left - used.nonSpeculative;
+  left = pos(bf.stcl ?? 0);
+  const onSt = take(left, stcg);
+  stcg -= onSt;
+  const onLt = take(left - onSt, ltcg);
+  ltcg -= onLt;
+  used.stcl = onSt + onLt;
+  carryForward.stcl += left - used.stcl;
+  left = pos(bf.ltcl ?? 0);
+  used.ltcl = take(left, ltcg);
+  ltcg -= used.ltcl;
+  carryForward.ltcl += left - used.ltcl;
+  carryForward.capital = carryForward.stcl + carryForward.ltcl;
 
   let slabIncome = salary + pos(other) + fno + intraday;
 
@@ -220,6 +263,14 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
       intraday: round(carryForward.intraday),
       fno: round(carryForward.fno),
       capital: round(carryForward.capital),
+      stcl: round(carryForward.stcl),
+      ltcl: round(carryForward.ltcl),
+    },
+    broughtForwardUsed: {
+      stcl: round(used.stcl),
+      ltcl: round(used.ltcl),
+      speculative: round(used.speculative),
+      nonSpeculative: round(used.nonSpeculative),
     },
     notes,
   };

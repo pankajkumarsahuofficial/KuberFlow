@@ -57,3 +57,22 @@ describe("compareRegimes", () => {
     expect(c.saving).toBeGreaterThan(0);
   });
 });
+
+describe("brought-forward losses", () => {
+  it("sets off earlier capital losses by type and carries the rest", () => {
+    const r = computeTax({ salary: 1_500_000, stcgEquity: 50_000, ltcgEquity: 200_000, broughtForward: { stcl: 80_000, ltcl: 300_000 } }, "new");
+    // STCL 80k: 50k against STCG, 30k against LTCG. LTCL 300k against the remaining 170k LTCG.
+    expect(r.broughtForwardUsed).toEqual({ stcl: 80_000, ltcl: 170_000, speculative: 0, nonSpeculative: 0 });
+    expect(r.stcgTax).toBe(0);
+    expect(r.ltcgTax).toBe(0);
+    expect(r.carryForward).toMatchObject({ stcl: 0, ltcl: 130_000, capital: 130_000 });
+  });
+
+  it("never sets business losses off against salary", () => {
+    const r = computeTax({ salary: 1_500_000, intradayIncome: 20_000, fnoIncome: 10_000, broughtForward: { speculative: 50_000, nonSpeculative: 5_000 } }, "new");
+    expect(r.broughtForwardUsed.speculative).toBe(20_000);
+    expect(r.broughtForwardUsed.nonSpeculative).toBe(5_000);
+    expect(r.carryForward.intraday).toBe(30_000);
+    expect(r.slabIncome).toBe(1_500_000 - 75_000 + 5_000);
+  });
+});

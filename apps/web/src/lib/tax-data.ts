@@ -1,6 +1,6 @@
 "use client";
 
-import { computeFno, computeGains, fromPaise, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
+import { broughtForwardFor, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { loadLoans } from "@/lib/loans";
 import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns } from "@/lib/db";
@@ -47,14 +47,36 @@ export interface TaxData {
   debtMfGain: number;
   /** Trading charges deducted from gains and business income. */
   charges: FyCharges;
+  /** Earlier years' losses: still usable this year, and expired ones. */
+  pastLosses: { live: LossEntry[]; expired: LossEntry[] };
+  /** Form 16 rows for this year (one per employer). When present, salary and TDS come from here. */
+  form16: Form16Row[];
+  salarySource: "form16" | "payslips" | "none";
 }
+
+export interface Form16Row {
+  id: string;
+  fy: string;
+  employer: string;
+  tan: string | null;
+  gross_salary_paise: number;
+  exempt_allowances_paise: number;
+  professional_tax_paise: number;
+  tds_paise: number;
+}
+
+/** Tables added in migration 0006 may not exist yet; treat that as "no rows". */
+const optional = <T,>(r: { data: T[] | null; error: { message: string } | null }): T[] => {
+  if (r.error && !/does not exist|schema cache|permission denied/i.test(r.error.message)) throw new Error(r.error.message);
+  return r.data ?? [];
+};
 
 const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(0, 4)) + 1}-03-31`] as const;
 
 /** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
 export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
   const [from, to] = FY_RANGE(fy);
-  const [slips, divs, deds, trades, cats, txns, exact, loans] = await Promise.all([
+  const [slips, divs, deds, trades, cats, txns, exact, loans, lossRes, f16Res] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
@@ -63,7 +85,16 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     listTxns(from, to),
     loadExactCharges(fy),
     loadLoans(),
+    db().from("past_losses").select("fy,kind,amount_paise"),
+    db().from("form16").select("*").eq("fy", fy).order("created_at"),
   ]);
+  const lossRows = optional(lossRes as { data: { fy: string; kind: LossKind; amount_paise: number }[] | null; error: { message: string } | null });
+  const f16 = optional(f16Res as { data: Form16Row[] | null; error: { message: string } | null });
+  const bf = broughtForwardFor(
+    lossRows.map((l) => ({ fy: l.fy, kind: l.kind, amount: fromPaise(Number(l.amount_paise)) })),
+    fy,
+  );
+  const f16sum = (k: keyof Form16Row) => fromPaise(f16.reduce((n, x) => n + Number(x[k] ?? 0), 0));
   for (const r of [slips, divs, deds]) if (r.error) throw new Error(r.error.message);
 
   type Slip = Record<string, number>;
@@ -128,30 +159,32 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     }
     if (v.loan.kind === "education") eduInterest += split.interest;
   }
+  const useF16 = f16.length > 0;
   const deductions: OldRegimeDeductions = {
     sec80C: by("80C") + pf + homePrincipal,
     sec80D: by("80D"),
     sec80CCD1B: by("80CCD1B"),
-    hraExemption: by("HRA"),
+    hraExemption: by("HRA") + (useF16 ? f16sum("exempt_allowances_paise") : 0),
     homeLoanInterest: by("24B") + homeInterest,
     sec80E: eduInterest,
-    professionalTax: sum("professional_tax_paise") * factor,
+    professionalTax: useF16 ? f16sum("professional_tax_paise") : sum("professional_tax_paise") * factor,
   };
 
   return {
     input: {
-      salary: Math.round(salaryActual * factor),
+      salary: Math.round(useF16 ? f16sum("gross_salary_paise") : salaryActual * factor),
       otherIncome: Math.round(dividends + interest + debtMfGain),
       stcgEquity: Math.round(fyGains.STCG),
       ltcgEquity: Math.round(fyGains.LTCG),
       intradayIncome: Math.round(fyGains.INTRADAY),
       fnoIncome: Math.round(fnoNet),
       deductions,
+      broughtForward: bf.total,
     },
     months,
     salaryActual,
     pf,
-    tdsPaid: sum("tds_paise"),
+    tdsPaid: useF16 ? f16sum("tds_paise") : sum("tds_paise"),
     dividends,
     interest,
     deductions: dl,
@@ -164,6 +197,9 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     fnoTurnover: fno.turnover,
     hasBusinessTrades: fyReal.some((g) => g.bucket === "INTRADAY") || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
     dividendRows: (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),
+    pastLosses: { live: bf.live, expired: bf.expired },
+    form16: f16,
+    salarySource: useF16 ? "form16" : months > 0 ? "payslips" : "none",
     unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
   };
 }

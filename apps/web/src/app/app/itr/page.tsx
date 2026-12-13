@@ -67,7 +67,11 @@ export default function ItrPage() {
       intraday: i.intradayIncome ?? 0,
       fno: i.fnoIncome ?? 0,
       hasBusinessTrades: data.hasBusinessTrades,
-      hasCarryForward: r.carryForward.capital > 0 || r.carryForward.fno > 0 || r.carryForward.intraday > 0,
+      hasCarryForward:
+        r.carryForward.capital > 0 ||
+        r.carryForward.fno > 0 ||
+        r.carryForward.intraday > 0 ||
+        data.pastLosses.live.length > 0,
     },
     startYear,
   );
@@ -156,7 +160,15 @@ export default function ItrPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Schedule S: Salary">
-          <Row label="Gross salary (from payslips)" value={i.salary} note={`${data.months} payslips found${data.months < 12 ? ". Please match with Form 16." : ""}`} />
+          <Row
+            label={data.salarySource === "form16" ? "Gross salary (from Form 16)" : "Gross salary (from payslips)"}
+            value={i.salary}
+            note={
+              data.salarySource === "form16"
+                ? data.form16.map((f) => f.employer).join(", ")
+                : `${data.months} payslips found${data.months < 12 ? ". Import Form 16 for exact figures." : ""}`
+            }
+          />
           <Row label="Standard deduction" value={-std} />
           {regime === "old" && <Row label="Professional tax" value={-(d.professionalTax ?? 0)} />}
           {regime === "old" && (d.hraExemption ?? 0) > 0 && <Row label="HRA exemption (sec 10)" value={-(d.hraExemption ?? 0)} />}
@@ -219,10 +231,17 @@ export default function ItrPage() {
           <Row label="Tax (slab + gains + cess, after rebate)" value={r.totalTax} />
           <Row label="Total TDS" value={tdsTotal} />
           <Row label={due >= 0 ? "Balance payable (self-assessment)" : "Refund"} value={Math.abs(due)} />
+          {data.pastLosses.live.length > 0 && (
+            <p className="mt-2 text-xs opacity-80">
+              Schedule BFLA (earlier losses set off): short-term {inr(r.broughtForwardUsed.stcl)}, long-term {inr(r.broughtForwardUsed.ltcl)},
+              F&amp;O {inr(r.broughtForwardUsed.nonSpeculative)}, intraday {inr(r.broughtForwardUsed.speculative)}. In Schedule CFL, list each
+              earlier year&apos;s loss with the year it came from (see <Link href="/app/losses" className="underline">Past losses</Link>).
+            </p>
+          )}
           {(r.carryForward.capital > 0 || r.carryForward.fno > 0 || r.carryForward.intraday > 0) && (
             <p className="mt-2 text-xs text-amber-700">
-              Carry forward loss (Schedule CFL): capital {inr(r.carryForward.capital)}, F&amp;O {inr(r.carryForward.fno)}, intraday{" "}
-              {inr(r.carryForward.intraday)}. You get this only if you file by the due date.
+              Carry forward loss (Schedule CFL): short-term capital {inr(r.carryForward.stcl)}, long-term capital {inr(r.carryForward.ltcl)}, F&amp;O{" "}
+              {inr(r.carryForward.fno)}, intraday {inr(r.carryForward.intraday)}. You get this only if you file by the due date.
             </p>
           )}
         </Card>

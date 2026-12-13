@@ -13,3 +13,5 @@ export * from "./reminders";
 export * from "./broker/cas";
 export * from "./broker/amfi";
 export * from "./loans";
+export * from "./tax/losses";
+export * from "./tax/form16";
