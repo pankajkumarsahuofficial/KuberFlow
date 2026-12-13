@@ -56,11 +56,11 @@ const BROKERS: Broker[] = [
   {
     id: "groww",
     name: "Groww",
-    gets: "Current share holdings. Groww's API has no mutual funds, so import your CAS statement for those.",
+    gets: "Current share holdings. Mutual funds: Groww's API has none, so upload Groww's MF transactions Excel report on Mutual fund import.",
     keys: ["groww"],
     setup: <BrokerKeys broker="groww" bare />,
     actions: [{ label: "Fetch Groww holdings", href: "/api/groww/sync", note: "Approve the key in the Groww app once a day when asked.", needs: "groww" }],
-    file: "Groww > Profile > Reports > order history (for trades). Mutual funds: import your CAS statement.",
+    file: "Groww > Profile > Reports: stock order history (trades), and Mutual Funds transactions Excel (upload on Mutual fund import).",
   },
   {
     id: "kotak",

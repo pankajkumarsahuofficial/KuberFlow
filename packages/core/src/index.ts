@@ -24,3 +24,4 @@ export * from "./broker/depository-cas";
 export * from "./broker/kite";
 export * from "./bulk";
 export * from "./assets";
+export * from "./broker/mf-report";

@@ -1,16 +1,18 @@
 "use client";
 
-import { markDuplicates, parseCasLines, type CasResult } from "@kuberflow/core";
+import { markDuplicates, parseCasLines, parseMfReport, type CasResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
+import { readTable } from "@/lib/read-table";
 
 export default function MfImportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
-  const [result, setResult] = useState<(CasResult & { fresh: number }) | null>(null);
+  const [result, setResult] = useState<(CasResult & { fresh: number; source: "cas" | "report" }) | null>(null);
+  const isPdf = !file || /\.pdf$/i.test(file.name);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,18 +24,44 @@ export default function MfImportPage() {
     setDone(null);
     setResult(null);
     try {
-      const r = parseCasLines(await pdfLines(file, password));
-      if (r.txns.length === 0) {
-        throw new Error("No mutual fund transactions found. Please use a detailed CAS (with transactions), not a summary statement.");
+      let r: CasResult;
+      let source: "cas" | "report" = "cas";
+      if (/\.pdf$/i.test(file.name)) {
+        r = parseCasLines(await pdfLines(file, password));
+        if (r.txns.length === 0) {
+          throw new Error("No mutual fund transactions found. Please use a detailed CAS (with transactions), not a summary statement.");
+        }
+      } else {
+        source = "report";
+        const rep = parseMfReport(await readTable(file));
+        if (!rep.found) {
+          throw new Error("Could not find Scheme/Fund name, Date and Units columns. Please download the mutual fund transaction report (Excel) from Groww or your app.");
+        }
+        if (rep.txns.length === 0) throw new Error("No transactions found in this file.");
+        r = await withIsins(rep);
       }
       const txns = await withDuplicates(r.txns);
-      setResult({ ...r, txns, fresh: txns.filter((t) => !t.duplicate).length });
+      setResult({ ...r, txns, fresh: txns.filter((t) => !t.duplicate).length, source });
     } catch (e) {
       const msg = (e as Error).message;
       setError(/password/i.test(msg) ? "Wrong or missing password. For CAMS/KFintech CAS it is usually the one you set while requesting it." : msg);
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Reports without an ISIN column: look the scheme names up in AMFI's list, so the funds match CAS and NAV prices. */
+  async function withIsins(r: CasResult): Promise<CasResult> {
+    const missing = [...new Set(r.txns.filter((t) => !t.isin).map((t) => t.scheme))];
+    if (!missing.length) return r;
+    const res = await fetch("/api/nav/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: missing }) });
+    const found = (res.ok ? await res.json() : {}) as Record<string, string>;
+    const isinOf = (t: { isin: string; scheme: string }) => t.isin || found[t.scheme] || "";
+    return {
+      ...r,
+      txns: r.txns.map((t) => ({ ...t, isin: isinOf(t) })),
+      schemes: r.schemes.map((s) => ({ ...s, isin: isinOf(s) })),
+    };
   }
 
   /** Marks transactions already saved from any import (same id, or same fund, date, side, units and NAV). */
@@ -65,7 +93,7 @@ export default function MfImportPage() {
       const rows = (await withDuplicates(result.txns)).filter((t) => !t.duplicate);
       const imp = await db()
         .from("imports")
-        .insert({ user_id: uid, source: "cas_pdf", file_name: file?.name ?? "", rows_imported: rows.length, rows_skipped: result.txns.length - rows.length + result.skipped })
+        .insert({ user_id: uid, source: result.source === "cas" ? "cas_pdf" : "mf_report", file_name: file?.name ?? "", rows_imported: rows.length, rows_skipped: result.txns.length - rows.length + result.skipped })
         .select("id")
         .single();
       if (imp.error) throw new Error(imp.error.message);
@@ -78,7 +106,7 @@ export default function MfImportPage() {
               broker: "cas",
               segment: "MF",
               symbol: t.scheme.slice(0, 120) || t.isin,
-              isin: t.isin,
+              isin: t.isin || null,
               trade_date: t.date,
               side: t.side,
               qty: t.units,
@@ -101,7 +129,7 @@ export default function MfImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Mutual fund import (CAS)</h1>
+      <h1 className="text-2xl font-semibold">Mutual fund import</h1>
       <div className="text-sm opacity-80">
         <p>
           Request a <b>Detailed</b> Consolidated Account Statement (CAS) from{" "}
@@ -114,7 +142,12 @@ export default function MfImportPage() {
           </a>
           . Choose the period from your first investment till today. It arrives by email as a password-protected PDF.
         </p>
-        <p className="mt-1">The PDF and password are used only inside your browser and are never uploaded or saved.</p>
+        <p className="mt-2">
+          <b>Groww mutual funds:</b> on groww.in go to <b>Profile → Reports</b> (in the app: Profile → Reports) and download the <b>Mutual Funds transactions</b>{" "}
+          report as Excel for the full period. Upload that .xlsx here. Fund names are matched to their ISIN automatically. Groww funds also appear in the CAS
+          above, so either file works; importing both is safe because repeats are skipped.
+        </p>
+        <p className="mt-1">The file and password are used only inside your browser and are never uploaded or saved.</p>
       </div>
       <ErrorNote error={error} />
       {done && (
@@ -127,12 +160,21 @@ export default function MfImportPage() {
       )}
       <Card>
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Field label="CAS PDF">
-            <input type="file" accept="application/pdf,.pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <Field label="CAS PDF or Groww/other Excel report">
+            <input
+              type="file"
+              accept="application/pdf,.pdf,.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className={inputCls}
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
           </Field>
-          <Field label="PDF password">
-            <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
+          {isPdf ? (
+            <Field label="PDF password">
+              <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+          ) : (
+            <div />
+          )}
           <div className="flex items-end">
             <button className={btnCls} disabled={busy || !file} onClick={read}>
               {busy ? "Reading..." : "Read statement"}
@@ -152,11 +194,12 @@ export default function MfImportPage() {
           {result.txns.length - result.fresh > 0 && <p className="mb-2 text-xs opacity-70">{result.txns.length - result.fresh} already imported, they will be skipped.</p>}
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
             {result.schemes.map((s) => {
-              const t = result.txns.filter((x) => x.isin === s.isin);
+              const t = result.txns.filter((x) => (s.isin ? x.isin === s.isin : x.scheme === s.scheme));
               return (
-                <li key={s.isin} className="flex justify-between gap-2 py-1.5">
+                <li key={s.isin || s.scheme} className="flex justify-between gap-2 py-1.5">
                   <span>
                     {s.scheme} <span className="text-xs opacity-60">({s.debt ? "debt, taxed at slab" : "equity"})</span>
+                    {!s.isin && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">ISIN not found: NAV and CAS matching may not work</span>}
                   </span>
                   <span className="tabular-nums">{t.length} txns</span>
                 </li>
