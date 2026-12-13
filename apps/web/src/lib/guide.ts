@@ -97,6 +97,17 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         ],
       },
       {
+        id: "brokers",
+        href: "/app/brokers",
+        title: "Brokers",
+        what: "Connect Upstox, Zerodha and Groww the same way: set up once, fetch your data, import a file for the rest. Kotak Neo uses file import.",
+        steps: [
+          "Tap Start setup on your broker and follow the short steps to save your own API key (or Upstox Analytics Token).",
+          "Tap the fetch button. Log in on the broker's own page if asked. Running it again never adds anything twice.",
+          "For older trades, use Import trades with the broker's tradebook file.",
+        ],
+      },
+      {
         id: "assets",
         href: "/app/assets",
         title: "FD, gold, property",

@@ -1,13 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
-import BrokerKeys from "@/components/broker-keys";
 import DeviceLockSettings from "@/components/device-lock-settings";
 import EmailRemindersSetting from "@/components/email-reminders-setting";
-import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
 
 const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "rebalance_steps", "assets", "insurance_policies", "imports"];
 
@@ -61,10 +60,15 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
-      <BrokerKeys broker="upstox" />
-      <UpstoxAnalyticsToken />
-      <BrokerKeys broker="zerodha" />
-      <BrokerKeys broker="groww" />
+      <Card title="Broker connections">
+        <p className="text-sm opacity-80">
+          API keys and tokens for Upstox, Zerodha and Groww are now on the{" "}
+          <Link href="/app/brokers" className="underline">
+            Brokers
+          </Link>{" "}
+          page.
+        </p>
+      </Card>
       <ErrorNote error={error} />
       <DeviceLockSettings />
       <EmailRemindersSetting />

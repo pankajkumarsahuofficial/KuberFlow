@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { ErrorNote, Wrap, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 
 /** Lets the user save an Upstox Analytics Token (read-only, valid one year) so trades sync without logging in each time. */
-export default function UpstoxAnalyticsToken() {
+export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean }) {
   const [saved, setSaved] = useState<string | null>(null);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,7 @@ export default function UpstoxAnalyticsToken() {
   }
 
   return (
-    <Card title="Upstox Analytics Token (read-only, valid 1 year)">
+    <Wrap bare={bare} title={"Upstox Analytics Token (read-only, valid 1 year)"}>
       <p className="text-sm opacity-80">
         With this token Kuberflow can read your Upstox trade history without you logging in each time. It cannot place orders.
       </p>
@@ -72,6 +72,6 @@ export default function UpstoxAnalyticsToken() {
         </button>
       </form>
       <p className="mt-2 text-xs opacity-60">Stored encrypted (Supabase Vault) and used only on the server. Generate a new one when it expires after a year.</p>
-    </Card>
+    </Wrap>
   );
 }

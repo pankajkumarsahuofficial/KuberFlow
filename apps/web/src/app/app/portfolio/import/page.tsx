@@ -2,8 +2,8 @@
 
 import { markDuplicates, parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { useState } from "react";
+import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 import BulkUpload from "@/components/bulk-upload";
 import TradeEntry from "@/components/trade-entry";
@@ -34,54 +34,6 @@ export default function TradeImportPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [upstox, setUpstox] = useState<string | null>(null);
-  const [zerodha, setZerodha] = useState<string | null>(null);
-  const [groww, setGroww] = useState<string | null>(null);
-
-  // Result of the "Connect Upstox" round trip, passed back in the address bar.
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const gs = q.get("groww");
-    if (gs) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
-      setGroww(
-        gs === "done"
-          ? `Groww holdings updated: ${q.get("holdings") ?? 0} shares (see Portfolio).`
-          : gs === "not-configured"
-            ? "Save your Groww API key and secret in Settings first."
-            : `Groww fetch failed (${q.get("reason") ?? "unknown error"}). If Groww asked for approval, approve the key in the Groww app and try again.`,
-      );
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-    const zs = q.get("zerodha");
-    if (zs) {
-      setZerodha(
-        zs === "done"
-          ? `Zerodha connected. ${q.get("holdings") ?? 0} holdings updated (see Portfolio). ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`
-          : zs === "not-configured"
-            ? "Save your Zerodha API key in Settings first."
-            : zs === "cancelled"
-              ? "Zerodha login was cancelled or expired. Please try again."
-              : `Zerodha fetch failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`,
-      );
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-    const st = q.get("upstox");
-    if (!st) return;
-    const msg =
-      st === "done"
-        ? `Upstox connected. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new trades added (the rest were already here).`
-        : st === "not-configured"
-          ? "Save your Upstox API key in Settings first."
-          : st === "no-token"
-            ? "Save your Upstox Analytics Token in Settings first."
-          : st === "cancelled"
-            ? "Upstox login was cancelled or expired. Please try again."
-            : `Upstox import failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`;
-    setUpstox(msg);
-    window.history.replaceState(null, "", window.location.pathname);
-  }, []);
-
   /** Saved trades in the shape the duplicate check needs. */
   async function savedTrades() {
     return (await listTrades()).map((t) => ({
@@ -177,55 +129,14 @@ export default function TradeImportPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Trades import</h1>
-      <Card title="Upstox: automatic import">
+      <Card title="Fetch automatically from your broker">
         <p className="text-sm opacity-80">
-          Log in on Upstox&apos;s own page and Kuberflow fetches your trades for the last 3 financial years (equity, F&amp;O and mutual funds).
-          Kuberflow never sees your Upstox password or PIN, and the access is used once and not saved. Run it again any time to pick up new
-          trades; duplicates are skipped. First time? Save your Upstox API key in{" "}
-          <Link href="/app/settings" className="underline">
-            Settings
-          </Link>
-          .
+          Upstox, Zerodha and Groww can send your data straight to Kuberflow. Set it up once on the{" "}
+          <Link href="/app/brokers" className="underline">
+            Brokers
+          </Link>{" "}
+          page. For older trades, or Kotak Neo, import the file below.
         </p>
-        {upstox && <p className="mt-2 text-sm font-medium">{upstox}</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a href="/api/upstox/connect" className={`${btnCls} inline-block`}>
-            Connect Upstox
-          </a>
-          <a href="/api/upstox/analytics-sync" className={`${ghostBtnCls} inline-block`}>
-            Sync with analytics token
-          </a>
-        </div>
-        <p className="mt-1 text-xs opacity-60">Saved an Upstox Analytics Token in Settings? Use Sync, no login needed.</p>
-      </Card>
-      <Card title="Zerodha: holdings and today’s trades">
-        <p className="text-sm opacity-80">
-          Log in on Zerodha&apos;s own Kite page and Kuberflow fetches your current holdings and today&apos;s trades. Zerodha does not give older
-          trades this way, so import the Console tradebook file below for past years. Kuberflow never sees your Zerodha password, PIN or TOTP,
-          and the access is used once and not saved. First time? Save your Kite API key in{" "}
-          <Link href="/app/settings" className="underline">
-            Settings
-          </Link>
-          .
-        </p>
-        {zerodha && <p className="mt-2 text-sm font-medium">{zerodha}</p>}
-        <a href="/api/zerodha/connect" className={`${btnCls} mt-3 inline-block`}>
-          Connect Zerodha
-        </a>
-      </Card>
-      <Card title="Groww: holdings">
-        <p className="text-sm opacity-80">
-          Fetches your current Groww share holdings with your own Groww API key. Approve the key in the Groww app once a day when Groww asks.
-          Groww does not give trades this way, so import the order history file below for trades. First time? Save your Groww API key in{" "}
-          <Link href="/app/settings" className="underline">
-            Settings
-          </Link>
-          .
-        </p>
-        {groww && <p className="mt-2 text-sm font-medium">{groww}</p>}
-        <a href="/api/groww/sync" className={`${btnCls} mt-3 inline-block`}>
-          Fetch Groww holdings
-        </a>
       </Card>
       <p className="text-sm opacity-70">Groww, Zerodha, Kotak, or Upstox without connecting: import the tradebook file.</p>
       <div className="text-sm opacity-80">

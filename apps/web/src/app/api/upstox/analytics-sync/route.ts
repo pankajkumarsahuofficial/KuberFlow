@@ -8,7 +8,7 @@ export const maxDuration = 60;
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const back = (status: string, extra: Record<string, string> = {}) => {
-    const u = new URL("/app/portfolio/import", origin);
+    const u = new URL("/app/brokers", origin);
     u.searchParams.set("upstox", status);
     for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
     return NextResponse.redirect(u);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { ErrorNote, Field, Wrap, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 
 type BrokerId = "upstox" | "zerodha" | "groww";
@@ -42,7 +42,7 @@ const BROKERS: Record<
 };
 
 /** Lets each user save their own broker API app, so Connect works for their account. */
-export default function BrokerKeys({ broker = "upstox" }: { broker?: BrokerId }) {
+export default function BrokerKeys({ broker = "upstox", bare = false }: { broker?: BrokerId; bare?: boolean }) {
   const b = BROKERS[broker];
   const [saved, setSaved] = useState<{ api_key: string; updated_at: string } | null>(null);
   const [form, setForm] = useState({ key: "", secret: "" });
@@ -90,7 +90,7 @@ export default function BrokerKeys({ broker = "upstox" }: { broker?: BrokerId })
   const mask = (k: string) => (k.length > 8 ? `${k.slice(0, 4)}••••${k.slice(-4)}` : "••••");
 
   return (
-    <Card title={`Broker connection: ${b.name}`}>
+    <Wrap bare={bare} title={`Broker connection: ${b.name}`}>
       <p className="text-sm opacity-80">
         To fetch your {b.name} data automatically, create your own {b.name} API app once and save its key here. Your login still happens on{" "}
         {b.name}&apos;s own page.
@@ -141,6 +141,6 @@ export default function BrokerKeys({ broker = "upstox" }: { broker?: BrokerId })
       <p className="mt-2 text-xs opacity-60">
         The secret is stored encrypted (Supabase Vault) and used only on the server when you connect. It is never shown again. {b.note}
       </p>
-    </Card>
+    </Wrap>
   );
 }

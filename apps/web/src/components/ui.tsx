@@ -41,3 +41,8 @@ export function Bar({ value, max }: { value: number; max: number }) {
     </div>
   );
 }
+
+/** A Card, or plain content when shown inside another card. */
+export function Wrap({ bare, title, children }: { bare?: boolean; title: string; children: React.ReactNode }) {
+  return bare ? <div>{children}</div> : <Card title={title}>{children}</Card>;
+}
