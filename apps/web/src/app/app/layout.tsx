@@ -22,7 +22,10 @@ const tabs = [
   ["/app/dividends", "Dividend"],
   ["/app/import", "Bank import"],
   ["/app/salary", "Salary"],
-  ["/app/tax", "Tax"],
+  ["/app/tax", "Mera tax"],
+  ["/app/harvest", "Tax bachayein"],
+  ["/app/goals", "Goals"],
+  ["/app/settings", "Settings"],
 ];
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {

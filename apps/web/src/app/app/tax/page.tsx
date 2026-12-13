@@ -1,5 +1,204 @@
-import TaxCalculator from "@/components/tax-calculator";
+"use client";
 
-export default function AppTaxPage() {
-  return <TaxCalculator />;
+import { compareRegimes, toPaise } from "@kuberflow/core";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { ResultCard } from "@/components/tax-calculator";
+import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { db, fyOf, today, userId } from "@/lib/db";
+import { SECTIONS, loadTaxData, type Section, type TaxData } from "@/lib/tax-data";
+
+const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+function Line({ label, value, href }: { label: string; value: number; href?: string }) {
+  return (
+    <div className="flex justify-between gap-3 py-1 text-sm">
+      <span className="opacity-80">
+        {label}{" "}
+        {href && (
+          <Link href={href} className="text-xs underline opacity-70">
+            badlein
+          </Link>
+        )}
+      </span>
+      <span className={`tabular-nums ${value < 0 ? "text-red-600" : ""}`}>{inr(value)}</span>
+    </div>
+  );
+}
+
+export default function MyTaxPage() {
+  const [fy, setFy] = useState(fyOf(today()));
+  const [annualise, setAnnualise] = useState(true);
+  const [data, setData] = useState<TaxData | null>(null);
+  const [form, setForm] = useState<{ section: Section; description: string; amount: string }>({ section: "80C", description: "", amount: "" });
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await loadTaxData(fy, annualise));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [fy, annualise]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load data when the year changes
+    void load();
+  }, [load]);
+
+  async function addDeduction(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const amount = toPaise(form.amount);
+    if (!(amount > 0)) return setError("Amount bharein.");
+    const { error } = await db()
+      .from("tax_deductions")
+      .insert({ user_id: await userId(), tax_year: fy, section: form.section, description: form.description || null, amount_paise: amount });
+    if (error) return setError(error.message);
+    setForm({ ...form, description: "", amount: "" });
+    await load();
+  }
+
+  async function removeDeduction(id: string) {
+    const { error } = await db().from("tax_deductions").delete().eq("id", id);
+    if (error) return setError(error.message);
+    await load();
+  }
+
+  const thisFy = fyOf(today());
+  const years = [thisFy, fyOf(`${Number(thisFy.slice(0, 4)) - 1}-06-01`)];
+  if (!data) return error ? <ErrorNote error={error} /> : <p className="text-sm opacity-60">Load ho raha hai...</p>;
+
+  const result = compareRegimes(data.input);
+  const best = result[result.better];
+  const due = best.totalTax - data.tdsPaid;
+  const i = data.input;
+  const d = i.deductions ?? {};
+  const cf = best.carryForward;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Mera tax</h1>
+        <div className="flex gap-2">
+          <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                FY {y}
+              </option>
+            ))}
+          </select>
+          <Link href="/app/harvest" className={btnCls}>
+            Tax bachayein
+          </Link>
+        </div>
+      </div>
+      <p className="text-sm opacity-70">
+        Ye aapki salary slip, trades, dividend aur interest entries se apne aap bana hai.{" "}
+        <Link href="/tax" className="underline">
+          Khud numbers daal kar dekhna ho to calculator
+        </Link>
+        .
+      </p>
+      <ErrorNote error={error} />
+
+      <Card>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <p className="text-xs opacity-60">Kam tax wala regime</p>
+            <p className="text-xl font-semibold">{result.better === "new" ? "New regime" : "Old regime"}</p>
+            <p className="text-xs opacity-60">doosre se {inr(result.saving)} kam</p>
+          </div>
+          <div>
+            <p className="text-xs opacity-60">Saal ka kul tax</p>
+            <p className="text-xl font-semibold tabular-nums">{inr(best.totalTax)}</p>
+          </div>
+          <div>
+            <p className="text-xs opacity-60">{due >= 0 ? "TDS ke baad aur dena hai" : "Refund milna chahiye"}</p>
+            <p className={`text-xl font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>{inr(Math.abs(due))}</p>
+            <p className="text-xs opacity-60">TDS kata: {inr(data.tdsPaid)}</p>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Income">
+          <Line label={`Salary (${data.months} payslip${annualise && data.months > 0 && data.months < 12 ? ", 12 mahine ka andaza" : ""})`} value={i.salary} href="/app/salary" />
+          {data.months > 0 && data.months < 12 && (
+            <label className="flex items-center gap-2 py-1 text-xs opacity-80">
+              <input type="checkbox" checked={annualise} onChange={(e) => setAnnualise(e.target.checked)} />
+              Baaki mahino ki salary bhi isi hisaab se maan lo
+            </label>
+          )}
+          {data.months === 0 && <p className="text-xs text-amber-700">Salary page par payslip daalein, tabhi salary judegi.</p>}
+          <Line label="Dividend" value={data.dividends} href="/app/dividends" />
+          <Line label="Interest (Kharcha me 'Interest' category)" value={data.interest} />
+          <Line label="Shares STCG" value={i.stcgEquity ?? 0} href="/app/portfolio" />
+          <Line label="Shares LTCG" value={i.ltcgEquity ?? 0} href="/app/portfolio" />
+          <Line label="Intraday" value={i.intradayIncome ?? 0} />
+          <Line label="F&O" value={i.fnoIncome ?? 0} />
+        </Card>
+        <Card title="Deductions (sirf old regime me)">
+          <Line label="80C (PF apne aap judta hai)" value={d.sec80C ?? 0} />
+          <Line label="80D" value={d.sec80D ?? 0} />
+          <Line label="80CCD(1B) NPS" value={d.sec80CCD1B ?? 0} />
+          <Line label="HRA exemption" value={d.hraExemption ?? 0} />
+          <Line label="Home loan interest" value={d.homeLoanInterest ?? 0} />
+          <Line label="Professional tax" value={d.professionalTax ?? 0} />
+          <form onSubmit={addDeduction} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_7rem_auto]">
+            <Field label="Section">
+              <select className={inputCls} value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value as Section })}>
+                {SECTIONS.map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Kya hai">
+              <input className={inputCls} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="ELSS SIP" />
+            </Field>
+            <Field label="₹">
+              <input inputMode="decimal" className={inputCls} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            </Field>
+            <div className="flex items-end">
+              <button className={btnCls}>Jodein</button>
+            </div>
+          </form>
+          {data.deductions.length > 0 && (
+            <ul className="mt-2 divide-y divide-black/5 text-sm dark:divide-white/10">
+              {data.deductions.map((x) => (
+                <li key={x.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span>
+                    <span className="text-xs opacity-60">{x.section}</span> {x.description}
+                  </span>
+                  <span className="flex items-center gap-2 tabular-nums">
+                    {inr(x.amount_paise / 100)}
+                    <button className={ghostBtnCls} onClick={() => removeDeduction(x.id)}>
+                      Hatayein
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResultCard title="New regime" r={result.new} best={result.better === "new"} />
+        <ResultCard title="Old regime" r={result.old} best={result.better === "old"} />
+      </div>
+      {(cf.intraday > 0 || cf.fno > 0 || cf.capital > 0) && (
+        <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+          Agle saalon ke liye carry forward loss: capital {inr(cf.capital)}, F&amp;O {inr(cf.fno)}, intraday {inr(cf.intraday)}. Iske liye ITR
+          31 July tak file karna zaroori hai.
+        </p>
+      )}
+      <p className="text-xs opacity-60">
+        Andaaza hai, tax advice nahi. Brokerage/charges, pichhle saal ka carry forward loss aur 80C/80D ki poori seemayein CA se confirm
+        karein.
+      </p>
+    </div>
+  );
 }

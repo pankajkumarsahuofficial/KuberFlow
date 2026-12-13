@@ -1,0 +1,93 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { db } from "@/lib/db";
+
+const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "imports"];
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function exportAll() {
+    setBusy(true);
+    setError(null);
+    try {
+      const out: Record<string, unknown[]> = {};
+      for (const t of TABLES) {
+        const rows: unknown[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db().from(t).select("*").range(from, from + 999);
+          if (error) throw new Error(`${t}: ${error.message}`);
+          rows.push(...data);
+          if (data.length < 1000) break;
+        }
+        out[t] = rows;
+      }
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), ...out }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `kuberflow-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount() {
+    setBusy(true);
+    setError(null);
+    const { error } = await db().rpc("delete_my_account");
+    if (error) {
+      setBusy(false);
+      return setError(error.message);
+    }
+    localStorage.removeItem("kuberflow.pin");
+    await db().auth.signOut();
+    router.replace("/");
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">Settings aur privacy</h1>
+      <ErrorNote error={error} />
+      <Card title="App PIN">
+        <p className="mb-2 text-sm opacity-80">PIN sirf is phone/computer par rehta hai. Naya PIN banane ke liye purana hatayein.</p>
+        <button
+          className={ghostBtnCls}
+          onClick={() => {
+            localStorage.removeItem("kuberflow.pin");
+            window.location.reload();
+          }}
+        >
+          PIN badlein
+        </button>
+      </Card>
+      <Card title="Apna data download karein">
+        <p className="mb-2 text-sm opacity-80">Aapka saara data (entries, trades, salary, goals) ek JSON file me. Ye aapka haq hai (DPDP Act).</p>
+        <button className={btnCls} disabled={busy} onClick={exportAll}>
+          {busy ? "Ban raha hai..." : "Data download"}
+        </button>
+      </Card>
+      <Card title="Account delete karein">
+        <p className="mb-2 text-sm opacity-80">
+          Isse aapka account aur saara data hamesha ke liye mit jaayega, wapas nahi aayega. Pehle data download kar lein. Confirm karne ke
+          liye neeche <b>DELETE</b> likhein.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input className={`${inputCls} w-40`} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" />
+          <button className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={busy || confirm !== "DELETE"} onClick={deleteAccount}>
+            Account delete
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}

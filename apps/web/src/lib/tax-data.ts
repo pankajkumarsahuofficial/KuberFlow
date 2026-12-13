@@ -1,0 +1,112 @@
+"use client";
+
+import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type TaxInput } from "@kuberflow/core";
+import { db, fyOf, listCategories, listTrades, listTxns } from "@/lib/db";
+
+export const SECTIONS = [
+  ["80C", "80C (PPF, ELSS, LIC, tuition fee, home loan principal)"],
+  ["80D", "80D (health insurance)"],
+  ["80CCD1B", "80CCD(1B) (NPS, extra ₹50k)"],
+  ["HRA", "HRA exemption (CA/employer se)"],
+  ["24B", "Home loan interest (sec 24b)"],
+] as const;
+export type Section = (typeof SECTIONS)[number][0];
+
+export interface Deduction {
+  id: string;
+  section: Section;
+  description: string | null;
+  amount_paise: number;
+}
+
+export interface TaxData {
+  input: TaxInput;
+  /** Payslip months found in this year. */
+  months: number;
+  salaryActual: number;
+  pf: number;
+  tdsPaid: number;
+  dividends: number;
+  interest: number;
+  deductions: Deduction[];
+  /** Open equity lots (all years), keyed by ISIN or symbol, for harvesting. */
+  lots: OpenLot[];
+  names: Map<string, string>;
+}
+
+const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(0, 4)) + 1}-03-31`] as const;
+
+/** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
+export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
+  const [from, to] = FY_RANGE(fy);
+  const [slips, divs, deds, trades, cats, txns] = await Promise.all([
+    db().from("payslips").select("*").gte("month", from).lte("month", to),
+    db().from("dividends").select("gross_paise").gte("pay_date", from).lte("pay_date", to),
+    db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
+    listTrades(),
+    listCategories(),
+    listTxns(from, to),
+  ]);
+  for (const r of [slips, divs, deds]) if (r.error) throw new Error(r.error.message);
+
+  type Slip = Record<string, number>;
+  const s = (slips.data ?? []) as Slip[];
+  const sum = (k: string) => fromPaise(s.reduce((n, x) => n + Number(x[k] ?? 0), 0));
+  const months = s.length;
+  const salaryActual = sum("basic_paise") + sum("hra_paise") + sum("special_allowance_paise") + sum("other_earnings_paise");
+  const factor = annualise && months > 0 && months < 12 ? 12 / months : 1;
+
+  const interestCat = new Set(cats.filter((c) => c.kind === "income" && /interest|byaj/i.test(c.name)).map((c) => c.id));
+  const interest = fromPaise(txns.filter((t) => t.kind === "income" && t.category_id && interestCat.has(t.category_id)).reduce((n, t) => n + t.amount_paise, 0));
+  const dividends = fromPaise((divs.data ?? []).reduce((n, d) => n + Number(d.gross_paise), 0));
+
+  const names = new Map<string, string>();
+  const eq = trades
+    .filter((t) => t.segment === "EQ")
+    .map((t) => {
+      const key = t.isin || t.symbol;
+      if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
+      return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
+    });
+  const gains = computeGains(eq);
+  const fyGains = { INTRADAY: 0, STCG: 0, LTCG: 0 };
+  for (const g of gains.realised) if (fyOf(g.sellDate) === fy) fyGains[g.bucket] += g.gain;
+  const fno = computeFno(
+    trades
+      .filter((t) => t.segment === "FO" && fyOf(t.trade_date) === fy)
+      .map((t) => ({ symbol: t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+  );
+
+  const dl = (deds.data ?? []) as Deduction[];
+  const by = (sec: Section) => fromPaise(dl.filter((d) => d.section === sec).reduce((n, d) => n + Number(d.amount_paise), 0));
+  const pf = sum("pf_employee_paise") * factor;
+  const deductions: OldRegimeDeductions = {
+    sec80C: by("80C") + pf,
+    sec80D: by("80D"),
+    sec80CCD1B: by("80CCD1B"),
+    hraExemption: by("HRA"),
+    homeLoanInterest: by("24B"),
+    professionalTax: sum("professional_tax_paise") * factor,
+  };
+
+  return {
+    input: {
+      salary: Math.round(salaryActual * factor),
+      otherIncome: Math.round(dividends + interest),
+      stcgEquity: Math.round(fyGains.STCG),
+      ltcgEquity: Math.round(fyGains.LTCG),
+      intradayIncome: Math.round(fyGains.INTRADAY),
+      fnoIncome: Math.round(fno.pnl),
+      deductions,
+    },
+    months,
+    salaryActual,
+    pf,
+    tdsPaid: sum("tds_paise"),
+    dividends,
+    interest,
+    deductions: dl,
+    lots: gains.open,
+    names,
+  };
+}

@@ -34,7 +34,7 @@ function Row({ label, value, strong }: { label: string; value: number; strong?: 
   );
 }
 
-function ResultCard({ title, r, best }: { title: string; r: TaxResult; best: boolean }) {
+export function ResultCard({ title, r, best }: { title: string; r: TaxResult; best: boolean }) {
   return (
     <div className={`rounded-xl border p-4 ${best ? "border-emerald-600 bg-emerald-600/5" : "border-black/10 dark:border-white/15"}`}>
       <div className="mb-2 flex items-center justify-between">
