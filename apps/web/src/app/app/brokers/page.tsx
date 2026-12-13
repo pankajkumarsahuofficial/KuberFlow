@@ -24,39 +24,39 @@ const BROKERS: Broker[] = [
   {
     id: "upstox",
     name: "Upstox",
-    gets: "Trades of the last 3 financial years (shares, F&O, mutual funds).",
+    gets: "Current share and mutual fund holdings, plus trades of the last 3 financial years.",
     keys: ["upstox", "upstox_analytics"],
     setup: (
       <div className="flex flex-col gap-4">
         <div>
-          <p className="mb-1 text-sm font-medium">Option A (easiest): Analytics Token, no login each time</p>
-          <UpstoxAnalyticsToken bare />
+          <p className="mb-1 text-sm font-medium">Your Upstox API app (recommended)</p>
+          <BrokerKeys broker="upstox" bare />
         </div>
         <div>
-          <p className="mb-1 text-sm font-medium">Option B: your own Upstox API app, log in on Upstox each time</p>
-          <BrokerKeys broker="upstox" bare />
+          <p className="mb-1 text-sm font-medium">Optional: Analytics Token</p>
+          <UpstoxAnalyticsToken bare />
         </div>
       </div>
     ),
     actions: [
-      { label: "Sync with analytics token", href: "/api/upstox/analytics-sync", note: "No login needed.", needs: "upstox_analytics" },
-      { label: "Connect Upstox", href: "/api/upstox/connect", note: "Log in on Upstox's own page.", needs: "upstox" },
+      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "Log in on Upstox's own page; you come straight back.", needs: "upstox" },
+      { label: "Sync trades with analytics token", href: "/api/upstox/analytics-sync", note: "Upstox may refuse this without a fixed server IP.", needs: "upstox_analytics" },
     ],
     file: "Reports > Trade > Tradebook in the Upstox app or website.",
   },
   {
     id: "zerodha",
     name: "Zerodha",
-    gets: "Current holdings and today's trades.",
+    gets: "Current share and mutual fund (Coin) holdings, plus today's trades.",
     keys: ["zerodha"],
     setup: <BrokerKeys broker="zerodha" bare />,
-    actions: [{ label: "Connect Zerodha", href: "/api/zerodha/connect", note: "Log in on Zerodha's own Kite page.", needs: "zerodha" }],
+    actions: [{ label: "Fetch Zerodha holdings & trades", href: "/api/zerodha/connect", note: "Log in on Zerodha's own Kite page; you come straight back.", needs: "zerodha" }],
     file: "console.zerodha.com > Reports > Tradebook (for older trades).",
   },
   {
     id: "groww",
     name: "Groww",
-    gets: "Current share holdings.",
+    gets: "Current share holdings. Groww's API has no mutual funds, so import your CAS statement for those.",
     keys: ["groww"],
     setup: <BrokerKeys broker="groww" bare />,
     actions: [{ label: "Fetch Groww holdings", href: "/api/groww/sync", note: "Approve the key in the Groww app once a day when asked.", needs: "groww" }],

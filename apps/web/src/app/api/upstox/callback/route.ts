@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 import { importUpstoxTrades } from "@/lib/upstox-import";
-import { mapKiteHoldings, type KiteHolding } from "@kuberflow/core";
+import { mapKiteHoldings, mapMfHoldings, type BrokerMfHolding, type KiteHolding } from "@kuberflow/core";
 
 export const maxDuration = 60;
 
@@ -55,8 +55,15 @@ export async function GET(request: NextRequest) {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       cache: "no-store",
     });
+    // Mutual funds bought through Upstox (best effort: skipped if Upstox refuses).
+    const mfRes = await fetch("https://api.upstox.com/v2/mf/holdings", {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      cache: "no-store",
+    }).catch(() => null);
+    const mf = mfRes?.ok ? mapMfHoldings((((await mfRes.json()) as { data?: BrokerMfHolding[] }).data ?? []) as BrokerMfHolding[]) : [];
     if (hRes.ok) {
-      const holdings = mapKiteHoldings((((await hRes.json()) as { data?: KiteHolding[] }).data ?? []) as KiteHolding[]);
+      const shares = mapKiteHoldings((((await hRes.json()) as { data?: KiteHolding[] }).data ?? []) as KiteHolding[]);
+      const holdings = [...shares.map((h) => ({ ...h, kind: "EQ" })), ...mf.map((h) => ({ ...h, kind: "MF" }))];
       const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
       await supabase.from("statement_holdings").delete().eq("source", "upstox").eq("as_on", today);
       if (holdings.length) {
@@ -67,7 +74,7 @@ export async function GET(request: NextRequest) {
             as_on: today,
             isin: h.isin,
             name: h.name,
-            kind: "EQ",
+            kind: h.kind,
             qty: h.qty,
             price: h.price,
             value_paise: h.valuePaise,

@@ -1,4 +1,4 @@
-import { mapKiteHoldings, mapKiteTrades, markDuplicates, type KiteHolding, type KiteTrade } from "@kuberflow/core";
+import { mapKiteHoldings, mapKiteTrades, mapMfHoldings, markDuplicates, type BrokerMfHolding, type KiteHolding, type KiteTrade } from "@kuberflow/core";
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -63,6 +63,8 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     return back("error", { reason: (e as Error).message });
   }
+  // Mutual funds bought through Zerodha Coin (best effort).
+  const mf = mapMfHoldings(await kite<BrokerMfHolding>("/mf/holdings").catch(() => [] as BrokerMfHolding[]));
   // Best effort: ask Zerodha to end this access token now that we are done.
   void fetch(`https://api.kite.trade/session/token?api_key=${encodeURIComponent(cfg.key)}&access_token=${encodeURIComponent(token)}`, {
     method: "DELETE",
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
   // Holdings: today's snapshot, shown on Portfolio next to the quantity worked out from trades.
-  const holdings = mapKiteHoldings(rawHoldings);
+  const holdings = [...mapKiteHoldings(rawHoldings).map((h) => ({ ...h, kind: "EQ" })), ...mf.map((h) => ({ ...h, kind: "MF" }))];
   await supabase.from("statement_holdings").delete().eq("source", "zerodha").eq("as_on", today);
   if (holdings.length) {
     const { error } = await supabase.from("statement_holdings").upsert(
@@ -82,7 +84,7 @@ export async function GET(request: NextRequest) {
         as_on: today,
         isin: h.isin,
         name: h.name,
-        kind: "EQ",
+        kind: h.kind,
         qty: h.qty,
         price: h.price,
         value_paise: h.valuePaise,

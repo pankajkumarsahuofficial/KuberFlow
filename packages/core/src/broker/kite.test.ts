@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapGrowwHoldings, mapKiteHoldings, mapKiteTrades } from "./kite";
+import { mapGrowwHoldings, mapKiteHoldings, mapKiteTrades, mapMfHoldings } from "./kite";
 
 describe("Kite trades", () => {
   it("maps equity and F&O, skips commodity, fills ISIN from holdings", () => {
@@ -36,5 +36,16 @@ describe("Groww holdings", () => {
     expect(mapGrowwHoldings([{ isin: "INE009A01021", trading_symbol: "INFY", quantity: 4, average_price: 1500 }])).toEqual([
       { isin: "INE009A01021", name: "INFY", qty: 4, price: 1500, valuePaise: 600000 },
     ]);
+  });
+});
+
+describe("mapMfHoldings", () => {
+  it("reads Kite and Upstox mutual fund rows and joins folios", () => {
+    const r = mapMfHoldings([
+      { tradingsymbol: "INF209K01YN0", fund: "ABSL Fund", quantity: 10.5, last_price: 100 },
+      { instrument_key: "MF|INF209K01YN0", fund: "ABSL Fund", quantity: "4.5", last_price: "100" },
+      { tradingsymbol: "", quantity: 3, last_price: 10 },
+    ]);
+    expect(r).toEqual([{ isin: "INF209K01YN0", name: "ABSL Fund", qty: 15, price: 100, valuePaise: 150000 }]);
   });
 });

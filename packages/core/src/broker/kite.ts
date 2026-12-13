@@ -107,3 +107,36 @@ export function mapGrowwHoldings(data: GrowwHolding[]): BrokerHolding[] {
     data.map((h) => ({ isin: h.isin, tradingsymbol: h.trading_symbol, quantity: h.quantity, average_price: h.average_price })),
   );
 }
+
+/** One mutual fund row from Kite GET /mf/holdings or Upstox GET /v2/mf/holdings. */
+export interface BrokerMfHolding {
+  /** Kite: the fund ISIN. */
+  tradingsymbol?: string;
+  /** Upstox: the fund ISIN (sometimes prefixed like "MF|INF..."). */
+  instrument_key?: string;
+  fund?: string;
+  quantity?: number | string;
+  last_price?: number | string;
+  average_price?: number | string;
+}
+
+/** Maps broker mutual fund holdings (units × last NAV). Rows without an ISIN or units are skipped. */
+export function mapMfHoldings(data: BrokerMfHolding[]): BrokerHolding[] {
+  const by = new Map<string, BrokerHolding>();
+  for (const h of data) {
+    const raw = (h.tradingsymbol || h.instrument_key || "").trim().toUpperCase();
+    const isin = raw.includes("|") ? raw.split("|").pop()! : raw;
+    const qty = Number(h.quantity ?? 0);
+    if (!/^IN[A-Z0-9]{10}$/.test(isin) || !(qty > 0)) continue;
+    const nav = Number(h.last_price) > 0 ? Number(h.last_price) : Number(h.average_price) || 0;
+    const totalQty = (by.get(isin)?.qty ?? 0) + qty;
+    by.set(isin, {
+      isin,
+      name: (h.fund ?? isin).trim(),
+      qty: Math.round(totalQty * 1000) / 1000,
+      price: Math.round(nav * 10000) / 10000,
+      valuePaise: Math.round(totalQty * nav * 100),
+    });
+  }
+  return [...by.values()];
+}
