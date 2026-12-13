@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErrorNote, ghostBtnCls } from "@/components/ui";
 import { db, userId } from "@/lib/db";
 import { importUpstoxHoldings, importUpstoxTrades } from "@/lib/upstox-import";
@@ -13,6 +13,13 @@ export default function UpstoxDeviceFetch() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ip, setIp] = useState("");
+  useEffect(() => {
+    fetch("/api/myip", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { ip?: string }) => setIp(d.ip ?? ""))
+      .catch(() => undefined);
+  }, []);
 
   async function run() {
     setBusy(true);
@@ -48,7 +55,19 @@ export default function UpstoxDeviceFetch() {
         Use this if Upstox asks for a whitelisted IP: add this connection&apos;s public IP in your Upstox developer app, then fetch from here. Home Wi-Fi IPs can
         change; if it stops working, update the IP in Upstox.
       </p>
+      {ip && (
+        <p className="mt-1 text-xs">
+          This connection&apos;s public IP: <b className="font-mono">{ip}</b>
+          {ip.includes(":") ? " (IPv6; register this exact address in Upstox, it accepts IPv6 too)" : ""}
+        </p>
+      )}
       {msg && <p className="mt-1 text-sm">{msg}</p>}
+      {/UDAPI1221|static IP/i.test(msg ?? "") && (
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+          Upstox does not see the IP you registered. Check that the IP above is the one saved in your Upstox app. After changing the IP, Upstox cancels old
+          tokens: generate a new Analytics Token and save it again in step 1.
+        </p>
+      )}
       <ErrorNote error={error} />
     </div>
   );
