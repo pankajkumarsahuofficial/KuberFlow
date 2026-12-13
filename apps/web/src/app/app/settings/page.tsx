@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import BrokerKeys from "@/components/broker-keys";
 import DeviceLockSettings from "@/components/device-lock-settings";
