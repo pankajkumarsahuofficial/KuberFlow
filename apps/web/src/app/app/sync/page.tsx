@@ -2,12 +2,12 @@
 
 import { parseBankTable, parseCasLines, parseDividendReport, parseHoldingsStatement, parseMfReport, parseTradebook } from "@kuberflow/core";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import { folderSupported, markSeen, newDownloads, pickFolder, savedFolderName } from "@/lib/downloads-folder";
-import { setPendingFile, type ImportKind } from "@/lib/pending-file";
+import { getQueue, setPendingFile, setQueue, subscribeQueue, updateItem, type ImportKind, type QueueItem } from "@/lib/pending-file";
 import { pdfLines } from "@/lib/pdf";
 import { readTable } from "@/lib/read-table";
 
@@ -22,6 +22,17 @@ const PAGE: Record<ImportKind, string> = {
   holdings: "/app/portfolio/report-import",
   dividends: "/app/portfolio/report-import",
 };
+const LABEL: Record<ImportKind, string> = {
+  bank: "Bank statement",
+  trades: "Broker trades",
+  mf: "Mutual fund transactions",
+  depository: "NSDL/CDSL statement",
+  ais: "AIS",
+  form16: "Form 16",
+  holdings: "Holdings statement",
+  dividends: "Dividend report",
+};
+const noQueue: QueueItem[] = [];
 
 interface Source {
   name: string;
@@ -143,10 +154,10 @@ export default function SyncPage() {
   const router = useRouter();
   const [last, setLast] = useState<Map<string, string>>(new Map());
   const [saved, setSaved] = useState<Set<string>>(new Set());
-  const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState("");
-  const [needPw, setNeedPw] = useState(false);
+  const queue = useSyncExternalStore(subscribeQueue, getQueue, () => noQueue);
+  const [pw, setPw] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const params = useSearchParams();
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
@@ -173,10 +184,8 @@ export default function SyncPage() {
     try {
       const files = await newDownloads();
       setFound(files);
-      if (files.length === 1) {
-        markSeen(files[0]!);
-        pick(files[0]);
-      }
+      files.forEach(markSeen);
+      if (files.length) void addFiles(files);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -202,30 +211,47 @@ export default function SyncPage() {
     })();
   }, []);
 
-  async function go(f: File, pw: string) {
-    setBusy(true);
+  /** Works out what each file is; files then wait in the list until imported. */
+  async function addFiles(files: File[]) {
+    if (!files.length) return;
     setError(null);
+    const items: QueueItem[] = files.map((file) => ({ id: `${file.name}|${file.lastModified}|${Math.random()}`, file, password: "", status: "checking" }));
+    const known = new Set(getQueue().map((q) => `${q.file.name}|${q.file.lastModified}`));
+    const fresh = items.filter((i) => !known.has(`${i.file.name}|${i.file.lastModified}`));
+    setQueue([...getQueue().filter((q) => q.status !== "opened"), ...fresh]);
+    setBusy(true);
+    for (const it of fresh) await check(it, "");
+    setBusy(false);
+  }
+
+  async function check(it: QueueItem, password: string) {
+    updateItem(it.id, { status: "checking", error: undefined });
     try {
-      const kind = await detect(f, pw);
-      setPendingFile(kind, f, pw);
-      router.push(PAGE[kind]);
+      const kind = await detect(it.file, password);
+      updateItem(it.id, { kind, password, status: "ready" });
     } catch (e) {
       const msg = (e as Error).message;
-      if (/password/i.test(msg)) {
-        setNeedPw(true);
-        setError(pw ? "Wrong password. Try again." : "This PDF has a password. Type it below and press Import.");
-      } else setError(msg);
-      setBusy(false);
+      if (/password/i.test(msg)) updateItem(it.id, { status: "password", error: password ? "Wrong password" : "Needs the PDF password" });
+      else updateItem(it.id, { status: "error", error: msg });
     }
   }
 
-  function pick(f: File | undefined) {
-    if (!f) return;
-    setFile(f);
-    setNeedPw(false);
-    setPassword("");
-    void go(f, "");
+  function open(it: QueueItem) {
+    if (!it.kind) return;
+    updateItem(it.id, { status: "opened" });
+    setPendingFile(it.kind, it.file, it.password);
+    router.push(PAGE[it.kind]);
   }
+
+  // Coming back from an import page with "import the next file": open it straight away.
+  useEffect(() => {
+    if (params.get("next") !== "1") return;
+    const nextItem = getQueue().find((q) => q.status === "ready");
+    if (nextItem) open(nextItem);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on arrival
+  }, []);
+
+  const ready = queue.filter((q) => q.status === "ready");
 
   return (
     <div className="flex flex-col gap-4">
@@ -261,27 +287,6 @@ export default function SyncPage() {
             )}
           </div>
           {found && found.length === 0 && <p className="mt-2 text-sm opacity-70">No new reports in the last 3 days. Download one first, then try again.</p>}
-          {found && found.length > 1 && (
-            <ul className="mt-2 divide-y divide-black/5 text-sm dark:divide-white/10">
-              {found.map((f) => (
-                <li key={f.name + f.lastModified} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="truncate">
-                    {f.name} <span className="text-xs opacity-60">{new Date(f.lastModified).toLocaleString("en-IN")}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className={ghostBtnCls}
-                    onClick={() => {
-                      markSeen(f);
-                      pick(f);
-                    }}
-                  >
-                    Import
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </Card>
       )}
 
@@ -295,29 +300,86 @@ export default function SyncPage() {
           onDrop={(e) => {
             e.preventDefault();
             setDrag(false);
-            pick(e.dataTransfer.files?.[0]);
+            void addFiles([...(e.dataTransfer.files ?? [])]);
           }}
           className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center text-sm ${
             drag ? "border-emerald-500 bg-emerald-500/10" : "border-black/15 dark:border-white/20"
           }`}
         >
-          <span className="font-medium">{busy ? "Reading…" : file ? file.name : "Drop a file, or click to choose"}</span>
+          <span className="font-medium">{busy ? "Reading…" : "Drop files, or click to choose (you can pick many at once)"}</span>
           <span className="mt-1 text-xs opacity-60">Excel, CSV or PDF: tradebook, mutual fund report or CAS, NSDL/CDSL, AIS, Form 16, bank statement</span>
-          <input type="file" className="hidden" accept=".pdf,.xlsx,.csv,application/pdf,text/csv" onChange={(e) => pick(e.target.files?.[0])} disabled={busy} />
-        </label>
-        {needPw && file && (
-          <form
-            className="mt-3 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void go(file, password);
+          <input
+            type="file"
+            multiple
+            className="hidden"
+            accept=".pdf,.xlsx,.csv,application/pdf,text/csv"
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
             }}
-          >
-            <input type="password" autoComplete="off" placeholder="PDF password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button className={btnCls} disabled={busy || !password}>
-              Import
-            </button>
-          </form>
+            disabled={busy}
+          />
+        </label>
+        {queue.length > 0 && (
+          <div className="mt-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">Your files</p>
+              {ready.length > 0 && (
+                <button type="button" className={btnCls} onClick={() => open(ready[0]!)}>
+                  Import {ready.length > 1 ? `all ${ready.length}, one by one` : "it"}
+                </button>
+              )}
+            </div>
+            <ul className="mt-1 divide-y divide-black/5 text-sm dark:divide-white/10">
+              {queue.map((q) => (
+                <li key={q.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="min-w-0 truncate">
+                    {q.status === "opened" ? "✓ " : ""}
+                    {q.file.name}
+                    <span className="ml-2 text-xs opacity-70">
+                      {q.status === "checking"
+                        ? "checking…"
+                        : q.status === "ready"
+                          ? `→ ${LABEL[q.kind!]}`
+                          : q.status === "opened"
+                            ? `${LABEL[q.kind!]}, opened`
+                            : q.error}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 gap-2">
+                    {q.status === "password" && (
+                      <form
+                        className="flex gap-1"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void check(q, pw[q.id] ?? "");
+                        }}
+                      >
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          placeholder="PDF password"
+                          className={`${inputCls} w-36`}
+                          value={pw[q.id] ?? ""}
+                          onChange={(e) => setPw({ ...pw, [q.id]: e.target.value })}
+                        />
+                        <button className={ghostBtnCls}>OK</button>
+                      </form>
+                    )}
+                    {q.status === "ready" && (
+                      <button type="button" className={ghostBtnCls} onClick={() => open(q)}>
+                        Import
+                      </button>
+                    )}
+                    <button type="button" className="text-xs underline opacity-60" onClick={() => setQueue(getQueue().filter((x) => x.id !== q.id))}>
+                      remove
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {queue.length > 1 && <p className="mt-1 text-xs opacity-60">Each file opens in its import page for a quick check. After saving, use the green bar at the top to go to the next file.</p>}
+          </div>
         )}
         <ErrorNote error={error} />
         <p className="mt-2 text-xs opacity-60">Files and passwords stay in your browser. They are never uploaded or saved.</p>

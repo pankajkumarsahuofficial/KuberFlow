@@ -28,3 +28,27 @@ export function usePendingFile(kind: ImportKind, use: (file: File, password: str
     cb.current(p.file, p.password);
   }, [kind]);
 }
+
+/** Files picked together on the Sync page, kept in this tab's memory so they can be imported one after another. */
+export interface QueueItem {
+  id: string;
+  file: File;
+  kind?: ImportKind;
+  password: string;
+  status: "checking" | "ready" | "password" | "error" | "opened";
+  error?: string;
+}
+let queue: QueueItem[] = [];
+const listeners = new Set<() => void>();
+export const getQueue = () => queue;
+export function setQueue(next: QueueItem[]) {
+  queue = next;
+  listeners.forEach((l) => l());
+}
+export function updateItem(id: string, patch: Partial<QueueItem>) {
+  setQueue(queue.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+}
+export function subscribeQueue(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
