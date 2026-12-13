@@ -85,7 +85,7 @@ export default function ItrPage() {
   const std = RULES[regime].standardDeduction;
   const d = i.deductions ?? {};
   const tdsTotal = data.tdsPaid + divTds;
-  const due = r.totalTax - tdsTotal;
+  const due = r.totalTax - tdsTotal - data.taxPaid;
 
   function download112A() {
     const blob = new Blob([schedule112ACsv(rows112A)], { type: "text/csv" });
@@ -230,6 +230,7 @@ export default function ItrPage() {
           <Row label="Total income" value={r.totalIncome} />
           <Row label="Tax (slab + gains + cess, after rebate)" value={r.totalTax} />
           <Row label="Total TDS" value={tdsTotal} />
+          {data.taxPaid > 0 && <Row label="Advance / self-assessment tax paid (Schedule IT)" value={data.taxPaid} />}
           <Row label={due >= 0 ? "Balance payable (self-assessment)" : "Refund"} value={Math.abs(due)} />
           {data.pastLosses.live.length > 0 && (
             <p className="mt-2 text-xs opacity-80">

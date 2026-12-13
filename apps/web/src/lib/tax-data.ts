@@ -52,6 +52,8 @@ export interface TaxData {
   /** Form 16 rows for this year (one per employer). When present, salary and TDS come from here. */
   form16: Form16Row[];
   salarySource: "form16" | "payslips" | "none";
+  /** Advance and self-assessment tax already paid for this year. */
+  taxPaid: number;
 }
 
 export interface Form16Row {
@@ -76,7 +78,7 @@ const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(
 /** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
 export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
   const [from, to] = FY_RANGE(fy);
-  const [slips, divs, deds, trades, cats, txns, exact, loans, lossRes, f16Res] = await Promise.all([
+  const [slips, divs, deds, trades, cats, txns, exact, loans, lossRes, f16Res, payRes] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
@@ -87,7 +89,11 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     loadLoans(),
     db().from("past_losses").select("fy,kind,amount_paise"),
     db().from("form16").select("*").eq("fy", fy).order("created_at"),
+    db().from("tax_payments").select("amount_paise").eq("fy", fy),
   ]);
+  const taxPaid = fromPaise(
+    optional(payRes as { data: { amount_paise: number }[] | null; error: { message: string } | null }).reduce((n, p) => n + Number(p.amount_paise), 0),
+  );
   const lossRows = optional(lossRes as { data: { fy: string; kind: LossKind; amount_paise: number }[] | null; error: { message: string } | null });
   const f16 = optional(f16Res as { data: Form16Row[] | null; error: { message: string } | null });
   const bf = broughtForwardFor(
@@ -200,6 +206,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     pastLosses: { live: bf.live, expired: bf.expired },
     form16: f16,
     salarySource: useF16 ? "form16" : months > 0 ? "payslips" : "none",
+    taxPaid,
     unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
   };
 }

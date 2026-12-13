@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 
-const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "imports"];
+const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "imports"];
 
 export default function SettingsPage() {
   const router = useRouter();

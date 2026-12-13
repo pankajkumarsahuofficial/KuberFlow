@@ -71,7 +71,7 @@ export default function MyTaxPage() {
 
   const result = compareRegimes(data.input);
   const best = result[result.better];
-  const due = best.totalTax - data.tdsPaid;
+  const due = best.totalTax - data.tdsPaid - data.taxPaid;
   const i = data.input;
   const d = i.deductions ?? {};
   const cf = best.carryForward;
@@ -130,7 +130,13 @@ export default function MyTaxPage() {
           <div>
             <p className="text-xs opacity-60">{due >= 0 ? "Still payable after TDS" : "Expected refund"}</p>
             <p className={`text-xl font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>{inr(Math.abs(due))}</p>
-            <p className="text-xs opacity-60">TDS deducted: {inr(data.tdsPaid)}</p>
+            <p className="text-xs opacity-60">
+              TDS deducted: {inr(data.tdsPaid)}
+              {data.taxPaid > 0 && <> · Tax paid: {inr(data.taxPaid)}</>} ·{" "}
+              <Link href="/app/advance-tax" className="underline">
+                Advance tax
+              </Link>
+            </p>
           </div>
         </div>
       </Card>

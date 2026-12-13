@@ -33,6 +33,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["/app/form16", "Form 16"],
       ["/app/tax", "My tax"],
       ["/app/harvest", "Save tax"],
+      ["/app/advance-tax", "Advance tax"],
       ["/app/losses", "Past losses"],
       ["/app/ais", "AIS check"],
       ["/app/itr", "ITR"],
