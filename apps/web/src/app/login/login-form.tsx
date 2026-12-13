@@ -40,7 +40,11 @@ export default function LoginForm() {
     const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
     if (error || !data.user) {
       setBusy(false);
-      setError(error?.message ?? "That code is incorrect");
+      setError(
+        error && /expired|invalid/i.test(error.message)
+          ? "This code is wrong or has expired. Use the code from the latest email, or tap Change email to get a new one."
+          : (error?.message ?? "That code is incorrect"),
+      );
       return;
     }
     await supabase
@@ -59,8 +63,8 @@ export default function LoginForm() {
     return (
       <form onSubmit={verify} className="flex flex-col gap-3">
         <p className="rounded-lg bg-emerald-600/10 p-3 text-sm">
-          We have sent a sign-in email to <b>{email}</b>. Please open the <b>Sign in</b> link in a browser on this
-          phone or computer. If the email has a code, enter it below. Not in your inbox? Check the Spam and Promotions folders, and mark it &quot;Not spam&quot;.
+          We have sent a sign-in code to <b>{email}</b>. Enter the code from the email below. Not in your inbox? Check the Spam and
+          Promotions folders, and mark it &quot;Not spam&quot;. Wait a minute before asking for a new code; only the latest code works.
         </p>
         <input
           className={`${input} tracking-[0.4em]`}
