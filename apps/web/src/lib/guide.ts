@@ -170,6 +170,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         steps: ["Add deductions (80C, 80D, HRA and others) if you may choose the old regime.", "Everything else comes in automatically from the other pages."],
       },
       {
+        id: "tax-years",
+        href: "/app/tax-years",
+        title: "Tax by year",
+        what: "All your trades grouped by financial year: intraday, short-term, long-term and F&O results, likely tax, and losses to carry forward, with tips to save tax this year.",
+        steps: ["Import your trades (Brokers or Import trades) first.", "Look for years marked 'sale without a buy' and import an older tradebook for them."],
+      },
+      {
         id: "harvest",
         href: "/app/harvest",
         title: "Save tax",
