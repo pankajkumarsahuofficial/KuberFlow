@@ -19,4 +19,9 @@ describe("parseNavAll", () => {
     expect(m.has("INF209K01YQ3")).toBe(false);
     expect(parseNavAll(text, new Set(["INF209K01YN0"])).size).toBe(1);
   });
+
+  it("reads the newer layout with Plan and Option columns", () => {
+    const m = parseNavAll("120503;INF879O01027;-;Parag Parikh Flexi Cap Fund;Direct;Growth;95.1234;12-Dec-2026");
+    expect(m.get("INF879O01027")).toEqual({ nav: 95.1234, date: "2026-12-12", scheme: "Parag Parikh Flexi Cap Fund" });
+  });
 });

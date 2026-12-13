@@ -1,4 +1,4 @@
-/** AMFI daily NAV file (portal.amfiindia.com/spages/NAVAll.txt), semicolon separated. */
+/** AMFI daily NAV file (portal.amfiindia.com/spages/NAVAll.txt), semicolon separated: code;isin;isin;name;[plan;option;]nav;date */
 export interface Nav {
   nav: number;
   date: string;
@@ -13,8 +13,9 @@ export function parseNavAll(text: string, want?: Set<string>): Map<string, Nav> 
   for (const line of text.split(/\r?\n/)) {
     const p = line.split(";");
     if (p.length < 6) continue;
-    const nav = Number(p[4]);
-    const m = p[5]!.trim().match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+    // NAV and date are always the last two columns (newer files add Plan and Option before them).
+    const nav = Number(p[p.length - 2]);
+    const m = p[p.length - 1]!.trim().match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
     if (!(nav > 0) || !m) continue;
     const date = `${m[3]}-${MONTHS[m[2]!.toLowerCase()]}-${m[1]}`;
     for (const isin of [p[1], p[2]]) {
