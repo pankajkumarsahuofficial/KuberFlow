@@ -16,7 +16,7 @@ interface Broker {
   /** Rows in broker_credentials that mean "set up". */
   keys: string[];
   setup: React.ReactNode;
-  actions: { label: string; href: string; note: string; needs: string }[];
+  actions: { label: string; href: string; note: string; /** broker_credentials row needed first; "" = always available (the app has its own Upstox key). */ needs: string }[];
   file: string;
 }
 
@@ -39,7 +39,7 @@ const BROKERS: Broker[] = [
       </div>
     ),
     actions: [
-      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "Log in on Upstox's own page; you come straight back.", needs: "upstox" },
+      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "Log in on Upstox's own page; you come straight back.", needs: "" },
       { label: "Sync trades with analytics token", href: "/api/upstox/analytics-sync", note: "Upstox may refuse this without a fixed server IP.", needs: "upstox_analytics" },
     ],
     file: "Reports > Trade > Tradebook in the Upstox app or website.",
@@ -124,7 +124,7 @@ export default function BrokersPage() {
       </p>
       {BROKERS.map((b) => {
         const ready = b.keys.some((k) => saved.has(k));
-        const usable = b.actions.filter((a) => saved.has(a.needs));
+        const usable = b.actions.filter((a) => !a.needs || saved.has(a.needs));
         return (
           <Card
             key={b.id}
@@ -156,7 +156,7 @@ export default function BrokersPage() {
                 {b.actions.length === 0 && <p className="opacity-70">Not available for {b.name}.</p>}
                 <div className="mt-1 flex flex-wrap gap-2">
                   {b.actions.map((a) =>
-                    saved.has(a.needs) ? (
+                    !a.needs || saved.has(a.needs) ? (
                       <a key={a.href} href={a.href} className={`${btnCls} inline-block`} title={a.note}>
                         {a.label}
                       </a>
