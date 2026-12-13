@@ -1,0 +1,12 @@
+{
+  "name": "kuberflow",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "test": "pnpm --filter @kuberflow/core test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter web lint"
+  }
+}

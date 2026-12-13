@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { compareRegimes, computeTax } from "./compute";
+
+describe("new regime, tax year 2026-27", () => {
+  it("salary 12.75L pays zero tax (75k std deduction + 87A rebate)", () => {
+    expect(computeTax({ salary: 1_275_000 }, "new").totalTax).toBe(0);
+  });
+
+  it("salary 20L", () => {
+    // 19.25L taxable: 20k + 40k + 60k + 65k = 1,85,000 + 4% cess
+    expect(computeTax({ salary: 2_000_000 }, "new").totalTax).toBe(192_400);
+  });
+
+  it("applies 87A marginal relief just above 12L", () => {
+    // 12.10L taxable: tax limited to the 10k above 12L, + cess
+    expect(computeTax({ salary: 1_285_000 }, "new").totalTax).toBe(10_400);
+  });
+
+  it("STCG and LTCG at special rates, LTCG after 1.25L exemption", () => {
+    const r = computeTax({ salary: 1_500_000, stcgEquity: 100_000, ltcgEquity: 225_000 }, "new");
+    expect(r.stcgTax).toBe(20_000);
+    expect(r.ltcgTax).toBe(12_500);
+    expect(r.totalTax).toBe(131_300);
+  });
+
+  it("unused basic exemption absorbs gains when there is no salary", () => {
+    expect(computeTax({ salary: 0, stcgEquity: 100_000, ltcgEquity: 200_000 }, "new").totalTax).toBe(0);
+  });
+
+  it("F&O loss sets off other income and STCG but not salary; 87A not on STCG", () => {
+    const r = computeTax(
+      { salary: 1_000_000, fnoIncome: -50_000, otherIncome: 30_000, stcgEquity: 40_000 },
+      "new",
+    );
+    expect(r.stcgTaxable).toBe(20_000);
+    expect(r.carryForward.fno).toBe(0);
+    expect(r.totalTax).toBe(4_160);
+  });
+
+  it("intraday loss goes to carry-forward", () => {
+    expect(computeTax({ salary: 500_000, intradayIncome: -10_000 }, "new").carryForward.intraday).toBe(10_000);
+  });
+});
+
+describe("old regime", () => {
+  it("salary 10L with 80C and 80D", () => {
+    const r = computeTax({ salary: 1_000_000, deductions: { sec80C: 200_000, sec80D: 25_000 } }, "old");
+    expect(r.slabIncome).toBe(775_000);
+    expect(r.totalTax).toBe(70_200);
+  });
+});
+
+describe("compareRegimes", () => {
+  it("picks the cheaper regime", () => {
+    const c = compareRegimes({ salary: 1_000_000, deductions: { sec80C: 150_000 } });
+    expect(c.better).toBe("new");
+    expect(c.saving).toBeGreaterThan(0);
+  });
+});
