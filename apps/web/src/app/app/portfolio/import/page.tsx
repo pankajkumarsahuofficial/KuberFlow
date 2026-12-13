@@ -175,7 +175,7 @@ export default function TradeImportPage() {
           <Field label="Tradebook file (.xlsx / .csv)">
             <input
               type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className={inputCls}
               onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
             />

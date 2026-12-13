@@ -348,7 +348,7 @@ export default function SyncPage() {
             type="file"
             multiple
             className="hidden"
-            accept=".pdf,.xlsx,.csv,application/pdf,text/csv"
+            accept=".pdf,.xlsx,.xls,.csv,application/pdf,text/csv"
             onChange={(e) => {
               void addFiles([...(e.target.files ?? [])]);
               e.target.value = "";

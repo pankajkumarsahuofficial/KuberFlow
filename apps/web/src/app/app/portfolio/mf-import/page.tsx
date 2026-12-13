@@ -177,7 +177,7 @@ export default function MfImportPage() {
           <Field label="CAS PDF or Groww/other Excel report">
             <input
               type="file"
-              accept="application/pdf,.pdf,.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept="application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className={inputCls}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />

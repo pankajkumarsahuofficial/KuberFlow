@@ -1,9 +1,9 @@
 import { parseCsv } from "@kuberflow/core";
 
 /** File types accepted by table uploads. */
-export const TABLE_ACCEPT = ".csv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+export const TABLE_ACCEPT = ".csv,.xlsx,.xls,.json,application/vnd.ms-excel,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** Reads a CSV or Excel (.xlsx) file into rows of text cells. Excel dates become YYYY-MM-DD. */
+/** Reads a CSV or Excel (.xlsx or old .xls) file into rows of text cells. Excel dates become YYYY-MM-DD. */
 export async function readTable(file: File): Promise<string[][]> {
   const name = file.name.toLowerCase();
   if (name.endsWith(".xlsx")) {
@@ -16,7 +16,20 @@ export async function readTable(file: File): Promise<string[][]> {
       }),
     );
   }
-  if (name.endsWith(".xls")) throw new Error("Old Excel (.xls) files can't be read. Open it in Excel and save as .xlsx or CSV.");
+  if (name.endsWith(".xls")) {
+    // Old Excel files (many banks and Groww). Some are really HTML or text tables named .xls; SheetJS reads all of these.
+    const XLSX = await import("@e965/xlsx");
+    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: "array", cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]!];
+    if (!sheet) return [];
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: "" });
+    return rows.map((r) =>
+      r.map((c) => {
+        if (c instanceof Date) return c.toISOString().slice(0, 10);
+        return c === null || c === undefined ? "" : String(c).trim();
+      }),
+    );
+  }
   if (/\.(pdf|jpe?g|png|heic|webp)$/.test(name)) {
     throw new Error(
       "PDFs and photos can't be read here, because reading numbers from them is often wrong. Please use the Excel or CSV version of the report (most banks and brokers offer one), or fill the template.",

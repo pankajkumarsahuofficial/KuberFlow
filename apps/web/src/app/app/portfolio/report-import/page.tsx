@@ -131,7 +131,7 @@ export default function ReportImportPage() {
       </div>
       <Card>
         <Field label="Report file (.xlsx or CSV)">
-          <input type="file" accept=".xlsx,.csv,text/csv" className={inputCls} onChange={(e) => e.target.files?.[0] && void read(e.target.files[0])} disabled={busy} />
+          <input type="file" accept=".xlsx,.xls,.csv,text/csv" className={inputCls} onChange={(e) => e.target.files?.[0] && void read(e.target.files[0])} disabled={busy} />
         </Field>
       </Card>
       <ErrorNote error={error} />

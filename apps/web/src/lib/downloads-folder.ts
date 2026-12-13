@@ -68,7 +68,7 @@ export async function newDownloads(days = 3): Promise<File[]> {
   const s = seen();
   const out: File[] = [];
   for await (const h of dir.values()) {
-    if (h.kind !== "file" || !/\.(pdf|xlsx|csv)$/i.test(h.name)) continue;
+    if (h.kind !== "file" || !/\.(pdf|xlsx|xls|csv)$/i.test(h.name)) continue;
     const f = await (h as FileSystemFileHandle).getFile();
     if (f.lastModified >= since && s[f.name] !== f.lastModified) out.push(f);
   }
