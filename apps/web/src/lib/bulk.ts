@@ -453,3 +453,53 @@ export function tradesBulk(): BulkConfig {
 }
 
 export { BROKER_CHOICES, SEGMENTS };
+
+export const REBALANCE_ACTIONS: [string, string][] = [
+  ["buy", "Buy"],
+  ["sell", "Sell"],
+  ["switch", "Switch"],
+  ["start_sip", "Start SIP"],
+  ["stop_sip", "Stop SIP"],
+];
+
+/** Rebalancing tips, for example from PowerUp Money. */
+export function rebalanceBulk(): BulkConfig {
+  return {
+    title: "Bulk upload rebalancing tips",
+    fileName: "kuberflow-rebalance",
+    columns: [
+      { key: "date", label: "Tip date", type: "date", required: true, example: "13-12-2026" },
+      { key: "action", label: "Action", type: "choice", choices: REBALANCE_ACTIONS.map(([, l]) => l), required: true, example: "Switch" },
+      { key: "fund", label: "Fund", type: "text", required: true, example: "Parag Parikh Flexi Cap Fund Direct Growth" },
+      { key: "to_fund", label: "Switch to fund", type: "text", example: "HDFC Index Fund Nifty 50 Plan Direct Growth" },
+      { key: "amount", label: "Amount (₹)", type: "number", example: "10000" },
+      { key: "units", label: "Units", type: "number", example: "" },
+      { key: "source", label: "Source", type: "text", example: "PowerUp Money" },
+      { key: "note", label: "Note", type: "text", example: "" },
+    ],
+    note: "Copy each tip from PowerUp Money into a row. Kuberflow does not place orders; you do each step in Groww and tick it off here.",
+    keyOf: (r) => bulkKey(r.date, fromLabel(REBALANCE_ACTIONS, r.action), r.fund, r.to_fund, r.amount, r.units),
+    existingKeys: async () =>
+      (await all<{ plan_date: string; action: string; fund: string; to_fund: string | null; amount_paise: number | null; units: number | null }>(
+        "rebalance_steps",
+        "plan_date,action,fund,to_fund,amount_paise,units",
+      )).map((x) => bulkKey(x.plan_date, x.action, x.fund, x.to_fund, x.amount_paise === null ? null : p(Number(x.amount_paise)), x.units === null ? null : Number(x.units))),
+    save: async (rows) => {
+      const uid = await userId();
+      await insertAll(
+        "rebalance_steps",
+        rows.map((r) => ({
+          user_id: uid,
+          plan_date: r.date,
+          action: fromLabel(REBALANCE_ACTIONS, r.action),
+          fund: String(r.fund).trim(),
+          to_fund: s(r.to_fund)?.trim() || null,
+          amount_paise: r.amount === null ? null : toPaise(n(r.amount)),
+          units: r.units === null ? null : n(r.units),
+          source: s(r.source)?.trim() || null,
+          note: s(r.note),
+        })),
+      );
+    },
+  };
+}

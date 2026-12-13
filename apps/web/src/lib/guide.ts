@@ -97,6 +97,17 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         ],
       },
       {
+        id: "rebalance",
+        href: "/app/rebalance",
+        title: "Rebalance plan",
+        what: "A checklist of rebalancing tips (for example from PowerUp Money) that you carry out yourself in Groww. Kuberflow never places orders.",
+        steps: [
+          "Add each tip: Buy, Sell, Switch, Start SIP or Stop SIP, with the fund and amount. Or upload many at once.",
+          "Tap Copy fund name, open Groww, search the fund and place the order there.",
+          "Tick the step when done. Later import your mutual fund statement so Portfolio shows the new units.",
+        ],
+      },
+      {
         id: "dividends",
         href: "/app/dividends",
         title: "Dividend",
