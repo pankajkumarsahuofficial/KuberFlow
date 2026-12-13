@@ -299,7 +299,10 @@ export default function ItrPage() {
             </a>
             : log in with your PAN.
           </li>
-          <li>Open AIS and Form 26AS. Match salary, dividend, interest and share sales with the numbers here. If they differ, keep proof of the correct figure.</li>
+          <li>
+            Open AIS and Form 26AS. Match salary, dividend, interest and share sales with the numbers here (the{" "}
+            <Link href="/app/ais" className="underline">AIS check</Link> page does this for you). If they differ, keep proof of the correct figure.
+          </li>
           <li>
             e-File &gt; Income Tax Returns &gt; File Income Tax Return. Choose the year, &quot;Online&quot; mode, then <b>{choice.form}</b>.
           </li>

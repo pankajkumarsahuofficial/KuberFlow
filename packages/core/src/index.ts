@@ -15,3 +15,4 @@ export * from "./broker/amfi";
 export * from "./loans";
 export * from "./tax/losses";
 export * from "./tax/form16";
+export * from "./tax/ais";
