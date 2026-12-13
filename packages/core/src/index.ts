@@ -29,3 +29,6 @@ export * from "./broker/report-statements";
 export * from "./bank-pdf";
 export * from "./tax/salary-statement";
 export * from "./asset-mix";
+export * from "./itr/validate";
+export * from "./itr/itr2-2026";
+export * from "./itr/states";

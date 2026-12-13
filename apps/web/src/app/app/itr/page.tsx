@@ -1,21 +1,47 @@
 "use client";
 
-import { ITR_QUARTERS, RULES, byQuarter, chooseItr, compareRegimes, schedule112A, schedule112ACsv } from "@kuberflow/core";
+import {
+  ITR_QUARTERS,
+  RULES,
+  byQuarter,
+  chooseItr,
+  compareRegimes,
+  schedule112A,
+  schedule112ACsv,
+} from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import {
+  Card,
+  ErrorNote,
+  btnCls,
+  ghostBtnCls,
+  inputCls,
+} from "@/components/ui";
 import { fyOf, today } from "@/lib/db";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
+import { Itr2Export } from "@/components/itr2-export";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-function Row({ label, value, note }: { label: string; value: number | string; note?: string }) {
+function Row({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: number | string;
+  note?: string;
+}) {
   return (
     <div className="flex justify-between gap-3 border-t border-black/5 py-1.5 text-sm first:border-0 dark:border-white/10">
       <span>
-        {label} {note && <span className="block text-xs opacity-60">{note}</span>}
+        {label}{" "}
+        {note && <span className="block text-xs opacity-60">{note}</span>}
       </span>
-      <span className="tabular-nums">{typeof value === "number" ? inr(value) : value}</span>
+      <span className="tabular-nums">
+        {typeof value === "number" ? inr(value) : value}
+      </span>
     </div>
   );
 }
@@ -75,12 +101,33 @@ export default function ItrPage() {
     },
     startYear,
   );
-  const capSale = data.realised.filter((g) => g.bucket !== "INTRADAY").reduce((n, g) => n + g.sellValue, 0);
-  const rows112A = schedule112A(data.realised, data.names, capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0);
-  const exactNote = (b: "DELIVERY" | "INTRADAY" | "FUTURES" | "OPTIONS") => (data.charges.exact[b] !== undefined ? "from your broker report" : "estimated");
-  const stcgQ = byQuarter(data.realised.filter((g) => g.bucket === "STCG"), (g) => g.sellDate, (g) => g.gain);
-  const ltcgQ = byQuarter(data.realised.filter((g) => g.bucket === "LTCG"), (g) => g.sellDate, (g) => g.gain);
-  const divQ = byQuarter(data.dividendRows, (d) => d.pay_date, (d) => d.gross);
+  const capSale = data.realised
+    .filter((g) => g.bucket !== "INTRADAY")
+    .reduce((n, g) => n + g.sellValue, 0);
+  const rows112A = schedule112A(
+    data.realised,
+    data.names,
+    capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0,
+  );
+  const exactNote = (b: "DELIVERY" | "INTRADAY" | "FUTURES" | "OPTIONS") =>
+    data.charges.exact[b] !== undefined
+      ? "from your broker report"
+      : "estimated";
+  const stcgQ = byQuarter(
+    data.realised.filter((g) => g.bucket === "STCG"),
+    (g) => g.sellDate,
+    (g) => g.gain,
+  );
+  const ltcgQ = byQuarter(
+    data.realised.filter((g) => g.bucket === "LTCG"),
+    (g) => g.sellDate,
+    (g) => g.gain,
+  );
+  const divQ = byQuarter(
+    data.dividendRows,
+    (d) => d.pay_date,
+    (d) => d.gross,
+  );
   const divTds = data.dividendRows.reduce((n, d) => n + d.tds, 0);
   const std = RULES[regime].standardDeduction;
   const d = i.deductions ?? {};
@@ -101,7 +148,11 @@ export default function ItrPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <h1 className="text-2xl font-semibold">ITR filing</h1>
         <div className="flex gap-2">
-          <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+          <select
+            className={`${inputCls} w-32`}
+            value={fy}
+            onChange={(e) => setFy(e.target.value)}
+          >
             {[thisFy, lastFy].map((y) => (
               <option key={y} value={y}>
                 FY {y}
@@ -113,19 +164,29 @@ export default function ItrPage() {
           </button>
         </div>
       </div>
-      <h1 className="hidden text-xl font-semibold print:block">Kuberflow ITR summary, FY {fy}</h1>
+      <h1 className="hidden text-xl font-semibold print:block">
+        Kuberflow ITR summary, FY {fy}
+      </h1>
 
       <p className="rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10 print:hidden">
-        Kuberflow prepares your ITR: which form to use, what goes in each schedule, and the 112A CSV. You file the return yourself on{" "}
-        <a href="https://www.incometax.gov.in" target="_blank" rel="noreferrer" className="underline">
+        Kuberflow prepares your ITR: which form to use, what goes in each
+        schedule, and the 112A CSV. You file the return yourself on{" "}
+        <a
+          href="https://www.incometax.gov.in"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
           incometax.gov.in
         </a>
-        . Filing directly from the app needs ERI registration with the Income Tax Department, which we do not have yet.
+        . Filing directly from the app needs ERI registration with the Income
+        Tax Department, which we do not have yet.
       </p>
 
       {data.unmatched > 0 && (
         <p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-900 print:hidden">
-          {data.unmatched} sell trades have no matching buy. Please import earlier years’ tradebooks too, or capital gains will be wrong.
+          {data.unmatched} sell trades have no matching buy. Please import
+          earlier years’ tradebooks too, or capital gains will be wrong.
         </p>
       )}
 
@@ -137,31 +198,51 @@ export default function ItrPage() {
           </div>
           <div>
             <p className="text-xs opacity-60">Regime</p>
-            <p className="text-lg font-semibold">{regime === "new" ? "New (default)" : "Old"}</p>
-            <p className="text-xs opacity-60">{inr(result.saving)} less than the other</p>
+            <p className="text-lg font-semibold">
+              {regime === "new" ? "New (default)" : "Old"}
+            </p>
+            <p className="text-xs opacity-60">
+              {inr(result.saving)} less than the other
+            </p>
           </div>
           <div>
             <p className="text-xs opacity-60">Due date</p>
             <p className="text-lg font-semibold">{choice.dueDate}</p>
           </div>
           <div>
-            <p className="text-xs opacity-60">{due >= 0 ? "Balance payable" : "Refund"}</p>
-            <p className={`text-lg font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>{inr(Math.abs(due))}</p>
+            <p className="text-xs opacity-60">
+              {due >= 0 ? "Balance payable" : "Refund"}
+            </p>
+            <p
+              className={`text-lg font-semibold tabular-nums ${due > 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}
+            >
+              {inr(Math.abs(due))}
+            </p>
           </div>
         </div>
         <p className="mt-2 text-sm opacity-80">{choice.why}</p>
         {regime === "old" && choice.form === "ITR-3" && (
-          <p className="mt-1 text-xs text-amber-700">To choose the old regime in ITR-3, you must file Form 10-IEA before the due date.</p>
+          <p className="mt-1 text-xs text-amber-700">
+            To choose the old regime in ITR-3, you must file Form 10-IEA before
+            the due date.
+          </p>
         )}
         {data.fnoTurnover > 100_000_000 && (
-          <p className="mt-1 text-xs text-amber-700">F&amp;O turnover is above ₹10 crore, so a tax audit may apply. Please speak to a CA.</p>
+          <p className="mt-1 text-xs text-amber-700">
+            F&amp;O turnover is above ₹10 crore, so a tax audit may apply.
+            Please speak to a CA.
+          </p>
         )}
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Schedule S: Salary">
           <Row
-            label={data.salarySource === "form16" ? "Gross salary (from Form 16)" : "Gross salary (from payslips)"}
+            label={
+              data.salarySource === "form16"
+                ? "Gross salary (from Form 16)"
+                : "Gross salary (from payslips)"
+            }
             value={i.salary}
             note={
               data.salarySource === "form16"
@@ -170,8 +251,15 @@ export default function ItrPage() {
             }
           />
           <Row label="Standard deduction" value={-std} />
-          {regime === "old" && <Row label="Professional tax" value={-(d.professionalTax ?? 0)} />}
-          {regime === "old" && (d.hraExemption ?? 0) > 0 && <Row label="HRA exemption (sec 10)" value={-(d.hraExemption ?? 0)} />}
+          {regime === "old" && (
+            <Row label="Professional tax" value={-(d.professionalTax ?? 0)} />
+          )}
+          {regime === "old" && (d.hraExemption ?? 0) > 0 && (
+            <Row
+              label="HRA exemption (sec 10)"
+              value={-(d.hraExemption ?? 0)}
+            />
+          )}
           <Row label="TDS on salary (Form 16)" value={data.tdsPaid} />
         </Card>
 
@@ -181,36 +269,63 @@ export default function ItrPage() {
           <Row label="TDS on dividend" value={divTds} />
           {data.dividends > 0 && (
             <>
-              <p className="mt-2 text-xs opacity-60">Dividend by quarter (the form asks for this separately):</p>
+              <p className="mt-2 text-xs opacity-60">
+                Dividend by quarter (the form asks for this separately):
+              </p>
               <Quarters values={divQ} />
             </>
           )}
         </Card>
 
-        {(i.stcgEquity || i.ltcgEquity) ? (
+        {i.stcgEquity || i.ltcgEquity ? (
           <Card title="Schedule CG: Capital gains (shares)">
             <Row label="STCG sec 111A (20%)" value={i.stcgEquity ?? 0} />
             <Quarters values={stcgQ} />
             <div className="mt-3" />
-            <Row label="LTCG sec 112A (12.5%, ₹1.25L exempt)" value={i.ltcgEquity ?? 0} />
+            <Row
+              label="LTCG sec 112A (12.5%, ₹1.25L exempt)"
+              value={i.ltcgEquity ?? 0}
+            />
             <Quarters values={ltcgQ} />
-            <Row label="Transfer costs deducted (brokerage etc., not STT)" value={data.charges.deductible.DELIVERY} note={exactNote("DELIVERY")} />
-            <p className="mt-2 text-xs opacity-60">Your broker’s capital gains report has the full list of sale values and costs. Please match with it.</p>
+            <Row
+              label="Transfer costs deducted (brokerage etc., not STT)"
+              value={data.charges.deductible.DELIVERY}
+              note={exactNote("DELIVERY")}
+            />
+            <p className="mt-2 text-xs opacity-60">
+              Your broker’s capital gains report has the full list of sale
+              values and costs. Please match with it.
+            </p>
           </Card>
         ) : null}
 
         {choice.form === "ITR-3" && (
           <Card title="Schedule BP: Trading (business)">
-            <Row label="F&O net profit/loss (non-speculative)" value={i.fnoIncome ?? 0} />
-            <Row label="F&O turnover" value={data.fnoTurnover} note="Sum of absolute profit or loss of every trade" />
-            <Row label="Intraday net (speculative)" value={i.intradayIncome ?? 0} />
+            <Row
+              label="F&O net profit/loss (non-speculative)"
+              value={i.fnoIncome ?? 0}
+            />
+            <Row
+              label="F&O turnover"
+              value={data.fnoTurnover}
+              note="Sum of absolute profit or loss of every trade"
+            />
+            <Row
+              label="Intraday net (speculative)"
+              value={i.intradayIncome ?? 0}
+            />
             <Row
               label="Charges already deducted above (incl. STT)"
-              value={data.charges.deductible.FUTURES + data.charges.deductible.OPTIONS + data.charges.deductible.INTRADAY}
+              value={
+                data.charges.deductible.FUTURES +
+                data.charges.deductible.OPTIONS +
+                data.charges.deductible.INTRADAY
+              }
               note={exactNote("OPTIONS")}
             />
             <p className="mt-2 text-xs opacity-60">
-              In the no-account case these numbers go into &quot;Profit and Loss&quot; and &quot;Trading Account&quot;. Brokerage and STT are
+              In the no-account case these numbers go into &quot;Profit and
+              Loss&quot; and &quot;Trading Account&quot;. Brokerage and STT are
               already deducted in the figures above.
             </p>
           </Card>
@@ -220,29 +335,60 @@ export default function ItrPage() {
           <Card title="Schedule VI-A: Deductions">
             <Row label="80C" value={Math.min(d.sec80C ?? 0, 150_000)} />
             <Row label="80D" value={d.sec80D ?? 0} />
-            <Row label="80CCD(1B)" value={Math.min(d.sec80CCD1B ?? 0, 50_000)} />
-            <Row label="Home loan interest (24b)" value={Math.min(d.homeLoanInterest ?? 0, 200_000)} />
-            {(d.sec80E ?? 0) > 0 && <Row label="80E education loan interest" value={d.sec80E ?? 0} />}
+            <Row
+              label="80CCD(1B)"
+              value={Math.min(d.sec80CCD1B ?? 0, 50_000)}
+            />
+            <Row
+              label="Home loan interest (24b)"
+              value={Math.min(d.homeLoanInterest ?? 0, 200_000)}
+            />
+            {(d.sec80E ?? 0) > 0 && (
+              <Row label="80E education loan interest" value={d.sec80E ?? 0} />
+            )}
           </Card>
         )}
 
         <Card title="Tax computation">
           <Row label="Total income" value={r.totalIncome} />
-          <Row label="Tax (slab + gains + cess, after rebate)" value={r.totalTax} />
+          <Row
+            label="Tax (slab + gains + cess, after rebate)"
+            value={r.totalTax}
+          />
           <Row label="Total TDS" value={tdsTotal} />
-          {data.taxPaid > 0 && <Row label="Advance / self-assessment tax paid (Schedule IT)" value={data.taxPaid} />}
-          <Row label={due >= 0 ? "Balance payable (self-assessment)" : "Refund"} value={Math.abs(due)} />
+          {data.taxPaid > 0 && (
+            <Row
+              label="Advance / self-assessment tax paid (Schedule IT)"
+              value={data.taxPaid}
+            />
+          )}
+          <Row
+            label={due >= 0 ? "Balance payable (self-assessment)" : "Refund"}
+            value={Math.abs(due)}
+          />
           {data.pastLosses.live.length > 0 && (
             <p className="mt-2 text-xs opacity-80">
-              Schedule BFLA (earlier losses set off): short-term {inr(r.broughtForwardUsed.stcl)}, long-term {inr(r.broughtForwardUsed.ltcl)},
-              F&amp;O {inr(r.broughtForwardUsed.nonSpeculative)}, intraday {inr(r.broughtForwardUsed.speculative)}. In Schedule CFL, list each
-              earlier year&apos;s loss with the year it came from (see <Link href="/app/losses" className="underline">Past losses</Link>).
+              Schedule BFLA (earlier losses set off): short-term{" "}
+              {inr(r.broughtForwardUsed.stcl)}, long-term{" "}
+              {inr(r.broughtForwardUsed.ltcl)}, F&amp;O{" "}
+              {inr(r.broughtForwardUsed.nonSpeculative)}, intraday{" "}
+              {inr(r.broughtForwardUsed.speculative)}. In Schedule CFL, list
+              each earlier year&apos;s loss with the year it came from (see{" "}
+              <Link href="/app/losses" className="underline">
+                Past losses
+              </Link>
+              ).
             </p>
           )}
-          {(r.carryForward.capital > 0 || r.carryForward.fno > 0 || r.carryForward.intraday > 0) && (
+          {(r.carryForward.capital > 0 ||
+            r.carryForward.fno > 0 ||
+            r.carryForward.intraday > 0) && (
             <p className="mt-2 text-xs text-amber-700">
-              Carry forward loss (Schedule CFL): short-term capital {inr(r.carryForward.stcl)}, long-term capital {inr(r.carryForward.ltcl)}, F&amp;O{" "}
-              {inr(r.carryForward.fno)}, intraday {inr(r.carryForward.intraday)}. You get this only if you file by the due date.
+              Carry forward loss (Schedule CFL): short-term capital{" "}
+              {inr(r.carryForward.stcl)}, long-term capital{" "}
+              {inr(r.carryForward.ltcl)}, F&amp;O {inr(r.carryForward.fno)},
+              intraday {inr(r.carryForward.intraday)}. You get this only if you
+              file by the due date.
             </p>
           )}
         </Card>
@@ -271,13 +417,27 @@ export default function ItrPage() {
               </thead>
               <tbody>
                 {rows112A.map((x) => (
-                  <tr key={x.isin || x.name} className="border-t border-black/5 dark:border-white/10">
+                  <tr
+                    key={x.isin || x.name}
+                    className="border-t border-black/5 dark:border-white/10"
+                  >
                     <td className="py-1">
-                      {x.name} {x.grandfathered && <span className="text-xs text-amber-700">(before 2018)</span>}
+                      {x.name}{" "}
+                      {x.grandfathered && (
+                        <span className="text-xs text-amber-700">
+                          (before 2018)
+                        </span>
+                      )}
                     </td>
-                    <td className="text-xs">{x.isin || <span className="text-amber-700">Add ISIN</span>}</td>
+                    <td className="text-xs">
+                      {x.isin || (
+                        <span className="text-amber-700">Add ISIN</span>
+                      )}
+                    </td>
                     <td className="text-right tabular-nums">{x.qty}</td>
-                    <td className="text-right tabular-nums">{inr(x.saleValue)}</td>
+                    <td className="text-right tabular-nums">
+                      {inr(x.saleValue)}
+                    </td>
                     <td className="text-right tabular-nums">{inr(x.cost)}</td>
                     <td className="text-right tabular-nums">{inr(x.gain)}</td>
                   </tr>
@@ -286,35 +446,86 @@ export default function ItrPage() {
             </table>
           </div>
           <p className="mt-2 text-xs opacity-60">
-            In Schedule 112A on the portal, match this file to the columns of &quot;Download CSV template&quot; and upload it. For shares marked
-            &quot;before 2018&quot; you must fill in the 31 Jan 2018 price yourself (grandfathering).
+            In Schedule 112A on the portal, match this file to the columns of
+            &quot;Download CSV template&quot; and upload it. For shares marked
+            &quot;before 2018&quot; you must fill in the 31 Jan 2018 price
+            yourself (grandfathering).
           </p>
         </Card>
       )}
 
+      {fy === "2025-26" && choice.form !== "ITR-3" && (
+        <div className="print:hidden">
+          <Itr2Export
+            fy={fy}
+            data={data}
+            regime={regime}
+            tax={r}
+            rows112A={rows112A}
+            stcgQ={stcgQ}
+            ltcgQ={ltcgQ}
+            divQ={divQ}
+            divTds={divTds}
+            expenseRate={
+              capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0
+            }
+          />
+        </div>
+      )}
+      {fy === "2025-26" && choice.form === "ITR-3" && (
+        <p className="rounded-lg bg-amber-500/15 p-3 text-sm print:hidden">
+          Your return needs ITR-3 (because of F&amp;O or intraday trading). The
+          ITR-3 JSON download is being added next. Until then, use the schedule
+          figures above in the Offline Utility.
+        </p>
+      )}
       <Card title="How to file (step by step)">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>
-            <a href="https://www.incometax.gov.in" target="_blank" rel="noreferrer" className="underline">
+            <a
+              href="https://www.incometax.gov.in"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
               incometax.gov.in
             </a>
             : log in with your PAN.
           </li>
           <li>
-            Open AIS and Form 26AS. Match salary, dividend, interest and share sales with the numbers here (the{" "}
-            <Link href="/app/ais" className="underline">AIS check</Link> page does this for you). If they differ, keep proof of the correct figure.
+            Open AIS and Form 26AS. Match salary, dividend, interest and share
+            sales with the numbers here (the{" "}
+            <Link href="/app/ais" className="underline">
+              AIS check
+            </Link>{" "}
+            page does this for you). If they differ, keep proof of the correct
+            figure.
           </li>
           <li>
-            e-File &gt; Income Tax Returns &gt; File Income Tax Return. Choose the year, &quot;Online&quot; mode, then <b>{choice.form}</b>.
+            e-File &gt; Income Tax Returns &gt; File Income Tax Return. Choose
+            the year, &quot;Online&quot; mode, then <b>{choice.form}</b>.
           </li>
-          <li>Check the pre-filled data, then enter the numbers from each schedule above.</li>
+          <li>
+            Check the pre-filled data, then enter the numbers from each schedule
+            above.
+          </li>
           {rows112A.length > 0 && <li>Upload the CSV in Schedule 112A.</li>}
-          {due > 0 && <li>Pay the balance tax of {inr(due)} through &quot;e-Pay Tax&quot; (Challan 280, self-assessment), then enter the challan details in the return.</li>}
-          <li>Submit and e-verify with Aadhaar OTP. This must be done within 30 days, or the return is treated as not filed.</li>
+          {due > 0 && (
+            <li>
+              Pay the balance tax of {inr(due)} through &quot;e-Pay Tax&quot;
+              (Challan 280, self-assessment), then enter the challan details in
+              the return.
+            </li>
+          )}
+          <li>
+            Submit and e-verify with Aadhaar OTP. This must be done within 30
+            days, or the return is treated as not filed.
+          </li>
         </ol>
         <p className="mt-2 text-xs opacity-60">
-          This is a preparation aid, not tax advice. For large amounts, foreign income or assets, or F&amp;O losses, please confirm with a CA.
-          You can change deductions on the <Link href="/app/tax">My tax</Link> page.
+          This is a preparation aid, not tax advice. For large amounts, foreign
+          income or assets, or F&amp;O losses, please confirm with a CA. You can
+          change deductions on the <Link href="/app/tax">My tax</Link> page.
         </p>
       </Card>
     </div>
