@@ -103,7 +103,7 @@ export default function LoginForm() {
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button className={button} disabled={busy || !consent}>
-        Login code bhejein
+        Login link bhejein
       </button>
     </form>
   );

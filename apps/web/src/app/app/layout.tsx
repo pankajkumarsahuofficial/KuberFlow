@@ -14,6 +14,12 @@ async function UserEmail() {
 
 const tabs = [
   ["/app", "Home"],
+  ["/app/money", "Kharcha"],
+  ["/app/accounts", "Accounts"],
+  ["/app/budgets", "Budget"],
+  ["/app/recurring", "Recurring"],
+  ["/app/import", "Import"],
+  ["/app/salary", "Salary"],
   ["/app/tax", "Tax"],
 ];
 
@@ -33,7 +39,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <SignOutButton />
           </div>
         </header>
-        <nav className="flex gap-4 px-4 py-2 text-sm">
+        <nav className="flex gap-4 overflow-x-auto whitespace-nowrap px-4 py-2 text-sm">
           {tabs.map(([href, label]) => (
             <Link key={href} href={href} className="opacity-80 hover:opacity-100">
               {label}
