@@ -1,7 +1,8 @@
 "use client";
 
-import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
+import { computeFno, computeGains, fromPaise, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
+import { loadLoans } from "@/lib/loans";
 import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns } from "@/lib/db";
 
 export const SECTIONS = [
@@ -40,6 +41,8 @@ export interface TaxData {
   dividendRows: { pay_date: string; symbol: string; gross: number; tds: number }[];
   /** Sells with no matching buy in the imported trades. */
   unmatched: number;
+  /** From the loan tracker for this year. */
+  loanParts: { homeInterest: number; homePrincipal: number; eduInterest: number };
   /** Gain on debt mutual funds sold this year (taxed at slab, part of other income). */
   debtMfGain: number;
   /** Trading charges deducted from gains and business income. */
@@ -51,7 +54,7 @@ const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(
 /** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
 export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
   const [from, to] = FY_RANGE(fy);
-  const [slips, divs, deds, trades, cats, txns, exact] = await Promise.all([
+  const [slips, divs, deds, trades, cats, txns, exact, loans] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
@@ -59,6 +62,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     listCategories(),
     listTxns(from, to),
     loadExactCharges(fy),
+    loadLoans(),
   ]);
   for (const r of [slips, divs, deds]) if (r.error) throw new Error(r.error.message);
 
@@ -111,12 +115,26 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const dl = (deds.data ?? []) as Deduction[];
   const by = (sec: Section) => fromPaise(dl.filter((d) => d.section === sec).reduce((n, d) => n + Number(d.amount_paise), 0));
   const pf = sum("pf_employee_paise") * factor;
+  // Loans: home loan interest (sec 24b) and principal (80C), education loan interest (80E).
+  const fyStart = Number(fy.slice(0, 4));
+  let homeInterest = 0;
+  let homePrincipal = 0;
+  let eduInterest = 0;
+  for (const v of loans.views) {
+    const split = fySplit(v.rows, fyStart);
+    if (v.loan.kind === "home") {
+      homeInterest += split.interest;
+      homePrincipal += split.principal;
+    }
+    if (v.loan.kind === "education") eduInterest += split.interest;
+  }
   const deductions: OldRegimeDeductions = {
-    sec80C: by("80C") + pf,
+    sec80C: by("80C") + pf + homePrincipal,
     sec80D: by("80D"),
     sec80CCD1B: by("80CCD1B"),
     hraExemption: by("HRA"),
-    homeLoanInterest: by("24B"),
+    homeLoanInterest: by("24B") + homeInterest,
+    sec80E: eduInterest,
     professionalTax: sum("professional_tax_paise") * factor,
   };
 
@@ -142,6 +160,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     realised: fyReal,
     charges,
     debtMfGain,
+    loanParts: { homeInterest, homePrincipal, eduInterest },
     fnoTurnover: fno.turnover,
     hasBusinessTrades: fyReal.some((g) => g.bucket === "INTRADAY") || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
     dividendRows: (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),

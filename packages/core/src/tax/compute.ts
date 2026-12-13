@@ -34,6 +34,8 @@ export interface OldRegimeDeductions {
   sec80CCD1B?: number;
   hraExemption?: number;
   homeLoanInterest?: number;
+  /** Education loan interest, no upper limit. */
+  sec80E?: number;
   professionalTax?: number;
 }
 
@@ -148,7 +150,8 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     const chapter6 =
       Math.min(d.sec80C ?? 0, OLD_REGIME_CAPS.sec80C) +
       Math.min(d.sec80CCD1B ?? 0, OLD_REGIME_CAPS.sec80CCD1B) +
-      (d.sec80D ?? 0);
+      (d.sec80D ?? 0) +
+      (d.sec80E ?? 0);
     slabIncome = pos(slabIncome - homeLoan - chapter6);
   }
 

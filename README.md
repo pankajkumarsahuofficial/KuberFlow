@@ -27,7 +27,7 @@ The tax calculator at `/tax` works without Supabase.
 ## Supabase setup (one time)
 
 1. Create a free project at supabase.com, region **Mumbai (ap-south-1)**.
-2. SQL Editor: paste and run `supabase/migrations/0001_init.sql` aur phir `supabase/migrations/0002_goals_prices_account.sql` aur `supabase/migrations/0003_fy_charges.sql`.
+2. SQL Editor: paste and run `supabase/migrations/0001_init.sql` aur phir `supabase/migrations/0002_goals_prices_account.sql` aur `supabase/migrations/0003_fy_charges.sql` aur `supabase/migrations/0004_loans.sql`.
 3. Authentication > URL Configuration: set **Site URL** to the deployed app URL and add
    `https://<your-app>/auth/callback` under Redirect URLs. Login uses the email link (the free plan's default
    template); the code box also works if a custom SMTP template includes `{{ .Token }}`.

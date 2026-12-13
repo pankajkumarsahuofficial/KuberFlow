@@ -139,11 +139,12 @@ export default function MyTaxPage() {
           <Line label="F&O" value={i.fnoIncome ?? 0} />
         </Card>
         <Card title="Deductions (old regime only)">
-          <Line label="80C (includes your PF automatically)" value={d.sec80C ?? 0} />
+          <Line label="80C (includes PF and home loan principal)" value={d.sec80C ?? 0} />
           <Line label="80D" value={d.sec80D ?? 0} />
           <Line label="80CCD(1B) NPS" value={d.sec80CCD1B ?? 0} />
           <Line label="HRA exemption" value={d.hraExemption ?? 0} />
-          <Line label="Home loan interest" value={d.homeLoanInterest ?? 0} />
+          <Line label="Home loan interest (incl. Loans page)" value={d.homeLoanInterest ?? 0} href="/app/loans" />
+          {(d.sec80E ?? 0) > 0 && <Line label="80E education loan interest" value={d.sec80E ?? 0} href="/app/loans" />}
           <Line label="Professional tax" value={d.professionalTax ?? 0} />
           <form onSubmit={addDeduction} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_7rem_auto]">
             <Field label="Section">

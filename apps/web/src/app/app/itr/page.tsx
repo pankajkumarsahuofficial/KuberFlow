@@ -210,6 +210,7 @@ export default function ItrPage() {
             <Row label="80D" value={d.sec80D ?? 0} />
             <Row label="80CCD(1B)" value={Math.min(d.sec80CCD1B ?? 0, 50_000)} />
             <Row label="Home loan interest (24b)" value={Math.min(d.homeLoanInterest ?? 0, 200_000)} />
+            {(d.sec80E ?? 0) > 0 && <Row label="80E education loan interest" value={d.sec80E ?? 0} />}
           </Card>
         )}
 
