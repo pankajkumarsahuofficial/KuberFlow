@@ -52,6 +52,18 @@ export default function PortfolioPage() {
   }
 
   const [price, setPrice] = useState<Record<string, number>>({});
+  const [statement, setStatement] = useState<{ as_on: string; isin: string; name: string; kind: string; qty: number; value_paise: number }[]>([]);
+
+  useEffect(() => {
+    void (async () => {
+      // Latest NSDL/CDSL snapshot, if any (the table may not exist yet on older setups).
+      const last = await db().from("statement_holdings").select("as_on").order("as_on", { ascending: false }).limit(1);
+      const asOn = last.data?.[0]?.as_on as string | undefined;
+      if (last.error || !asOn) return;
+      const { data } = await db().from("statement_holdings").select("as_on,isin,name,kind,qty,value_paise").eq("as_on", asOn).order("value_paise", { ascending: false });
+      setStatement((data ?? []).map((r) => ({ ...r, qty: Number(r.qty), value_paise: Number(r.value_paise) })));
+    })();
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -132,6 +144,9 @@ export default function PortfolioPage() {
           </Link>
           <Link href="/app/portfolio/mf-import" className={ghostBtnCls}>
             Import mutual funds
+          </Link>
+          <Link href="/app/portfolio/statement-import" className={ghostBtnCls}>
+            Import NSDL/CDSL statement
           </Link>
         </div>
       </div>
@@ -297,6 +312,44 @@ export default function PortfolioPage() {
           </div>
         )}
       </Card>
+
+      {statement.length > 0 && (
+        <Card title={`Depository statement as on ${statement[0]!.as_on} · ${rs(statement.reduce((n, h) => n + h.value_paise, 0) / 100)}`}>
+          <p className="mb-2 text-xs opacity-60">
+            From your NSDL/CDSL statement. &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
+            units changed after the statement date.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs opacity-60">
+                  <th className="py-1">Name</th>
+                  <th className="text-right">Statement qty</th>
+                  <th className="text-right">From trades</th>
+                  <th className="text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {statement.map((h) => {
+                  const mine = view.holdings.find(([k]) => k === h.isin)?.[1].qty ?? 0;
+                  const differs = Math.abs(mine - h.qty) > 0.001;
+                  return (
+                    <tr key={h.isin} className="border-t border-black/5 dark:border-white/10">
+                      <td className="py-1.5">{h.name}</td>
+                      <td className="text-right tabular-nums">{h.qty}</td>
+                      <td className={`text-right tabular-nums ${differs ? "text-amber-700" : ""}`}>
+                        {Math.round(mine * 1000) / 1000}
+                        {differs && <span className="ml-1 text-xs">Check</span>}
+                      </td>
+                      <td className="text-right tabular-nums">{rs(h.value_paise / 100)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {view.fno.bySymbol.length > 0 && (
         <Card title={`F&O contracts (FY ${fy})`}>

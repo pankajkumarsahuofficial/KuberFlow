@@ -1,6 +1,6 @@
 "use client";
 
-import { parseCasLines, type CasResult } from "@kuberflow/core";
+import { markDuplicates, parseCasLines, type CasResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
@@ -26,9 +26,8 @@ export default function MfImportPage() {
       if (r.txns.length === 0) {
         throw new Error("No mutual fund transactions found. Please use a detailed CAS (with transactions), not a summary statement.");
       }
-      const existing = new Set((await listTrades()).filter((t) => t.broker === "cas").map((t) => t.broker_trade_id));
-      const fresh = r.txns.filter((t) => !existing.has(t.tradeId)).length;
-      setResult({ ...r, txns: r.txns.map((t) => ({ ...t, duplicate: existing.has(t.tradeId) })), fresh });
+      const txns = await withDuplicates(r.txns);
+      setResult({ ...r, txns, fresh: txns.filter((t) => !t.duplicate).length });
     } catch (e) {
       const msg = (e as Error).message;
       setError(/password/i.test(msg) ? "Wrong or missing password. For CAMS/KFintech CAS it is usually the one you set while requesting it." : msg);
@@ -37,13 +36,33 @@ export default function MfImportPage() {
     }
   }
 
+  /** Marks transactions already saved from any import (same id, or same fund, date, side, units and NAV). */
+  async function withDuplicates(txns: CasResult["txns"]) {
+    const saved = (await listTrades()).map((t) => ({
+      broker: t.broker,
+      tradeId: t.broker_trade_id,
+      date: t.trade_date,
+      symbol: t.symbol,
+      isin: t.isin,
+      side: t.side,
+      qty: Number(t.qty),
+      price: Number(t.price),
+    }));
+    return markDuplicates(
+      txns.map((t) => ({ ...t, symbol: t.scheme, qty: t.units, price: t.nav })),
+      saved,
+      "cas",
+    );
+  }
+
   async function save() {
     if (!result) return;
     setBusy(true);
     setError(null);
     try {
       const uid = await userId();
-      const rows = (result.txns as (CasResult["txns"][number] & { duplicate?: boolean })[]).filter((t) => !t.duplicate);
+      // Check again just before saving, so a second click or another tab cannot add the same units twice.
+      const rows = (await withDuplicates(result.txns)).filter((t) => !t.duplicate);
       const imp = await db()
         .from("imports")
         .insert({ user_id: uid, source: "cas_pdf", file_name: file?.name ?? "", rows_imported: rows.length, rows_skipped: result.txns.length - rows.length + result.skipped })

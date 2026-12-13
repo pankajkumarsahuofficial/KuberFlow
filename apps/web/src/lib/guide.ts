@@ -92,6 +92,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         steps: [
           "Import trades from your broker (Import trades button), or Connect Upstox.",
           "Import mutual funds with your CAS statement (Import mutual funds).",
+          "Optional: import the NSDL/CDSL statement to check that nothing is missing.",
           "Prices fill in automatically from NSE closing prices and AMFI NAVs.",
         ],
       },
@@ -227,13 +228,35 @@ export const REPORTS: ReportHelp[] = [
   },
   {
     id: "cas",
-    title: "Mutual fund CAS (all funds in one PDF)",
+    title: "Mutual fund CAS from CAMS + KFintech (full history of all funds)",
     usedIn: ["/app/portfolio/mf-import", "Portfolio > Import mutual funds"],
     steps: [
       "Go to camsonline.com > Investors > Statements > CAS - CAMS+KFintech.",
       "Choose Detailed, period Specific period from your first investment till today, With zero balance folios.",
       "Enter your email and PAN and set a password. The PDF arrives by email; upload it with that password.",
     ],
+  },
+  {
+    id: "mfcentral",
+    title: "Mutual fund CAS from MF Central (other way to get the same CAS)",
+    usedIn: ["/app/portfolio/mf-import", "Portfolio > Import mutual funds"],
+    steps: [
+      "Log in at mfcentral.com with your PAN and mobile OTP.",
+      "Go to Reports > CAS (Consolidated Account Statement), choose Detailed and the full period, and download the PDF.",
+      "Upload it on Import mutual funds. If the PDF asks for a password, it is the one MF Central shows or sets for you.",
+    ],
+  },
+  {
+    id: "depository",
+    title: "NSDL / CDSL statement (all shares and funds on one date)",
+    usedIn: ["/app/portfolio/statement-import", "Portfolio > Import NSDL/CDSL statement"],
+    steps: [
+      "NSDL: the CAS comes by email every month you have transactions. Subscribe for email at nsdlcas.nsdl.com; older ones are on NSDL IDeAS (eservices.nsdl.com).",
+      "CDSL: the CAS also comes by email every month. Use the CAS section on cdslindia.com, or ask your broker, to get it by email.",
+      "Your broker's demat is with one of the two; the same CAS covers both NSDL and CDSL accounts.",
+      "Password: your PAN in capital letters, for example ABCDE1234F.",
+    ],
+    note: "This statement shows what you hold, not when you bought it. For capital gains tax, also import broker tradebooks and the CAMS CAS.",
   },
   {
     id: "form16",

@@ -8,6 +8,7 @@ const PAGES = GUIDE_GROUPS.flatMap((g) => g.pages);
 const IMPORT_HELP: Record<string, string> = {
   "/app/portfolio/import": "report-upstox",
   "/app/portfolio/mf-import": "report-cas",
+  "/app/portfolio/statement-import": "report-depository",
   "/app/import": "report-bank",
   "/app/form16": "report-form16",
   "/app/ais": "report-ais",
