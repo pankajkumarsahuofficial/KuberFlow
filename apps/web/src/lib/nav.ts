@@ -14,3 +14,26 @@ export async function fetchNavs(keys: string[]): Promise<Record<string, Nav>> {
     return {};
   }
 }
+
+/**
+ * Latest NSE closing prices for shares. `keys` maps the app's holding key (ISIN or symbol) to the broker symbol.
+ * Returns prices by holding key. Empty on any error.
+ */
+export async function fetchCloses(keys: Map<string, string>): Promise<Record<string, { close: number; date: string }>> {
+  const pairs = [...keys].filter(([k]) => !/^INF[A-Z0-9]{9}$/.test(k));
+  if (!pairs.length) return {};
+  try {
+    const res = await fetch("/api/quotes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ symbols: [...new Set(pairs.map(([, s]) => s))] }),
+    });
+    if (!res.ok) return {};
+    const bySymbol = (await res.json()) as Record<string, { close: number; date: string }>;
+    const out: Record<string, { close: number; date: string }> = {};
+    for (const [k, s] of pairs) if (bySymbol[s]) out[k] = bySymbol[s];
+    return out;
+  } catch {
+    return {};
+  }
+}

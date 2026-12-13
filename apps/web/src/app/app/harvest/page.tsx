@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
-import { fetchNavs } from "@/lib/nav";
+import { fetchCloses, fetchNavs } from "@/lib/nav";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -14,18 +14,27 @@ const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" :
 export default function HarvestPage() {
   const [data, setData] = useState<TaxData | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>({});
-  const [auto, setAuto] = useState<Set<string>>(new Set());
+  const [auto, setAuto] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const fy = fyOf(today());
 
   const load = useCallback(async () => {
     const [d, p] = await Promise.all([loadTaxData(fy, true), db().from("holding_prices").select("symbol,price")]);
     if (p.error) throw new Error(p.error.message);
-    // Mutual funds get today's NAV from AMFI; shares use the price the user typed.
-    const navs = await fetchNavs(d.lots.map((l) => l.symbol));
-    setAuto(new Set(Object.keys(navs)));
+    // Mutual funds get the latest NAV from AMFI, shares the last NSE closing price. Anything missing can be typed.
+    const [navs, closes] = await Promise.all([
+      fetchNavs(d.lots.map((l) => l.symbol)),
+      fetchCloses(new Map(d.lots.map((l) => [l.symbol, d.names.get(l.symbol) ?? l.symbol]))),
+    ]);
+    setAuto(
+      new Map([
+        ...Object.keys(closes).map((k) => [k, "NSE close"] as const),
+        ...Object.keys(navs).map((k) => [k, "NAV (AMFI)"] as const),
+      ]),
+    );
     setPrices({
       ...Object.fromEntries((p.data ?? []).map((r) => [r.symbol, String(Number(r.price))])),
+      ...Object.fromEntries(Object.entries(closes).map(([k, v]) => [k, String(v.close)])),
       ...Object.fromEntries(Object.entries(navs).map(([k, v]) => [k, String(v.nav)])),
     });
     setData(d);
@@ -62,7 +71,7 @@ export default function HarvestPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Save tax (FY {fy})</h1>
       <p className="text-sm opacity-70">
-        Enter today’s price for each share (check your broker app); mutual fund NAVs are filled in automatically. You will then see how selling a share would change this year’s tax.
+        Share prices are filled in from the last NSE closing price and mutual fund NAVs from AMFI. Type a price only where it is missing. You will then see how selling a share would change this year’s tax.
         This is only a calculation, not advice to buy or sell. A demat sale always sells your oldest shares first (FIFO), and these numbers
         follow the same rule.
       </p>
@@ -98,7 +107,7 @@ export default function HarvestPage() {
                       <td>
                         {auto.has(s) ? (
                           <span className="tabular-nums">
-                            ₹{prices[s]} <span className="text-xs opacity-60">NAV (AMFI)</span>
+                            ₹{prices[s]} <span className="text-xs opacity-60">{auto.get(s)}</span>
                           </span>
                         ) : (
                         <input
