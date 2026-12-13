@@ -47,7 +47,7 @@ export default function GoalsPage() {
     const bal = [...balances(accounts, txns).values()];
     const priceOf = new Map((prices.data ?? []).map((p) => [p.symbol, Number(p.price)]));
     const lots = computeGains(
-      trades.filter((t) => t.segment === "EQ").map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+      trades.filter((t) => t.segment !== "FO").map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
     ).open;
     let invested = 0;
     let market = 0;

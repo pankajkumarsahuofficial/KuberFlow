@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
-import { fyOf, listTrades, today, userId, type TradeRec } from "@/lib/db";
+import { fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
 
 const rs = (n: number) => formatINR(toPaise(n));
 const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600");
@@ -61,19 +61,23 @@ export default function PortfolioPage() {
     // Equity: group by ISIN when known, so "INFOSYS LTD" (Upstox) and "INFY" (Groww) end up together.
     const names = new Map<string, string>();
     const eq = trades
-      .filter((t) => t.segment === "EQ")
+      .filter(isEquityLike)
       .map((t) => {
         const key = t.isin || t.symbol;
         if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
         return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
       });
     const gains = computeGains(eq);
+    const debtTrades = trades.filter(isDebtMf);
+    for (const t of debtTrades) names.set(t.isin || t.symbol, t.symbol);
+    const debt = computeGains(debtTrades.map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })));
+    const debtGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
     const realised = gains.realised.filter((g) => fyOf(g.sellDate) === fy);
     const totals: Record<GainBucket, number> = { INTRADAY: 0, STCG: 0, LTCG: 0 };
     for (const g of realised) totals[g.bucket] += g.gain;
 
     const holdings = new Map<string, { qty: number; cost: number; first: string }>();
-    for (const l of gains.open) {
+    for (const l of [...gains.open, ...debt.open]) {
       const h = holdings.get(l.symbol) ?? { qty: 0, cost: 0, first: l.buyDate };
       h.qty += l.qty;
       h.cost += l.qty * l.price;
@@ -87,7 +91,7 @@ export default function PortfolioPage() {
         .map((t) => ({ symbol: t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
     );
     const years = [...new Set(trades.map((t) => fyOf(t.trade_date)).concat(fyOf(today())))].sort().reverse();
-    return { names, totals, realised, holdings: [...holdings.entries()], fno, unmatched: gains.unmatchedSells, years };
+    return { debtGain, names, totals, realised, holdings: [...holdings.entries()], fno, unmatched: gains.unmatchedSells, years };
   }, [trades, fy]);
 
   if (error) return <ErrorNote error={error} />;
@@ -100,7 +104,7 @@ export default function PortfolioPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Portfolio and P&amp;L</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
             {view.years.map((y) => (
               <option key={y} value={y}>
@@ -109,7 +113,10 @@ export default function PortfolioPage() {
             ))}
           </select>
           <Link href="/app/portfolio/import" className={btnCls}>
-            Trades import
+            Import trades
+          </Link>
+          <Link href="/app/portfolio/mf-import" className={ghostBtnCls}>
+            Import mutual funds
           </Link>
         </div>
       </div>
@@ -145,6 +152,12 @@ export default function PortfolioPage() {
           <p className={`text-xl font-semibold tabular-nums ${tone(view.fno.pnl)}`}>{rs(view.fno.pnl)}</p>
           <p className="text-xs opacity-60">Turnover {rs(view.fno.turnover)}</p>
         </Card>
+        {view.debtGain !== 0 && (
+          <Card>
+            <p className="text-xs opacity-60">Debt mutual funds (slab rate)</p>
+            <p className={`text-xl font-semibold tabular-nums ${tone(view.debtGain)}`}>{rs(view.debtGain)}</p>
+          </Card>
+        )}
       </div>
       <p className="text-xs opacity-60">
         P&amp;L above is before charges (see the Charges card below). LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;

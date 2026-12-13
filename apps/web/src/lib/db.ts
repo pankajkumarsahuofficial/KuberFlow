@@ -1,6 +1,6 @@
 "use client";
 
-import { dueDates, type Frequency } from "@kuberflow/core";
+import { dueDates, isDebtFund, type Frequency } from "@kuberflow/core";
 import { createClient } from "@/lib/supabase/client";
 
 export type AccountKind = "cash" | "bank" | "upi" | "credit_card" | "demat" | "wallet" | "loan";
@@ -162,3 +162,8 @@ export function fyOf(iso: string): string {
   const start = Number(iso.slice(5, 7)) >= 4 ? y : y - 1;
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
+
+/** Shares and equity mutual funds: taxed as STCG 20% / LTCG 12.5%. */
+export const isEquityLike = (t: TradeRec) => t.segment === "EQ" || (t.segment === "MF" && !isDebtFund(t.symbol));
+/** Debt mutual funds: every gain is taxed at slab rate. */
+export const isDebtMf = (t: TradeRec) => t.segment === "MF" && isDebtFund(t.symbol);

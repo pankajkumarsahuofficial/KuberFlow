@@ -2,7 +2,7 @@
 
 import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
-import { db, fyOf, listCategories, listTrades, listTxns } from "@/lib/db";
+import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns } from "@/lib/db";
 
 export const SECTIONS = [
   ["80C", "80C (PPF, ELSS, LIC, tuition fee, home loan principal)"],
@@ -40,6 +40,8 @@ export interface TaxData {
   dividendRows: { pay_date: string; symbol: string; gross: number; tds: number }[];
   /** Sells with no matching buy in the imported trades. */
   unmatched: number;
+  /** Gain on debt mutual funds sold this year (taxed at slab, part of other income). */
+  debtMfGain: number;
   /** Trading charges deducted from gains and business income. */
   charges: FyCharges;
 }
@@ -73,13 +75,18 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
 
   const names = new Map<string, string>();
   const eq = trades
-    .filter((t) => t.segment === "EQ")
+    .filter(isEquityLike)
     .map((t) => {
       const key = t.isin || t.symbol;
       if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
       return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
     });
   const gains = computeGains(eq);
+  // Debt mutual funds: gains are added to slab income.
+  const debt = computeGains(
+    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+  );
+  const debtMfGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
   const fyGains = { INTRADAY: 0, STCG: 0, LTCG: 0 };
   for (const g of gains.realised) if (fyOf(g.sellDate) === fy) fyGains[g.bucket] += g.gain;
   const fno = computeFno(
@@ -116,7 +123,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   return {
     input: {
       salary: Math.round(salaryActual * factor),
-      otherIncome: Math.round(dividends + interest),
+      otherIncome: Math.round(dividends + interest + debtMfGain),
       stcgEquity: Math.round(fyGains.STCG),
       ltcgEquity: Math.round(fyGains.LTCG),
       intradayIncome: Math.round(fyGains.INTRADAY),
@@ -134,6 +141,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     names,
     realised: fyReal,
     charges,
+    debtMfGain,
     fnoTurnover: fno.turnover,
     hasBusinessTrades: fyReal.some((g) => g.bucket === "INTRADAY") || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
     dividendRows: (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),
