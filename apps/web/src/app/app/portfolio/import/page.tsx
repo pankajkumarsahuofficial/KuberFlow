@@ -3,7 +3,7 @@
 import { markDuplicates, parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 import BulkUpload from "@/components/bulk-upload";
 import TradeEntry from "@/components/trade-entry";
@@ -73,6 +73,8 @@ export default function TradeImportPage() {
         ? `Upstox connected. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new trades added (the rest were already here).`
         : st === "not-configured"
           ? "Save your Upstox API key in Settings first."
+          : st === "no-token"
+            ? "Save your Upstox Analytics Token in Settings first."
           : st === "cancelled"
             ? "Upstox login was cancelled or expired. Please try again."
             : `Upstox import failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`;
@@ -186,9 +188,15 @@ export default function TradeImportPage() {
           .
         </p>
         {upstox && <p className="mt-2 text-sm font-medium">{upstox}</p>}
-        <a href="/api/upstox/connect" className={`${btnCls} mt-3 inline-block`}>
-          Connect Upstox
-        </a>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href="/api/upstox/connect" className={`${btnCls} inline-block`}>
+            Connect Upstox
+          </a>
+          <a href="/api/upstox/analytics-sync" className={`${ghostBtnCls} inline-block`}>
+            Sync with analytics token
+          </a>
+        </div>
+        <p className="mt-1 text-xs opacity-60">Saved an Upstox Analytics Token in Settings? Use Sync, no login needed.</p>
       </Card>
       <Card title="Zerodha: holdings and today’s trades">
         <p className="text-sm opacity-80">

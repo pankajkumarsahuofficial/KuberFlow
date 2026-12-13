@@ -1,7 +1,7 @@
-import { mapUpstoxTrades, markDuplicates, upstoxWindows, type UpstoxTrade } from "@kuberflow/core";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
+import { importUpstoxTrades } from "@/lib/upstox-import";
 
 export const maxDuration = 60;
 
@@ -46,75 +46,10 @@ export async function GET(request: NextRequest) {
   const token = ((await tokenRes.json().catch(() => ({}))) as { access_token?: string }).access_token;
   if (!tokenRes.ok || !token) return back("error", { reason: `login ${tokenRes.status}` });
 
-  const all: UpstoxTrade[] = [];
-  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   try {
-    for (const w of upstoxWindows(today)) {
-      for (let page = 1; page <= 50; page++) {
-        const q = new URLSearchParams({ start_date: w.from, end_date: w.to, page_number: String(page), page_size: "1000" });
-        const r = await fetch(`https://api.upstox.com/v2/charges/historical-trades?${q}`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-          cache: "no-store",
-        });
-        if (!r.ok) throw new Error(`trades ${r.status}`);
-        const body = (await r.json()) as { data?: UpstoxTrade[] };
-        const data = body.data ?? [];
-        all.push(...data);
-        if (data.length < 1000) break;
-      }
-    }
+    const r = await importUpstoxTrades(supabase, auth.user.id, token, "Upstox (connected)");
+    return back("done", { found: String(r.found), added: String(r.added) });
   } catch (e) {
     return back("error", { reason: (e as Error).message });
   }
-
-  const mapped = mapUpstoxTrades(all);
-  // Skip trades already saved from a file import or an earlier connection.
-  const saved: { broker: string; broker_trade_id: string | null; trade_date: string; symbol: string; isin: string | null; side: string; qty: number; price: number }[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("trades")
-      .select("broker,broker_trade_id,trade_date,symbol,isin,side,qty,price")
-      .range(from, from + 999);
-    if (error) return back("error", { reason: error.message });
-    saved.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  const rows = markDuplicates(
-    mapped.rows,
-    saved.map((t) => ({ broker: t.broker, tradeId: t.broker_trade_id, date: t.trade_date, symbol: t.symbol, isin: t.isin, side: t.side, qty: Number(t.qty), price: Number(t.price) })),
-    "upstox",
-  ).filter((r) => !r.duplicate);
-  const skipped = mapped.skipped + (mapped.rows.length - rows.length);
-  const imp = await supabase
-    .from("imports")
-    .insert({ user_id: auth.user.id, source: "upstox_api", file_name: "Upstox (connected)", rows_imported: rows.length, rows_skipped: skipped })
-    .select("id")
-    .single();
-  if (imp.error) return back("error", { reason: imp.error.message });
-  let added = 0;
-  for (let i = 0; i < rows.length; i += 500) {
-    const { data, error } = await supabase
-      .from("trades")
-      .upsert(
-        rows.slice(i, i + 500).map((r) => ({
-          user_id: auth.user.id,
-          broker: "upstox",
-          segment: r.segment,
-          symbol: r.symbol,
-          isin: r.isin,
-          trade_date: r.date,
-          side: r.side,
-          qty: r.qty,
-          price: r.price,
-          broker_trade_id: r.tradeId,
-          import_id: imp.data.id,
-        })),
-        { onConflict: "user_id,broker,broker_trade_id", ignoreDuplicates: true },
-      )
-      .select("id");
-    if (error) return back("error", { reason: error.message });
-    added += data?.length ?? 0;
-  }
-  await supabase.from("audit_log").insert({ user_id: auth.user.id, action: "upstox_import" });
-  return back("done", { found: String(mapped.rows.length), added: String(added) });
 }

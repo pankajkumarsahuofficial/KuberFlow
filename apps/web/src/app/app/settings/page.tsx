@@ -6,6 +6,7 @@ import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import BrokerKeys from "@/components/broker-keys";
 import DeviceLockSettings from "@/components/device-lock-settings";
+import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
 
 const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "imports"];
 
@@ -60,6 +61,7 @@ export default function SettingsPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
       <BrokerKeys broker="upstox" />
+      <UpstoxAnalyticsToken />
       <BrokerKeys broker="zerodha" />
       <BrokerKeys broker="groww" />
       <ErrorNote error={error} />
