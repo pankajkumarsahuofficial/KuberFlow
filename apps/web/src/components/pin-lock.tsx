@@ -46,23 +46,63 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   const [justSet, setStored] = useState<Stored | null>(null);
   const stored: Stored | null | undefined =
     justSet ?? (raw === SSR ? undefined : raw ? (JSON.parse(raw) as Stored) : null);
-  const [locked, setLocked] = useState(true);
+  /** null until we know whether this tab was unlocked recently. */
+  const [locked, setLocked] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
   const [confirm, setConfirm] = useState("");
   const [tries, setTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const lock = useCallback(() => setLocked(true), []);
+  const activeKey = user ? `kuberflow.unlocked.${user.id}` : "";
+
+  // A page refresh keeps the app unlocked: the last activity time lives in this tab's
+  // sessionStorage, which the browser clears when the tab is closed.
+  useEffect(() => {
+    if (!activeKey) return;
+    const last = Number(sessionStorage.getItem(activeKey) ?? 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- decided once the signed-in user is known
+    setLocked(!(last && Date.now() - last < LOCK_AFTER_MS));
+  }, [activeKey]);
+
+  // While unlocked, note activity and lock after LOCK_AFTER_MS without any.
+  useEffect(() => {
+    if (!activeKey || locked !== false) return;
+    let last = Date.now();
+    sessionStorage.setItem(activeKey, String(last));
+    const onActive = () => {
+      const now = Date.now();
+      if (now - last > 15_000) {
+        last = now;
+        sessionStorage.setItem(activeKey, String(now));
+      }
+    };
+    const idle = window.setInterval(() => {
+      if (Date.now() - last > LOCK_AFTER_MS) {
+        sessionStorage.removeItem(activeKey);
+        lock();
+      }
+    }, 30_000);
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((e) => window.addEventListener(e, onActive, { passive: true }));
+    return () => {
+      window.clearInterval(idle);
+      events.forEach((e) => window.removeEventListener(e, onActive));
+    };
+  }, [activeKey, locked, lock]);
 
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {
       if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) lock();
+      else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) {
+        if (activeKey) sessionStorage.removeItem(activeKey);
+        lock();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [lock]);
+  }, [lock, activeKey]);
 
   async function setNewPin(e: React.FormEvent) {
     e.preventDefault();
@@ -131,12 +171,13 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   async function logOut(forgot: boolean) {
     if (forgot && KEY) localStorage.removeItem(KEY);
     if (forgot && user) localStorage.removeItem(`kuberflow.bio.${user.id}`);
+    if (activeKey) sessionStorage.removeItem(activeKey);
     await createClient().auth.signOut();
     router.replace("/login");
     router.refresh();
   }
 
-  if (stored === undefined || !user) return null;
+  if (stored === undefined || !user || (stored && locked === null)) return null;
   if (stored && !locked) return <>{children}</>;
 
   const input =
