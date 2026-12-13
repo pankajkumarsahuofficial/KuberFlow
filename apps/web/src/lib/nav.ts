@@ -37,3 +37,14 @@ export async function fetchCloses(keys: Map<string, string>): Promise<Record<str
     return {};
   }
 }
+
+/** Holding key (ISIN or symbol) to the shortest broker symbol seen, since some brokers write company names. */
+export function eqSymbols(trades: { segment: string; isin: string | null; symbol: string }[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const t of trades) {
+    if (t.segment !== "EQ") continue;
+    const k = t.isin || t.symbol;
+    if (!m.has(k) || t.symbol.length < m.get(k)!.length) m.set(k, t.symbol);
+  }
+  return m;
+}

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
 import { db, fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
-import { fetchCloses, fetchNavs } from "@/lib/nav";
+import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 
 const rs = (n: number) => formatINR(toPaise(n));
 const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600");
@@ -60,7 +60,7 @@ export default function PortfolioPage() {
       const [saved, navs, closes] = await Promise.all([
         db().from("holding_prices").select("symbol,price"),
         fetchNavs(t.filter((x) => x.segment === "MF").map((x) => x.isin || x.symbol)),
-        fetchCloses(new Map(t.filter((x) => x.segment === "EQ").map((x) => [x.isin || x.symbol, x.symbol]))),
+        fetchCloses(eqSymbols(t)),
       ]);
       setPrice({
         ...Object.fromEntries((saved.data ?? []).map((r) => [r.symbol, Number(r.price)])),
