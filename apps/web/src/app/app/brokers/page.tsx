@@ -16,7 +16,8 @@ interface Broker {
   /** Rows in broker_credentials that mean "set up". */
   keys: string[];
   setup: React.ReactNode;
-  actions: { label: string; href: string; note: string; /** broker_credentials row needed first; "" = always available (the app has its own Upstox key). */ needs: string }[];
+  /** needs: broker_credentials row needed first; "" = always; "!x" = only when x is NOT saved. */
+  actions: { label: string; href: string; note: string; needs: string }[];
   file: string;
 }
 
@@ -39,8 +40,8 @@ const BROKERS: Broker[] = [
       </div>
     ),
     actions: [
-      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "Log in on Upstox's own page; you come straight back.", needs: "" },
-      { label: "Sync trades with analytics token", href: "/api/upstox/analytics-sync", note: "Upstox may refuse this without a fixed server IP.", needs: "upstox_analytics" },
+      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/analytics-sync", note: "Uses your saved Analytics Token. No login.", needs: "upstox_analytics" },
+      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "No token saved: log in on Upstox's own page; you come straight back.", needs: "!upstox_analytics" },
     ],
     file: "Reports > Trade > Tradebook in the Upstox app or website.",
   },
@@ -73,6 +74,9 @@ const BROKERS: Broker[] = [
   },
 ];
 
+/** Whether an action's requirement is met. */
+const can = (needs: string, saved: Set<string>) => (!needs ? true : needs.startsWith("!") ? !saved.has(needs.slice(1)) : saved.has(needs));
+
 function resultMessage(id: Id, q: URLSearchParams): string | null {
   const st = q.get(id);
   if (!st) return null;
@@ -86,8 +90,10 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
       : `Fetch failed (${reason}). Please try again, or use the file import.`;
   if (id === "upstox") {
     const h = q.get("holdings");
-    const held = h === null ? "" : h === "failed" ? " Holdings could not be read this time." : ` ${h} holdings updated on Portfolio.`;
-    return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).${held}`;
+    const held =
+      h === null ? "" : h === "failed" ? ` Holdings could not be read${q.get("hreason") ? ` (${q.get("hreason")})` : ""}.` : ` ${h} holdings updated on Portfolio.`;
+    const tr = q.get("treason") ? ` Trades could not be read (${q.get("treason")}).` : "";
+    return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).${held}${tr}`;
   }
   if (id === "zerodha") return `Done. ${q.get("holdings") ?? 0} holdings updated, ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`;
   return `Done. ${q.get("holdings") ?? 0} holdings updated (see Portfolio).`;
@@ -124,7 +130,7 @@ export default function BrokersPage() {
       </p>
       {BROKERS.map((b) => {
         const ready = b.keys.some((k) => saved.has(k));
-        const usable = b.actions.filter((a) => !a.needs || saved.has(a.needs));
+        const usable = b.actions.filter((a) => can(a.needs, saved));
         return (
           <Card
             key={b.id}
@@ -156,7 +162,7 @@ export default function BrokersPage() {
                 {b.actions.length === 0 && <p className="opacity-70">Not available for {b.name}.</p>}
                 <div className="mt-1 flex flex-wrap gap-2">
                   {b.actions.map((a) =>
-                    !a.needs || saved.has(a.needs) ? (
+                    can(a.needs, saved) ? (
                       <a key={a.href} href={a.href} className={`${btnCls} inline-block`} title={a.note}>
                         {a.label}
                       </a>

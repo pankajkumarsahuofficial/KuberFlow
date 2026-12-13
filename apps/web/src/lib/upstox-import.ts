@@ -1,5 +1,5 @@
 import "server-only";
-import { mapUpstoxTrades, markDuplicates, upstoxWindows, type UpstoxTrade } from "@kuberflow/core";
+import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -79,4 +79,29 @@ export async function importUpstoxTrades(
   }
   await supabase.from("audit_log").insert({ user_id: userId, action: "upstox_import" });
   return { found: mapped.rows.length, added };
+}
+
+/**
+ * Saves today's Upstox share and mutual fund holdings (shown on Portfolio). Returns how many, or an
+ * error message when Upstox refuses (for example an Analytics Token without a whitelisted IP).
+ */
+export async function importUpstoxHoldings(supabase: SupabaseClient, userId: string, token: string): Promise<{ count: number } | { error: string }> {
+  const get = (path: string) =>
+    fetch(`https://api.upstox.com/v2${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store" });
+  const hRes = await get("/portfolio/long-term-holdings");
+  if (!hRes.ok) return { error: `holdings ${hRes.status}${hRes.status === 401 || hRes.status === 403 ? " (Upstox refused this token)" : ""}` };
+  const shares = mapKiteHoldings(((await hRes.json()) as { data?: KiteHolding[] }).data ?? []);
+  const mfRes = await get("/mf/holdings").catch(() => null);
+  const mf = mfRes?.ok ? mapMfHoldings(((await mfRes.json()) as { data?: BrokerMfHolding[] }).data ?? []) : [];
+  const rows = [...shares.map((h) => ({ ...h, kind: "EQ" })), ...mf.map((h) => ({ ...h, kind: "MF" }))];
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  await supabase.from("statement_holdings").delete().eq("source", "upstox").eq("as_on", today);
+  if (rows.length) {
+    const { error } = await supabase.from("statement_holdings").upsert(
+      rows.map((h) => ({ user_id: userId, source: "upstox", as_on: today, isin: h.isin, name: h.name, kind: h.kind, qty: h.qty, price: h.price, value_paise: h.valuePaise })),
+      { onConflict: "user_id,source,as_on,isin" },
+    );
+    if (error) return { error: error.message };
+  }
+  return { count: rows.length };
 }
