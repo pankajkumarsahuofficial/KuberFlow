@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
+import { folderSupported, markSeen, newDownloads, pickFolder, savedFolderName } from "@/lib/downloads-folder";
 import { setPendingFile, type ImportKind } from "@/lib/pending-file";
 import { pdfLines } from "@/lib/pdf";
 import { readTable } from "@/lib/read-table";
@@ -138,6 +139,38 @@ export default function SyncPage() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [canFolder, setCanFolder] = useState(false);
+  const [found, setFound] = useState<File[] | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser feature check after load
+    setCanFolder(folderSupported());
+    void savedFolderName().then(setFolder);
+  }, []);
+
+  async function connectFolder() {
+    setError(null);
+    try {
+      setFolder(await pickFolder());
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+    }
+  }
+
+  async function checkFolder() {
+    setError(null);
+    try {
+      const files = await newDownloads();
+      setFound(files);
+      if (files.length === 1) {
+        markSeen(files[0]!);
+        pick(files[0]);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     void (async () => {
@@ -194,7 +227,55 @@ export default function SyncPage() {
         </p>
       </div>
 
-      <Card title="Drop any downloaded file here">
+      {canFolder && (
+        <Card title="Fastest: let Kuberflow pick up your downloads">
+          <p className="text-sm opacity-80">
+            Connect your Downloads folder once. Then: click <b>Open</b> on a source below, download the report there, come back and press <b>Import new
+            downloads</b>. Kuberflow finds the new file and imports it. Files are read in this browser only; nothing is uploaded.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {folder ? (
+              <>
+                <button type="button" className={btnCls} onClick={() => void checkFolder()} disabled={busy}>
+                  Import new downloads
+                </button>
+                <span className="text-xs opacity-60">Folder: {folder}</span>
+                <button type="button" className="text-xs underline opacity-70" onClick={() => void connectFolder()}>
+                  change
+                </button>
+              </>
+            ) : (
+              <button type="button" className={btnCls} onClick={() => void connectFolder()}>
+                Connect Downloads folder
+              </button>
+            )}
+          </div>
+          {found && found.length === 0 && <p className="mt-2 text-sm opacity-70">No new reports in the last 3 days. Download one first, then try again.</p>}
+          {found && found.length > 1 && (
+            <ul className="mt-2 divide-y divide-black/5 text-sm dark:divide-white/10">
+              {found.map((f) => (
+                <li key={f.name + f.lastModified} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="truncate">
+                    {f.name} <span className="text-xs opacity-60">{new Date(f.lastModified).toLocaleString("en-IN")}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className={ghostBtnCls}
+                    onClick={() => {
+                      markSeen(f);
+                      pick(f);
+                    }}
+                  >
+                    Import
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      <Card title="Or drop any downloaded file here">
         <label
           onDragOver={(e) => {
             e.preventDefault();
