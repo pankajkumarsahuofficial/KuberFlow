@@ -71,7 +71,9 @@ export default function ItrPage() {
     },
     startYear,
   );
-  const rows112A = schedule112A(data.realised, data.names);
+  const capSale = data.realised.filter((g) => g.bucket !== "INTRADAY").reduce((n, g) => n + g.sellValue, 0);
+  const rows112A = schedule112A(data.realised, data.names, capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0);
+  const exactNote = (b: "DELIVERY" | "INTRADAY" | "FUTURES" | "OPTIONS") => (data.charges.exact[b] !== undefined ? "from your broker report" : "estimated");
   const stcgQ = byQuarter(data.realised.filter((g) => g.bucket === "STCG"), (g) => g.sellDate, (g) => g.gain);
   const ltcgQ = byQuarter(data.realised.filter((g) => g.bucket === "LTCG"), (g) => g.sellDate, (g) => g.gain);
   const divQ = byQuarter(data.dividendRows, (d) => d.pay_date, (d) => d.gross);
@@ -180,6 +182,7 @@ export default function ItrPage() {
             <div className="mt-3" />
             <Row label="LTCG sec 112A (12.5%, ₹1.25L exempt)" value={i.ltcgEquity ?? 0} />
             <Quarters values={ltcgQ} />
+            <Row label="Transfer costs deducted (brokerage etc., not STT)" value={data.charges.deductible.DELIVERY} note={exactNote("DELIVERY")} />
             <p className="mt-2 text-xs opacity-60">Your broker’s capital gains report has the full list of sale values and costs. Please match with it.</p>
           </Card>
         ) : null}
@@ -189,9 +192,14 @@ export default function ItrPage() {
             <Row label="F&O net profit/loss (non-speculative)" value={i.fnoIncome ?? 0} />
             <Row label="F&O turnover" value={data.fnoTurnover} note="Sum of absolute profit or loss of every trade" />
             <Row label="Intraday net (speculative)" value={i.intradayIncome ?? 0} />
+            <Row
+              label="Charges already deducted above (incl. STT)"
+              value={data.charges.deductible.FUTURES + data.charges.deductible.OPTIONS + data.charges.deductible.INTRADAY}
+              note={exactNote("OPTIONS")}
+            />
             <p className="mt-2 text-xs opacity-60">
-              In the no-account case these numbers go into &quot;Profit and Loss&quot; and &quot;Trading Account&quot;. You can claim brokerage and
-              STT as expenses (from your broker’s P&amp;L report).
+              In the no-account case these numbers go into &quot;Profit and Loss&quot; and &quot;Trading Account&quot;. Brokerage and STT are
+              already deducted in the figures above.
             </p>
           </Card>
         )}

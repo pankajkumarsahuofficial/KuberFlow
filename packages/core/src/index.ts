@@ -8,3 +8,4 @@ export * from "./gains/fno";
 export * from "./broker/tradebook";
 export * from "./tax/harvest";
 export * from "./tax/itr";
+export * from "./gains/charges";

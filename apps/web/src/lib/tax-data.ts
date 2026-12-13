@@ -1,6 +1,7 @@
 "use client";
 
 import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
+import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { db, fyOf, listCategories, listTrades, listTxns } from "@/lib/db";
 
 export const SECTIONS = [
@@ -39,6 +40,8 @@ export interface TaxData {
   dividendRows: { pay_date: string; symbol: string; gross: number; tds: number }[];
   /** Sells with no matching buy in the imported trades. */
   unmatched: number;
+  /** Trading charges deducted from gains and business income. */
+  charges: FyCharges;
 }
 
 const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(0, 4)) + 1}-03-31`] as const;
@@ -46,13 +49,14 @@ const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(
 /** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
 export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
   const [from, to] = FY_RANGE(fy);
-  const [slips, divs, deds, trades, cats, txns] = await Promise.all([
+  const [slips, divs, deds, trades, cats, txns, exact] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
     listTrades(),
     listCategories(),
     listTxns(from, to),
+    loadExactCharges(fy),
   ]);
   for (const r of [slips, divs, deds]) if (r.error) throw new Error(r.error.message);
 
@@ -84,6 +88,19 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       .map((t) => ({ symbol: t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
   );
 
+  // Charges: delivery charges reduce STCG and LTCG in proportion to their sale value; business charges reduce intraday and F&O.
+  const charges = chargesFor(trades, fy, exact);
+  const fyReal = gains.realised.filter((g) => fyOf(g.sellDate) === fy);
+  const stSale = fyReal.filter((g) => g.bucket === "STCG").reduce((n, g) => n + g.sellValue, 0);
+  const ltSale = fyReal.filter((g) => g.bucket === "LTCG").reduce((n, g) => n + g.sellValue, 0);
+  const capSale = stSale + ltSale;
+  if (capSale > 0) {
+    fyGains.STCG -= (charges.deductible.DELIVERY * stSale) / capSale;
+    fyGains.LTCG -= (charges.deductible.DELIVERY * ltSale) / capSale;
+  }
+  fyGains.INTRADAY -= charges.deductible.INTRADAY;
+  const fnoNet = fno.pnl - charges.deductible.FUTURES - charges.deductible.OPTIONS;
+
   const dl = (deds.data ?? []) as Deduction[];
   const by = (sec: Section) => fromPaise(dl.filter((d) => d.section === sec).reduce((n, d) => n + Number(d.amount_paise), 0));
   const pf = sum("pf_employee_paise") * factor;
@@ -103,7 +120,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       stcgEquity: Math.round(fyGains.STCG),
       ltcgEquity: Math.round(fyGains.LTCG),
       intradayIncome: Math.round(fyGains.INTRADAY),
-      fnoIncome: Math.round(fno.pnl),
+      fnoIncome: Math.round(fnoNet),
       deductions,
     },
     months,
@@ -115,9 +132,10 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     deductions: dl,
     lots: gains.open,
     names,
-    realised: gains.realised.filter((g) => fyOf(g.sellDate) === fy),
+    realised: fyReal,
+    charges,
     fnoTurnover: fno.turnover,
-    hasBusinessTrades: fyGains.INTRADAY !== 0 || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
+    hasBusinessTrades: fyReal.some((g) => g.bucket === "INTRADAY") || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
     dividendRows: (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),
     unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
   };

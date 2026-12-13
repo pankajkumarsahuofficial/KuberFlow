@@ -3,8 +3,9 @@
 import { computeFno, computeGains, formatINR, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
-import { fyOf, listTrades, today, type TradeRec } from "@/lib/db";
+import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
+import { fyOf, listTrades, today, userId, type TradeRec } from "@/lib/db";
 
 const rs = (n: number) => formatINR(toPaise(n));
 const tone = (n: number) => (n >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600");
@@ -19,6 +20,35 @@ export default function PortfolioPage() {
   const [trades, setTrades] = useState<TradeRec[] | null>(null);
   const [fy, setFy] = useState(fyOf(today()));
   const [error, setError] = useState<string | null>(null);
+  const [exact, setExact] = useState<Record<string, string>>({});
+  const [exactSaved, setExactSaved] = useState<Partial<Record<string, number>>>({});
+
+  useEffect(() => {
+    let live = true;
+    loadExactCharges(fy)
+      .then((e) => {
+        if (!live) return;
+        setExactSaved(e);
+        setExact(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, String(v)])));
+      })
+      .catch((e) => live && setError((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [fy]);
+
+  async function saveExact() {
+    try {
+      const uid = await userId();
+      for (const [b] of BUCKETS) {
+        const v = exact[b]?.trim();
+        await saveExactCharge(uid, fy, b, v ? Number(v) : null);
+      }
+      setExactSaved(await loadExactCharges(fy));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     listTrades()
@@ -63,6 +93,7 @@ export default function PortfolioPage() {
   if (error) return <ErrorNote error={error} />;
   if (!view) return <p className="text-sm opacity-60">Loading...</p>;
   const name = (k: string) => view.names.get(k) ?? k;
+  const charges = chargesFor(trades!, fy, exactSaved);
   const invested = view.holdings.reduce((n, [, h]) => n + h.cost, 0);
 
   return (
@@ -116,9 +147,58 @@ export default function PortfolioPage() {
         </Card>
       </div>
       <p className="text-xs opacity-60">
-        P&amp;L is before brokerage and charges. LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;
+        P&amp;L above is before charges (see the Charges card below). LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;
         please match them with your broker’s P&amp;L report before filing.
       </p>
+
+      <Card title={`Charges (FY ${fy})`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs opacity-60">
+              <tr>
+                <th className="py-1">Type</th>
+                <th className="text-right">Brokerage</th>
+                <th className="text-right">STT</th>
+                <th className="text-right">Other + GST</th>
+                <th className="text-right">Estimated total</th>
+                <th className="text-right">Exact from broker ₹</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BUCKETS.map(([b, label]) => {
+                const c = charges.estimate[b];
+                return (
+                  <tr key={b} className="border-t border-black/5 dark:border-white/10">
+                    <td className="py-1">{label}</td>
+                    <td className="text-right tabular-nums">{rs(c.brokerage)}</td>
+                    <td className="text-right tabular-nums">{rs(c.stt)}</td>
+                    <td className="text-right tabular-nums">{rs(c.exchange + c.sebi + c.stamp + c.gst + c.dp)}</td>
+                    <td className="text-right tabular-nums">{rs(c.total)}</td>
+                    <td className="text-right">
+                      <input
+                        inputMode="decimal"
+                        className={`${inputCls} ml-auto w-28 text-right`}
+                        placeholder="optional"
+                        value={exact[b] ?? ""}
+                        onChange={(e) => setExact({ ...exact, [b]: e.target.value.replace(/[^\d.]/g, "") })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs opacity-60">
+            Estimates use ₹20 per order (or 0.1% if lower), 2026 STT rates, exchange fees, stamp duty, GST and DP charges. For exact
+            figures, copy the totals from your broker’s P&amp;L or tax report. Tax pages deduct these automatically.
+          </p>
+          <button className={ghostBtnCls} onClick={saveExact}>
+            Save exact charges
+          </button>
+        </div>
+      </Card>
 
       <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)}`}>
         {view.holdings.length === 0 ? (

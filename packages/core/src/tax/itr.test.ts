@@ -31,7 +31,7 @@ describe("schedule112A", () => {
       ],
       new Map([["INE009A01021", "INFY"]]),
     );
-    expect(rows).toEqual([{ isin: "INE009A01021", name: "INFY", qty: 20, salePrice: 1500, saleValue: 30_000, cost: 22_000, grandfathered: true, gain: 8_000 }]);
+    expect(rows).toEqual([{ isin: "INE009A01021", name: "INFY", qty: 20, salePrice: 1500, saleValue: 30_000, cost: 22_000, grandfathered: true, expenses: 0, gain: 8_000 }]);
     expect(schedule112ACsv(rows).split("\n")[1]).toBe("On or before 31st January 2018,INE009A01021,INFY,20,1500,30000,22000,,0,8000");
   });
 });

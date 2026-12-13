@@ -65,13 +65,19 @@ export interface Row112A {
   cost: number;
   /** Bought before 1 Feb 2018: the cost may be stepped up to the 31 Jan 2018 price (grandfathering). Fill that by hand. */
   grandfathered: boolean;
+  /** Brokerage and other transfer costs (not STT). */
+  expenses: number;
+  /** Gain after expenses. */
   gain: number;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Schedule 112A: long-term sales of listed shares, one row per ISIN. */
-export function schedule112A(realised: RealisedGain[], names: Map<string, string>): Row112A[] {
+/**
+ * Schedule 112A: long-term sales of listed shares, one row per ISIN.
+ * `expenseRate` spreads transfer costs over sale value (e.g. 0.001 = 0.1% of sale value).
+ */
+export function schedule112A(realised: RealisedGain[], names: Map<string, string>, expenseRate = 0): Row112A[] {
   const rows = new Map<string, Row112A>();
   for (const g of realised) {
     if (g.bucket !== "LTCG") continue;
@@ -83,6 +89,7 @@ export function schedule112A(realised: RealisedGain[], names: Map<string, string
       saleValue: 0,
       cost: 0,
       grandfathered: false,
+      expenses: 0,
       gain: 0,
     };
     r.qty += g.qty;
@@ -97,7 +104,8 @@ export function schedule112A(realised: RealisedGain[], names: Map<string, string
     salePrice: r2(r.saleValue / r.qty),
     saleValue: r2(r.saleValue),
     cost: r2(r.cost),
-    gain: r2(r.gain),
+    expenses: r2(r.saleValue * expenseRate),
+    gain: r2(r.gain - r.saleValue * expenseRate),
   }));
 }
 
@@ -128,7 +136,7 @@ export function schedule112ACsv(rows: Row112A[]): string {
     r.saleValue,
     r.cost,
     "",
-    0,
+    r.expenses,
     r.gain,
   ]);
   return [head, ...body].map((l) => l.map(csvCell).join(",")).join("\n") + "\n";
