@@ -84,7 +84,11 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
     return id === "groww"
       ? `Fetch failed (${reason}). If Groww asked for approval, approve the key in the Groww app and try again.`
       : `Fetch failed (${reason}). Please try again, or use the file import.`;
-  if (id === "upstox") return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).`;
+  if (id === "upstox") {
+    const h = q.get("holdings");
+    const held = h === null ? "" : h === "failed" ? " Holdings could not be read this time." : ` ${h} holdings updated on Portfolio.`;
+    return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).${held}`;
+  }
   if (id === "zerodha") return `Done. ${q.get("holdings") ?? 0} holdings updated, ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`;
   return `Done. ${q.get("holdings") ?? 0} holdings updated (see Portfolio).`;
 }

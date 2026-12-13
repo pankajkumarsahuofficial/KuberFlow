@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 import { importUpstoxTrades } from "@/lib/upstox-import";
+import { mapKiteHoldings, type KiteHolding } from "@kuberflow/core";
 
 export const maxDuration = 60;
 
@@ -47,8 +48,38 @@ export async function GET(request: NextRequest) {
   if (!tokenRes.ok || !token) return back("error", { reason: `login ${tokenRes.status}` });
 
   try {
+    // Holdings: today's snapshot from Upstox (same fields as Kite), so Portfolio shows what you really hold,
+    // even shares bought before the trade history starts.
+    let held = 0;
+    const hRes = await fetch("https://api.upstox.com/v2/portfolio/long-term-holdings", {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (hRes.ok) {
+      const holdings = mapKiteHoldings((((await hRes.json()) as { data?: KiteHolding[] }).data ?? []) as KiteHolding[]);
+      const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      await supabase.from("statement_holdings").delete().eq("source", "upstox").eq("as_on", today);
+      if (holdings.length) {
+        const { error } = await supabase.from("statement_holdings").upsert(
+          holdings.map((h) => ({
+            user_id: auth.user.id,
+            source: "upstox",
+            as_on: today,
+            isin: h.isin,
+            name: h.name,
+            kind: "EQ",
+            qty: h.qty,
+            price: h.price,
+            value_paise: h.valuePaise,
+          })),
+          { onConflict: "user_id,source,as_on,isin" },
+        );
+        if (error) return back("error", { reason: error.message });
+      }
+      held = holdings.length;
+    }
     const r = await importUpstoxTrades(supabase, auth.user.id, token, "Upstox (connected)");
-    return back("done", { found: String(r.found), added: String(r.added) });
+    return back("done", { found: String(r.found), added: String(r.added), holdings: hRes.ok ? String(held) : "failed" });
   } catch (e) {
     return back("error", { reason: (e as Error).message });
   }

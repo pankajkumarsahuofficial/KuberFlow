@@ -258,7 +258,48 @@ export default function PortfolioPage() {
         </div>
       </Card>
 
-      <Card title={`Holdings (${view.holdings.length}) · invested ${rs(invested)} · value ${rs(current)}`}>
+      {statements.map((st) => (
+        <Card
+          key={st.source}
+          title={`${st.source === "zerodha" ? "Zerodha holdings" : st.source === "upstox" ? "Upstox holdings" : st.source === "groww" ? "Groww holdings (at buy price)" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
+        >
+          <p className="mb-2 text-xs opacity-60">
+            {st.source === "zerodha" ? "Fetched from your Zerodha account." : st.source === "upstox" ? "Fetched from your Upstox account." : st.source === "groww" ? "Fetched from your Groww account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
+            units changed after the statement date.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs opacity-60">
+                  <th className="py-1">Name</th>
+                  <th className="text-right">Statement qty</th>
+                  <th className="text-right">From trades</th>
+                  <th className="text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {st.rows.map((h) => {
+                  const mine = view.holdings.find(([k]) => k === h.isin)?.[1].qty ?? 0;
+                  const differs = Math.abs(mine - h.qty) > 0.001;
+                  return (
+                    <tr key={h.isin} className="border-t border-black/5 dark:border-white/10">
+                      <td className="py-1.5">{h.name}</td>
+                      <td className="text-right tabular-nums">{h.qty}</td>
+                      <td className={`text-right tabular-nums ${differs ? "text-amber-700" : ""}`}>
+                        {Math.round(mine * 1000) / 1000}
+                        {differs && <span className="ml-1 text-xs">Check</span>}
+                      </td>
+                      <td className="text-right tabular-nums">{rs(h.value_paise / 100)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ))}
+
+      <Card title={`Holdings worked out from your trades (${view.holdings.length}) · invested ${rs(invested)} · value ${rs(current)}`}>
         {view.holdings.length === 0 ? (
           <p className="text-sm opacity-60">No open holdings.</p>
         ) : (
@@ -328,46 +369,6 @@ export default function PortfolioPage() {
         )}
       </Card>
 
-      {statements.map((st) => (
-        <Card
-          key={st.source}
-          title={`${st.source === "zerodha" ? "Zerodha holdings" : st.source === "groww" ? "Groww holdings (at buy price)" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
-        >
-          <p className="mb-2 text-xs opacity-60">
-            {st.source === "zerodha" ? "Fetched from your Zerodha account." : st.source === "groww" ? "Fetched from your Groww account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
-            units changed after the statement date.
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs opacity-60">
-                  <th className="py-1">Name</th>
-                  <th className="text-right">Statement qty</th>
-                  <th className="text-right">From trades</th>
-                  <th className="text-right">Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {st.rows.map((h) => {
-                  const mine = view.holdings.find(([k]) => k === h.isin)?.[1].qty ?? 0;
-                  const differs = Math.abs(mine - h.qty) > 0.001;
-                  return (
-                    <tr key={h.isin} className="border-t border-black/5 dark:border-white/10">
-                      <td className="py-1.5">{h.name}</td>
-                      <td className="text-right tabular-nums">{h.qty}</td>
-                      <td className={`text-right tabular-nums ${differs ? "text-amber-700" : ""}`}>
-                        {Math.round(mine * 1000) / 1000}
-                        {differs && <span className="ml-1 text-xs">Check</span>}
-                      </td>
-                      <td className="text-right tabular-nums">{rs(h.value_paise / 100)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      ))}
 
       {view.fno.bySymbol.length > 0 && (
         <Card title={`F&O contracts (FY ${fy})`}>
