@@ -3,6 +3,7 @@
 import { computeFno, computeGains, formatINR, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
 import { db, fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
@@ -141,6 +142,13 @@ export default function PortfolioPage() {
   const charges = chargesFor(trades!, fy, exactSaved);
   const invested = view.holdings.reduce((n, [, h]) => n + h.cost, 0);
   const current = view.holdings.reduce((n, [k, h]) => n + (price[k] ? h.qty * price[k] : h.cost), 0);
+  const mfKeys = new Set(trades!.filter((t) => t.segment === "MF").map((t) => t.isin || t.symbol));
+  const tradeHoldings = view.holdings.map(([k, h]) => ({
+    name: name(k),
+    isin: /^IN[A-Z0-9]{10}$/.test(k) ? k : "",
+    isMf: mfKeys.has(k),
+    valuePaise: toPaise(price[k] ? h.qty * price[k] : h.cost),
+  }));
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,6 +173,8 @@ export default function PortfolioPage() {
           </Link>
         </div>
       </div>
+
+      <AssetMixCard fromTrades={tradeHoldings} />
 
       {trades!.length === 0 && (
         <Card>

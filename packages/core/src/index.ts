@@ -28,3 +28,4 @@ export * from "./broker/mf-report";
 export * from "./broker/report-statements";
 export * from "./bank-pdf";
 export * from "./tax/salary-statement";
+export * from "./asset-mix";
