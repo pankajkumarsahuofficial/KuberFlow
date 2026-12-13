@@ -24,6 +24,7 @@ const tabs = [
   ["/app/salary", "Salary"],
   ["/app/tax", "Mera tax"],
   ["/app/harvest", "Tax bachayein"],
+  ["/app/itr", "ITR"],
   ["/app/goals", "Goals"],
   ["/app/settings", "Settings"],
 ];
@@ -32,7 +33,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <PinLock>
       <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-black/10 px-4 py-3 dark:border-white/10">
+        <header className="print:hidden flex items-center justify-between gap-4 border-b border-black/10 px-4 py-3 dark:border-white/10">
           <Link href="/app" className="flex items-center gap-2 font-semibold">
             <img src="/icon.svg" alt="" className="h-7 w-7" />
             Kuberflow
@@ -44,7 +45,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <SignOutButton />
           </div>
         </header>
-        <nav className="flex gap-4 overflow-x-auto whitespace-nowrap px-4 py-2 text-sm">
+        <nav className="print:hidden flex gap-4 overflow-x-auto whitespace-nowrap px-4 py-2 text-sm">
           {tabs.map(([href, label]) => (
             <Link key={href} href={href} className="opacity-80 hover:opacity-100">
               {label}

@@ -1,0 +1,135 @@
+import type { RealisedGain } from "../gains/fifo";
+import { EQUITY_GAINS } from "./rules-2026-27";
+
+/** Helps prepare an Indian income tax return from app data. It does not file anything. */
+export type ItrForm = "ITR-1" | "ITR-2" | "ITR-3";
+
+export interface ItrFacts {
+  totalIncome: number;
+  stcg: number;
+  ltcg: number;
+  intraday: number;
+  fno: number;
+  /** Any F&O or intraday trade at all, even with zero net result. */
+  hasBusinessTrades: boolean;
+  /** Losses brought forward from earlier years or carried to next years. */
+  hasCarryForward: boolean;
+}
+
+export interface ItrChoice {
+  form: ItrForm;
+  why: string;
+  dueDate: string;
+}
+
+/**
+ * ITR-1: salary/pension, one house, other sources, income up to 50L, LTCG 112A up to 1.25L, no STCG, no loss to carry.
+ * ITR-2: adds capital gains of any size, but no business income.
+ * ITR-3: needed for F&O and intraday (business income).
+ */
+export function chooseItr(f: ItrFacts, taxYearStart: number): ItrChoice {
+  const july = `31 July ${taxYearStart + 1}`;
+  if (f.hasBusinessTrades || f.intraday !== 0 || f.fno !== 0) {
+    return { form: "ITR-3", why: "F&O ya intraday trading business income maani jaati hai, isliye ITR-3.", dueDate: `31 August ${taxYearStart + 1}` };
+  }
+  if (f.stcg !== 0 || f.ltcg > EQUITY_GAINS.ltcgExemption || f.ltcg < 0 || f.hasCarryForward || f.totalIncome > 5_000_000) {
+    return { form: "ITR-2", why: "Shares par STCG/loss hai ya LTCG ₹1.25 lakh se zyada hai (ya income ₹50 lakh se upar), isliye ITR-2.", dueDate: july };
+  }
+  return { form: "ITR-1", why: "Sirf salary, interest/dividend aur ₹1.25 lakh tak LTCG hai, isliye sabse aasaan ITR-1 (Sahaj).", dueDate: july };
+}
+
+/** Quarter windows the return asks for (dividend in Schedule OS, 111A/112A gains in Schedule CG). */
+export const ITR_QUARTERS = ["Upto 15 Jun", "16 Jun - 15 Sep", "16 Sep - 15 Dec", "16 Dec - 15 Mar", "16 Mar - 31 Mar"] as const;
+
+export function quarterIndex(iso: string): number {
+  const md = iso.slice(5); // "MM-DD"
+  if (md >= "04-01" && md <= "06-15") return 0;
+  if (md >= "06-16" && md <= "09-15") return 1;
+  if (md >= "09-16" && md <= "12-15") return 2;
+  if (md >= "03-16" && md <= "03-31") return 4;
+  return 3; // 16 Dec - 15 Mar
+}
+
+export function byQuarter<T>(items: T[], date: (t: T) => string, amount: (t: T) => number): number[] {
+  const out = [0, 0, 0, 0, 0];
+  for (const t of items) out[quarterIndex(date(t))]! += amount(t);
+  return out.map((n) => Math.round(n * 100) / 100);
+}
+
+export interface Row112A {
+  isin: string;
+  name: string;
+  qty: number;
+  salePrice: number;
+  saleValue: number;
+  cost: number;
+  /** Bought before 1 Feb 2018: the cost may be stepped up to the 31 Jan 2018 price (grandfathering). Fill that by hand. */
+  grandfathered: boolean;
+  gain: number;
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Schedule 112A: long-term sales of listed shares, one row per ISIN. */
+export function schedule112A(realised: RealisedGain[], names: Map<string, string>): Row112A[] {
+  const rows = new Map<string, Row112A>();
+  for (const g of realised) {
+    if (g.bucket !== "LTCG") continue;
+    const r = rows.get(g.symbol) ?? {
+      isin: /^IN[A-Z0-9]{10}$/.test(g.symbol) ? g.symbol : "",
+      name: names.get(g.symbol) ?? g.symbol,
+      qty: 0,
+      salePrice: 0,
+      saleValue: 0,
+      cost: 0,
+      grandfathered: false,
+      gain: 0,
+    };
+    r.qty += g.qty;
+    r.saleValue += g.sellValue;
+    r.cost += g.buyValue;
+    r.gain += g.gain;
+    if (g.buyDate < "2018-02-01") r.grandfathered = true;
+    rows.set(g.symbol, r);
+  }
+  return [...rows.values()].map((r) => ({
+    ...r,
+    salePrice: r2(r.saleValue / r.qty),
+    saleValue: r2(r.saleValue),
+    cost: r2(r.cost),
+    gain: r2(r.gain),
+  }));
+}
+
+const csvCell = (v: string | number) => {
+  const s = String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function schedule112ACsv(rows: Row112A[]): string {
+  const head = [
+    "Share/Unit acquired",
+    "ISIN Code",
+    "Name of the Share/Unit",
+    "No. of Shares/Units",
+    "Sale-price per Share/Unit",
+    "Full Value of Consideration",
+    "Cost of acquisition without indexation",
+    "Fair Market Value per share/unit as on 31st January 2018",
+    "Expenditure wholly and exclusively in connection with transfer",
+    "Balance",
+  ];
+  const body = rows.map((r) => [
+    r.grandfathered ? "On or before 31st January 2018" : "After 31st January 2018",
+    r.isin,
+    r.name,
+    r.qty,
+    r.salePrice,
+    r.saleValue,
+    r.cost,
+    "",
+    0,
+    r.gain,
+  ]);
+  return [head, ...body].map((l) => l.map(csvCell).join(",")).join("\n") + "\n";
+}

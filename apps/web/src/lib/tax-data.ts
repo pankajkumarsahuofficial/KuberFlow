@@ -1,6 +1,6 @@
 "use client";
 
-import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type TaxInput } from "@kuberflow/core";
+import { computeFno, computeGains, fromPaise, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
 import { db, fyOf, listCategories, listTrades, listTxns } from "@/lib/db";
 
 export const SECTIONS = [
@@ -32,6 +32,13 @@ export interface TaxData {
   /** Open equity lots (all years), keyed by ISIN or symbol, for harvesting. */
   lots: OpenLot[];
   names: Map<string, string>;
+  /** This year's equity sales, for Schedule CG / 112A. */
+  realised: RealisedGain[];
+  fnoTurnover: number;
+  hasBusinessTrades: boolean;
+  dividendRows: { pay_date: string; symbol: string; gross: number; tds: number }[];
+  /** Sells with no matching buy in the imported trades. */
+  unmatched: number;
 }
 
 const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(0, 4)) + 1}-03-31`] as const;
@@ -41,7 +48,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const [from, to] = FY_RANGE(fy);
   const [slips, divs, deds, trades, cats, txns] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
-    db().from("dividends").select("gross_paise").gte("pay_date", from).lte("pay_date", to),
+    db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
     listTrades(),
     listCategories(),
@@ -108,5 +115,10 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     deductions: dl,
     lots: gains.open,
     names,
+    realised: gains.realised.filter((g) => fyOf(g.sellDate) === fy),
+    fnoTurnover: fno.turnover,
+    hasBusinessTrades: fyGains.INTRADAY !== 0 || trades.some((t) => t.segment === "FO" && fyOf(t.trade_date) === fy),
+    dividendRows: (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),
+    unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
   };
 }
