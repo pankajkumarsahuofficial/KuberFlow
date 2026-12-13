@@ -1,8 +1,18 @@
-import "server-only";
 import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+/** Upstox's own error text, e.g. "Invalid token used to access API (UDAPI100050)". */
+async function why(r: Response): Promise<string> {
+  try {
+    const e = ((await r.json()) as { errors?: { message?: string; errorCode?: string }[] }).errors?.[0];
+    return e?.message ? `${e.message}${e.errorCode ? ` (${e.errorCode})` : ""}` : `${r.status}`;
+  } catch {
+    return `${r.status}`;
+  }
+}
+
 /**
+ * Used by the server routes and, with the user's own IP, from the browser ("Fetch from this device").
  * Reads up to 3 financial years of Upstox trades with an access token (from the login flow or a
  * read-only Analytics Token), skips any already saved, and saves the rest.
  */
@@ -21,7 +31,7 @@ export async function importUpstoxTrades(
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
         cache: "no-store",
       });
-      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `Upstox refused access (${r.status}). The token may have expired or needs a whitelisted IP` : `trades ${r.status}`);
+      if (!r.ok) throw new Error(`Upstox said: ${await why(r)}`);
       const body = (await r.json()) as { data?: UpstoxTrade[] };
       const data = body.data ?? [];
       all.push(...data);
@@ -89,7 +99,7 @@ export async function importUpstoxHoldings(supabase: SupabaseClient, userId: str
   const get = (path: string) =>
     fetch(`https://api.upstox.com/v2${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store" });
   const hRes = await get("/portfolio/long-term-holdings");
-  if (!hRes.ok) return { error: `holdings ${hRes.status}${hRes.status === 401 || hRes.status === 403 ? " (Upstox refused this token)" : ""}` };
+  if (!hRes.ok) return { error: `Upstox said: ${await why(hRes)}` };
   const shares = mapKiteHoldings(((await hRes.json()) as { data?: KiteHolding[] }).data ?? []);
   const mfRes = await get("/mf/holdings").catch(() => null);
   const mf = mfRes?.ok ? mapMfHoldings(((await mfRes.json()) as { data?: BrokerMfHolding[] }).data ?? []) : [];

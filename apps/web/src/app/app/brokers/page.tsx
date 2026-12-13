@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import BrokerKeys from "@/components/broker-keys";
 import { Card, btnCls, ghostBtnCls } from "@/components/ui";
 import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
+import UpstoxDeviceFetch from "@/components/upstox-device-fetch";
 import { db } from "@/lib/db";
 
 type Id = "upstox" | "zerodha" | "groww" | "kotak";
@@ -170,6 +171,7 @@ export default function BrokersPage() {
                   )}
                 </div>
                 {b.actions.length > 0 && usable.length === 0 && <p className="opacity-70">Finish step 1 to see the fetch button.</p>}
+                {b.id === "upstox" && saved.has("upstox_analytics") && <UpstoxDeviceFetch />}
                 {usable.length > 0 && <p className="mt-1 text-xs opacity-60">{usable.map((a) => a.note).join(" ")} Running it again is safe: nothing is added twice.</p>}
               </li>
               <li>
