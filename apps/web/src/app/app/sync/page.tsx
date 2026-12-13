@@ -47,11 +47,14 @@ interface Source {
   steps?: string;
   /** imports.source / statement_holdings.source values that count as "synced". */
   marks: string[];
+  /** Which data this source fills, to show "data till" (see coverage keys loaded below). */
+  till?: string[];
 }
 
 const SOURCES: Source[] = [
   {
     name: "Upstox",
+    till: ["trades:upstox", "hold:upstox"],
     what: "Shares, mutual funds and 3 years of trades",
     fetch: { label: "Fetch", href: "/api/upstox/connect" },
     tokenFetch: { href: "/api/upstox/analytics-sync", needs: "upstox_analytics" },
@@ -59,6 +62,7 @@ const SOURCES: Source[] = [
   },
   {
     name: "Zerodha",
+    till: ["trades:zerodha", "hold:zerodha"],
     what: "Holdings and today's trades; older trades from the tradebook",
     fetch: { label: "Fetch", href: "/api/zerodha/connect", needs: "zerodha" },
     open: { label: "Open Console tradebook", href: "https://console.zerodha.com/reports/tradebook" },
@@ -67,6 +71,7 @@ const SOURCES: Source[] = [
   },
   {
     name: "Groww: share holdings (API)",
+    till: ["hold:groww"],
     what: "Current share holdings with your Groww API key",
     fetch: { label: "Fetch", href: "/api/groww/sync", needs: "groww" },
     marks: ["groww"],
@@ -82,12 +87,14 @@ const SOURCES: Source[] = [
   ).map(([name, what, steps, marks]) => ({
     name,
     what,
+    till: marks[0] === "mf_report" ? ["trades:cas"] : marks[0] === "groww_tradebook" ? ["trades:groww"] : marks[0] === "dividend_report" ? ["dividends"] : marks.map((m) => `hold:${m}`),
     open: { label: "Open Groww reports", href: "https://groww.in/user/profile/report" },
     steps: `${steps} Click Download (Excel).`,
     marks,
   })),
   {
     name: "Kotak Neo",
+    till: ["trades:kotak"],
     what: "Trades (Kotak's API needs MPIN, which Kuberflow never asks for)",
     open: { label: "Open Kotak Neo", href: "https://neo.kotaksecurities.com/" },
     steps: "Reports → Trade book → pick dates → Download (Excel or CSV).",
@@ -95,6 +102,7 @@ const SOURCES: Source[] = [
   },
   {
     name: "All mutual funds (CAS)",
+    till: ["trades:cas"],
     what: "Every fund from every app, in one statement",
     open: { label: "Open MF Central", href: "https://www.mfcentral.com/" },
     steps: "Log in → Reports → CAS → Detailed, full period. The PDF comes by email; its password is the one you set.",
@@ -102,6 +110,7 @@ const SOURCES: Source[] = [
   },
   {
     name: "Demat statement (NSDL/CDSL)",
+    till: ["hold:nsdl", "hold:cdsl", "hold:depository"],
     what: "All shares and funds held in demat",
     open: { label: "Open NSDL CAS", href: "https://nsdlcas.nsdl.com/" },
     steps: "Monthly CAS comes by email; or request it here. Password is usually your PAN + date of birth.",
@@ -116,12 +125,14 @@ const SOURCES: Source[] = [
   },
   {
     name: "Form 16",
+    till: ["form16"],
     what: "Salary and TDS from your employer",
     steps: "Get the PDF from your employer's HR/payroll portal.",
     marks: ["form16"],
   },
   {
     name: "Bank account",
+    till: ["bank"],
     what: "Spending and income",
     steps: "Net banking → Account statement → pick dates → Download as Excel or CSV.",
     marks: ["bank_csv"],
@@ -154,6 +165,8 @@ export default function SyncPage() {
   const router = useRouter();
   const [last, setLast] = useState<Map<string, string>>(new Map());
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [cover, setCover] = useState<Map<string, string>>(new Map());
+  const [now, setNow] = useState(0);
   const queue = useSyncExternalStore(subscribeQueue, getQueue, () => noQueue);
   const [pw, setPw] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -208,6 +221,29 @@ export default function SyncPage() {
       put("form16", f16.data?.[0]?.created_at);
       setLast(m);
       setSaved(new Set((creds.data ?? []).map((c) => c.broker)));
+
+      // "Data till": the latest date each kind of data reaches.
+      const c = new Map<string, string>();
+      const latest = async (table: string, col: string, filter?: [string, string]) => {
+        let q = db().from(table).select(col).order(col, { ascending: false }).limit(1);
+        if (filter) q = q.eq(filter[0], filter[1]);
+        const r = await q;
+        return ((r.data ?? [])[0] as unknown as Record<string, string> | undefined)?.[col];
+      };
+      const brokers = ["upstox", "zerodha", "groww", "kotak", "cas"];
+      const [tr, div, bank] = await Promise.all([
+        Promise.all(brokers.map((b) => latest("trades", "trade_date", ["broker", b]))),
+        latest("dividends", "pay_date"),
+        latest("transactions", "txn_date"),
+      ]);
+      brokers.forEach((b, i) => tr[i] && c.set(`trades:${b}`, tr[i]!));
+      if (div) c.set("dividends", div);
+      if (bank) c.set("bank", bank);
+      for (const r of hold.data ?? []) if (!c.has(`hold:${r.source}`)) c.set(`hold:${r.source}`, r.as_on);
+      const fy = (f16.data?.[0] as { created_at?: string } | undefined)?.created_at;
+      if (fy) c.set("form16", fy);
+      setCover(c);
+      setNow(Date.now());
     })();
   }, []);
 
@@ -389,15 +425,34 @@ export default function SyncPage() {
         <ul className="divide-y divide-black/5 dark:divide-white/10">
           {SOURCES.map((s) => {
             const when = s.marks.map((k) => last.get(k)).filter(Boolean).sort().pop();
+            const till = (s.till ?? []).map((k) => cover.get(k)).filter(Boolean).sort().pop();
+            const ageDays = when ? (now - new Date(when).getTime()) / 86_400_000 : Infinity;
+            const fresh = ageDays <= 7;
             const canFetch = s.fetch && (!s.fetch.needs || saved.has(s.fetch.needs));
             const fetchHref = s.tokenFetch && saved.has(s.tokenFetch.needs) ? s.tokenFetch.href : s.fetch?.href;
             return (
               <li key={s.name} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="font-medium">
-                    {when ? <span className="mr-1 text-emerald-600">✓</span> : <span className="mr-1 opacity-40">○</span>}
+                    {!when ? (
+                      <span className="mr-1 opacity-40" title="Not synced yet">○</span>
+                    ) : fresh ? (
+                      <span className="mr-1 text-emerald-600" title="Synced in the last 7 days">✓</span>
+                    ) : (
+                      <span className="mr-1 text-amber-600" title="Older than 7 days">⚠</span>
+                    )}
                     {s.name}
-                    <span className="ml-2 text-xs font-normal opacity-60">{when ? `last synced ${fmtDate(when)}` : "not synced yet"}</span>
+                  </div>
+                  <div className="text-xs">
+                    {when ? (
+                      <span className={fresh ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}>
+                        Last synced {fmtDate(when)}
+                        {fresh ? "" : " · needs a re-sync"}
+                      </span>
+                    ) : (
+                      <span className="opacity-60">Not synced yet</span>
+                    )}
+                    {till && <span className="opacity-70"> · data till {fmtDate(till)}</span>}
                   </div>
                   <div className="text-xs opacity-70">{s.what}</div>
                   {s.steps && <div className="text-xs opacity-70">On the site: {s.steps}</div>}
@@ -414,12 +469,12 @@ export default function SyncPage() {
                 <div className="flex shrink-0 gap-2">
                   {canFetch && (
                     <a href={fetchHref} className={btnCls}>
-                      {s.fetch!.label}
+                      {when ? "Re-sync" : s.fetch!.label}
                     </a>
                   )}
                   {s.open && (
                     <a href={s.open.href} target="_blank" rel="noreferrer" className={ghostBtnCls}>
-                      {s.open.label} ↗
+                      {when && !canFetch ? "Re-download ↗" : `${s.open.label} ↗`}
                     </a>
                   )}
                 </div>
