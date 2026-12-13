@@ -331,10 +331,10 @@ export default function PortfolioPage() {
       {statements.map((st) => (
         <Card
           key={st.source}
-          title={`${st.source === "zerodha" ? "Zerodha holdings" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
+          title={`${st.source === "zerodha" ? "Zerodha holdings" : st.source === "groww" ? "Groww holdings (at buy price)" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
         >
           <p className="mb-2 text-xs opacity-60">
-            {st.source === "zerodha" ? "Fetched from your Zerodha account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
+            {st.source === "zerodha" ? "Fetched from your Zerodha account." : st.source === "groww" ? "Fetched from your Groww account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
             units changed after the statement date.
           </p>
           <div className="overflow-x-auto">

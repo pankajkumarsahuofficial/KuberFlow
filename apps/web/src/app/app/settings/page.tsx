@@ -61,6 +61,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
       <BrokerKeys broker="upstox" />
       <BrokerKeys broker="zerodha" />
+      <BrokerKeys broker="groww" />
       <ErrorNote error={error} />
       <DeviceLockSettings />
       <Card title="Download your data">

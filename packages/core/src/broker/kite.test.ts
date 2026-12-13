@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapKiteHoldings, mapKiteTrades } from "./kite";
+import { mapGrowwHoldings, mapKiteHoldings, mapKiteTrades } from "./kite";
 
 describe("Kite trades", () => {
   it("maps equity and F&O, skips commodity, fills ISIN from holdings", () => {
@@ -28,5 +28,13 @@ describe("Kite holdings", () => {
       { tradingsymbol: "SOLD", isin: "INE000000000", quantity: 0 },
     ]);
     expect(h).toEqual([{ isin: "INE009A01021", name: "INFY", qty: 15, price: 1600, valuePaise: 2400000 }]);
+  });
+});
+
+describe("Groww holdings", () => {
+  it("values at average price", () => {
+    expect(mapGrowwHoldings([{ isin: "INE009A01021", trading_symbol: "INFY", quantity: 4, average_price: 1500 }])).toEqual([
+      { isin: "INE009A01021", name: "INFY", qty: 4, price: 1500, valuePaise: 600000 },
+    ]);
   });
 });

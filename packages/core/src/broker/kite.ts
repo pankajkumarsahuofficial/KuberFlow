@@ -92,3 +92,18 @@ export function mapKiteHoldings(data: KiteHolding[]): BrokerHolding[] {
   }
   return [...by.values()];
 }
+
+/** One row from Groww Trade API GET /v1/holdings/user. */
+export interface GrowwHolding {
+  isin?: string;
+  trading_symbol?: string;
+  quantity?: number | string;
+  average_price?: number | string;
+}
+
+/** Maps Groww holdings to holding rows, valued at the average buy price (Groww's holdings call has no live price). */
+export function mapGrowwHoldings(data: GrowwHolding[]): BrokerHolding[] {
+  return mapKiteHoldings(
+    data.map((h) => ({ isin: h.isin, tradingsymbol: h.trading_symbol, quantity: h.quantity, average_price: h.average_price })),
+  );
+}

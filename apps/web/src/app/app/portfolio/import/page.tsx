@@ -36,13 +36,25 @@ export default function TradeImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [upstox, setUpstox] = useState<string | null>(null);
   const [zerodha, setZerodha] = useState<string | null>(null);
+  const [groww, setGroww] = useState<string | null>(null);
 
   // Result of the "Connect Upstox" round trip, passed back in the address bar.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    const gs = q.get("groww");
+    if (gs) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
+      setGroww(
+        gs === "done"
+          ? `Groww holdings updated: ${q.get("holdings") ?? 0} shares (see Portfolio).`
+          : gs === "not-configured"
+            ? "Save your Groww API key and secret in Settings first."
+            : `Groww fetch failed (${q.get("reason") ?? "unknown error"}). If Groww asked for approval, approve the key in the Groww app and try again.`,
+      );
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     const zs = q.get("zerodha");
     if (zs) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
       setZerodha(
         zs === "done"
           ? `Zerodha connected. ${q.get("holdings") ?? 0} holdings updated (see Portfolio). ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`
@@ -191,6 +203,20 @@ export default function TradeImportPage() {
         {zerodha && <p className="mt-2 text-sm font-medium">{zerodha}</p>}
         <a href="/api/zerodha/connect" className={`${btnCls} mt-3 inline-block`}>
           Connect Zerodha
+        </a>
+      </Card>
+      <Card title="Groww: holdings">
+        <p className="text-sm opacity-80">
+          Fetches your current Groww share holdings with your own Groww API key. Approve the key in the Groww app once a day when Groww asks.
+          Groww does not give trades this way, so import the order history file below for trades. First time? Save your Groww API key in{" "}
+          <Link href="/app/settings" className="underline">
+            Settings
+          </Link>
+          .
+        </p>
+        {groww && <p className="mt-2 text-sm font-medium">{groww}</p>}
+        <a href="/api/groww/sync" className={`${btnCls} mt-3 inline-block`}>
+          Fetch Groww holdings
         </a>
       </Card>
       <p className="text-sm opacity-70">Groww, Zerodha, Kotak, or Upstox without connecting: import the tradebook file.</p>

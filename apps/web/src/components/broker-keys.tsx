@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 
-type BrokerId = "upstox" | "zerodha";
+type BrokerId = "upstox" | "zerodha" | "groww";
 
 const BROKERS: Record<
   BrokerId,
-  { name: string; appsUrl: string; appsLabel: string; steps: string[]; note: string }
+  { name: string; appsUrl: string; appsLabel: string; steps: string[]; note: string; redirect?: boolean; action?: string }
 > = {
   upstox: {
     name: "Upstox",
@@ -16,6 +16,8 @@ const BROKERS: Record<
     appsLabel: "account.upstox.com/developer/apps",
     steps: ["Create a new app (any name, for example Kuberflow). It is free."],
     note: "Upstox lets a personal app fetch only its owner's account, so each person saves their own.",
+    redirect: true,
+    action: "Connect Upstox",
   },
   zerodha: {
     name: "Zerodha",
@@ -23,6 +25,19 @@ const BROKERS: Record<
     appsLabel: "developers.kite.trade/apps",
     steps: ["Sign up with your Zerodha client ID, then create a new app of type Personal (free)."],
     note: "Kite gives your holdings and only today's trades, so keep importing the tradebook file for older trades.",
+    redirect: true,
+    action: "Connect Zerodha",
+  },
+  groww: {
+    name: "Groww",
+    appsUrl: "https://groww.in/trade-api",
+    appsLabel: "groww.in/trade-api",
+    steps: [
+      "Open Trading APIs in your Groww profile and create an API key with the \"API key and secret\" option (not TOTP).",
+      "Each day before fetching, approve the key in the Groww app or website when Groww asks.",
+    ],
+    note: "Groww gives holdings only (valued at your average buy price). Import the Groww order history file for trades.",
+    action: "Fetch Groww holdings",
   },
 };
 
@@ -59,7 +74,7 @@ export default function BrokerKeys({ broker = "upstox" }: { broker?: BrokerId })
     setBusy(false);
     if (error) return setError(error.message);
     setForm({ key: "", secret: "" });
-    setMsg(`Saved. Go to Portfolio > Import trades and tap Connect ${b.name}.`);
+    setMsg(`Saved. Go to Portfolio > Import trades and tap ${b.action}.`);
     await load();
   }
 
@@ -91,9 +106,11 @@ export default function BrokerKeys({ broker = "upstox" }: { broker?: BrokerId })
         {b.steps.map((t) => (
           <li key={t}>{t}</li>
         ))}
-        <li>
-          Set the Redirect URL to <code className="rounded bg-black/5 px-1 text-xs dark:bg-white/10">{origin}/api/{broker}/callback</code>
-        </li>
+        {b.redirect && (
+          <li>
+            Set the Redirect URL to <code className="rounded bg-black/5 px-1 text-xs dark:bg-white/10">{origin}/api/{broker}/callback</code>
+          </li>
+        )}
         <li>Copy the API Key and API Secret into the boxes below and save.</li>
       </ol>
       <ErrorNote error={error} />
