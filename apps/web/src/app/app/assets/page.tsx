@@ -1,0 +1,181 @@
+"use client";
+
+import { ASSET_KINDS, assetValue, formatINR, toPaise, type AssetKind } from "@kuberflow/core";
+import { useCallback, useEffect, useState } from "react";
+import BulkUpload from "@/components/bulk-upload";
+import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { assetsBulk } from "@/lib/bulk";
+import { db, today, userId } from "@/lib/db";
+
+export interface Asset {
+  id: string;
+  kind: AssetKind;
+  name: string;
+  institution: string | null;
+  invested_paise: number;
+  current_value_paise: number | null;
+  rate: number | null;
+  start_date: string | null;
+  maturity_date: string | null;
+  note: string | null;
+  closed: boolean;
+}
+
+const kindLabel = (k: string) => ASSET_KINDS.find(([x]) => x === k)?.[1] ?? k;
+const dateIN = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+export default function AssetsPage() {
+  const [rows, setRows] = useState<Asset[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const empty = { kind: "fd" as AssetKind, name: "", institution: "", invested: "", value: "", rate: "", start: "", maturity: "", note: "" };
+  const [f, setF] = useState(empty);
+  const t = today();
+
+  const load = useCallback(async () => {
+    const { data, error } = await db().from("assets").select("*").eq("closed", false).order("created_at");
+    if (error) return setError(/does not exist|schema cache/i.test(error.message) ? "This page is being set up. Please try again in a few minutes." : error.message);
+    setRows((data ?? []).map((a) => ({ ...a, invested_paise: Number(a.invested_paise), current_value_paise: a.current_value_paise === null ? null : Number(a.current_value_paise), rate: a.rate === null ? null : Number(a.rate) })) as Asset[]);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load data on mount
+    void load();
+  }, [load]);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!f.name.trim() || !(Number(f.invested) > 0)) return setError("Please fill in a name and the amount invested.");
+    const { error } = await db()
+      .from("assets")
+      .insert({
+        user_id: await userId(),
+        kind: f.kind,
+        name: f.name.trim(),
+        institution: f.institution.trim() || null,
+        invested_paise: toPaise(f.invested),
+        current_value_paise: f.value ? toPaise(f.value) : null,
+        rate: f.rate ? Number(f.rate) : null,
+        start_date: f.start || null,
+        maturity_date: f.maturity || null,
+        note: f.note.trim() || null,
+      });
+    if (error) return setError(error.message);
+    setF({ ...empty, kind: f.kind });
+    await load();
+  }
+
+  async function updateValue(a: Asset) {
+    const v = window.prompt(`${a.name}: current value today (₹)`, a.current_value_paise !== null ? String(a.current_value_paise / 100) : "");
+    if (v === null) return;
+    const { error } = await db()
+      .from("assets")
+      .update({ current_value_paise: v.trim() ? toPaise(v.replace(/[₹,\s]/g, "")) : null, updated_at: new Date().toISOString() })
+      .eq("id", a.id);
+    if (error) return setError(error.message);
+    await load();
+  }
+
+  async function close(a: Asset) {
+    const { error } = await db().from("assets").update({ closed: true }).eq("id", a.id);
+    if (error) return setError(error.message);
+    await load();
+  }
+
+  const valued = (rows ?? []).map((a) => ({ a, ...assetValue(a, t) }));
+  const total = valued.reduce((n, x) => n + x.value, 0);
+  const invested = valued.reduce((n, x) => n + x.a.invested_paise, 0);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">FD, PPF, NPS and more</h1>
+      <p className="text-sm opacity-80">
+        Investments outside your demat account: fixed and recurring deposits, PPF, EPF, NPS, Sukanya Samriddhi, gold, bonds and property. They
+        count in your net worth on Goals.
+      </p>
+      <ErrorNote error={error} />
+      {rows && (
+        <Card title={`Total ${formatINR(total)}`} right={<span className="text-sm opacity-70">Invested {formatINR(invested)}</span>}>
+          {rows.length === 0 && <p className="text-sm opacity-60">Nothing added yet.</p>}
+          <ul className="divide-y divide-black/5 dark:divide-white/10">
+            {valued.map(({ a, value, estimated }) => {
+              const matured = a.maturity_date && a.maturity_date <= t;
+              return (
+                <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {a.name} <span className="text-xs font-normal opacity-60">· {kindLabel(a.kind)}</span>
+                    </p>
+                    <p className="text-xs opacity-60">
+                      {[a.institution, a.rate !== null ? `${a.rate}%` : null, a.maturity_date ? `${matured ? "Matured" : "Matures"} ${dateIN(a.maturity_date)}` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="tabular-nums">{formatINR(value)}</p>
+                    <p className="text-xs opacity-60">{estimated ? "estimate" : "your value"}</p>
+                    <div className="mt-1 flex gap-2 text-xs">
+                      <button className="underline opacity-70" onClick={() => void updateValue(a)}>
+                        Update value
+                      </button>
+                      <button className="underline opacity-70" onClick={() => void close(a)}>
+                        {matured ? "Mark closed" : "Remove"}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Card title="Add an investment">
+        <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
+          <Field label="Type">
+            <select className={inputCls} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AssetKind })}>
+              {ASSET_KINDS.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Name">
+            <input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="SBI FD 2026" />
+          </Field>
+          <Field label="Bank or institution (optional)">
+            <input className={inputCls} value={f.institution} onChange={(e) => setF({ ...f, institution: e.target.value })} />
+          </Field>
+          <Field label="Amount invested (₹)">
+            <input className={inputCls} inputMode="decimal" value={f.invested} onChange={(e) => setF({ ...f, invested: e.target.value.replace(/[^\d.]/g, "") })} />
+          </Field>
+          <Field label="Current value (₹, optional)">
+            <input className={inputCls} inputMode="decimal" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value.replace(/[^\d.]/g, "") })} />
+          </Field>
+          <Field label="Interest rate % (optional)">
+            <input className={inputCls} inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value.replace(/[^\d.]/g, "") })} />
+          </Field>
+          <Field label="Start date (optional)">
+            <input type="date" className={inputCls} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
+          </Field>
+          <Field label="Maturity date (optional)">
+            <input type="date" className={inputCls} value={f.maturity} onChange={(e) => setF({ ...f, maturity: e.target.value })} />
+          </Field>
+          <Field label="Note (optional)">
+            <input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          </Field>
+          <div className="sm:col-span-3">
+            <button className={btnCls}>Add</button>
+          </div>
+        </form>
+        <p className="mt-2 text-xs opacity-60">
+          For an FD, add the rate and start date and leave Current value empty: Kuberflow estimates the interest (compounded every quarter). For
+          PPF, EPF and NPS, update the value from your passbook or statement now and then.
+        </p>
+      </Card>
+
+      <BulkUpload {...assetsBulk()} onDone={() => void load()} />
+    </div>
+  );
+}

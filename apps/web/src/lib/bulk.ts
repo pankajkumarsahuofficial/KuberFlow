@@ -1,6 +1,6 @@
 "use client";
 
-import { LOSS_KINDS, bulkKey, toPaise, tradeFingerprint, type BulkColumn, type BulkRow } from "@kuberflow/core";
+import { ASSET_KINDS, LOSS_KINDS, bulkKey, toPaise, tradeFingerprint, type BulkColumn, type BulkRow } from "@kuberflow/core";
 import { ACCOUNT_LABEL, db, fyOf, today, userId, type Account, type AccountKind, type Category } from "@/lib/db";
 import { LOAN_KINDS } from "@/lib/loans";
 import { SECTIONS } from "@/lib/tax-data";
@@ -497,6 +497,102 @@ export function rebalanceBulk(): BulkConfig {
           amount_paise: r.amount === null ? null : toPaise(n(r.amount)),
           units: r.units === null ? null : n(r.units),
           source: s(r.source)?.trim() || null,
+          note: s(r.note),
+        })),
+      );
+    },
+  };
+}
+
+export const POLICY_KINDS: [string, string][] = [
+  ["term", "Term life"],
+  ["health", "Health"],
+  ["life", "Life / endowment / ULIP"],
+  ["vehicle", "Vehicle"],
+  ["home", "Home"],
+  ["other", "Other"],
+];
+export const FREQUENCIES: [string, string][] = [
+  ["monthly", "Monthly"],
+  ["quarterly", "Quarterly"],
+  ["half_yearly", "Half-yearly"],
+  ["yearly", "Yearly"],
+  ["single", "Single (one time)"],
+];
+
+export function assetsBulk(): BulkConfig {
+  return {
+    title: "Bulk upload FDs, PPF, NPS and other investments",
+    fileName: "kuberflow-investments",
+    columns: [
+      { key: "kind", label: "Type", type: "choice", choices: ASSET_KINDS.map(([, l]) => l), required: true, example: "Fixed deposit" },
+      { key: "name", label: "Name", type: "text", required: true, example: "SBI FD 2026" },
+      { key: "institution", label: "Bank or institution", type: "text", example: "SBI" },
+      { key: "invested", label: "Amount invested (₹)", type: "number", required: true, example: "100000" },
+      { key: "value", label: "Current value (₹)", type: "number", example: "" },
+      { key: "rate", label: "Interest rate (%)", type: "number", example: "7.1" },
+      { key: "start", label: "Start date", type: "date", example: "01-04-2026" },
+      { key: "maturity", label: "Maturity date", type: "date", example: "01-04-2027" },
+      { key: "note", label: "Note", type: "text", example: "" },
+    ],
+    note: "Leave Current value empty for an FD with a rate and start date; Kuberflow estimates the interest.",
+    keyOf: (r) => bulkKey(fromLabel(ASSET_KINDS, r.kind), r.name),
+    existingKeys: async () => (await all<{ kind: string; name: string }>("assets", "kind,name")).map((a) => bulkKey(a.kind, a.name)),
+    save: async (rows) => {
+      const uid = await userId();
+      await insertAll(
+        "assets",
+        rows.map((r) => ({
+          user_id: uid,
+          kind: fromLabel(ASSET_KINDS, r.kind),
+          name: String(r.name).trim(),
+          institution: s(r.institution)?.trim() || null,
+          invested_paise: toPaise(n(r.invested)),
+          current_value_paise: r.value === null ? null : toPaise(n(r.value)),
+          rate: r.rate === null ? null : n(r.rate),
+          start_date: r.start,
+          maturity_date: r.maturity,
+          note: s(r.note),
+        })),
+      );
+    },
+  };
+}
+
+export function insuranceBulk(): BulkConfig {
+  return {
+    title: "Bulk upload insurance policies",
+    fileName: "kuberflow-insurance",
+    columns: [
+      { key: "kind", label: "Type", type: "choice", choices: POLICY_KINDS.map(([, l]) => l), required: true, example: "Health" },
+      { key: "insurer", label: "Insurer", type: "text", required: true, example: "Star Health" },
+      { key: "policy_no", label: "Policy number", type: "text", example: "" },
+      { key: "cover", label: "Cover / sum assured (₹)", type: "number", example: "1000000" },
+      { key: "premium", label: "Premium (₹)", type: "number", required: true, example: "18000" },
+      { key: "frequency", label: "Pay every", type: "choice", choices: FREQUENCIES.map(([, l]) => l), required: true, example: "Yearly" },
+      { key: "next_due", label: "Next due date", type: "date", example: "15-03-2027" },
+      { key: "end", label: "Policy end date", type: "date", example: "" },
+      { key: "note", label: "Note", type: "text", example: "" },
+    ],
+    keyOf: (r) => bulkKey(fromLabel(POLICY_KINDS, r.kind), r.insurer, r.policy_no, r.premium),
+    existingKeys: async () =>
+      (await all<{ kind: string; insurer: string; policy_no: string | null; premium_paise: number }>("insurance_policies", "kind,insurer,policy_no,premium_paise")).map((x) =>
+        bulkKey(x.kind, x.insurer, x.policy_no, p(Number(x.premium_paise))),
+      ),
+    save: async (rows) => {
+      const uid = await userId();
+      await insertAll(
+        "insurance_policies",
+        rows.map((r) => ({
+          user_id: uid,
+          kind: fromLabel(POLICY_KINDS, r.kind),
+          insurer: String(r.insurer).trim(),
+          policy_no: s(r.policy_no)?.trim() || null,
+          cover_paise: r.cover === null ? null : toPaise(n(r.cover)),
+          premium_paise: toPaise(n(r.premium)),
+          frequency: fromLabel(FREQUENCIES, r.frequency),
+          next_due: r.next_due,
+          end_date: r.end,
           note: s(r.note),
         })),
       );

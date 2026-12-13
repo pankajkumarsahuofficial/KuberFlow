@@ -23,6 +23,8 @@ const GROUPS: [string, [string, string][]][] = [
     "Investments",
     [
       ["/app/portfolio", "Portfolio"],
+      ["/app/assets", "FD, PPF, NPS"],
+      ["/app/insurance", "Insurance"],
       ["/app/rebalance", "Rebalance plan"],
       ["/app/dividends", "Dividend"],
     ],

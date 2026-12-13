@@ -1,6 +1,7 @@
 "use client";
 
-import { computeGains, formatINR, toPaise } from "@kuberflow/core";
+import { assetValue, computeGains, formatINR, toPaise, type AssetLike } from "@kuberflow/core";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { balances, db, listAccounts, listTrades, listTxns, today, userId } from "@/lib/db";
@@ -22,6 +23,7 @@ interface Worth {
   invested: number;
   market: number;
   priced: boolean;
+  other: number;
 }
 
 function monthsLeft(date: string | null) {
@@ -45,6 +47,9 @@ export default function GoalsPage() {
       listTrades(),
       db().from("holding_prices").select("symbol,price"),
     ]);
+    // FD, PPF, NPS and other investments (the table may not exist on older setups).
+    const assets = await db().from("assets").select("kind,invested_paise,current_value_paise,rate,start_date,maturity_date").eq("closed", false);
+    const other = (assets.data ?? []).reduce((n, a) => n + assetValue(a as AssetLike, today()).value, 0);
     if (g.error) throw new Error(g.error.message);
     setGoals(g.data as Goal[]);
     const bal = [...balances(accounts, txns).values()];
@@ -73,6 +78,7 @@ export default function GoalsPage() {
       invested: toPaise(invested),
       market: toPaise(market),
       priced,
+      other,
     });
   }, []);
 
@@ -114,7 +120,7 @@ export default function GoalsPage() {
       <ErrorNote error={error} />
       {worth && (
         <Card>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-5">
             <div>
               <p className="text-xs opacity-60">Bank, cash, wallet</p>
               <p className="text-lg font-semibold tabular-nums">{formatINR(worth.cash)}</p>
@@ -124,12 +130,20 @@ export default function GoalsPage() {
               <p className="text-lg font-semibold tabular-nums">{formatINR(worth.market)}</p>
             </div>
             <div>
+              <p className="text-xs opacity-60">
+                <Link href="/app/assets" className="underline">
+                  FD, PPF, NPS, gold
+                </Link>
+              </p>
+              <p className="text-lg font-semibold tabular-nums">{formatINR(worth.other)}</p>
+            </div>
+            <div>
               <p className="text-xs opacity-60">Debt (cards, loans)</p>
               <p className="text-lg font-semibold tabular-nums text-red-600">{formatINR(worth.debt)}</p>
             </div>
             <div>
               <p className="text-xs opacity-60">Total net worth</p>
-              <p className="text-2xl font-semibold tabular-nums">{formatINR(worth.cash + worth.market + worth.debt)}</p>
+              <p className="text-2xl font-semibold tabular-nums">{formatINR(worth.cash + worth.market + worth.other + worth.debt)}</p>
             </div>
           </div>
           {!worth.priced && worth.invested > 0 && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatINR, taxCalendar, upcoming } from "@kuberflow/core";
+import { formatINR, nextPremiumDate, taxCalendar, upcoming, type PremiumFrequency } from "@kuberflow/core";
 import Link from "next/link";
 import GettingStarted from "@/components/getting-started";
 import { useEffect, useState } from "react";
@@ -46,9 +46,24 @@ export default function Dashboard() {
           amount: r.amount_paise,
           kind: r.kind,
         }));
+      // Insurance premiums and FD/RD maturities in the next 30 days (tables may not exist on older setups).
+      const in30 = new Date(`${t}T00:00:00Z`);
+      in30.setUTCDate(in30.getUTCDate() + 30);
+      const end30 = in30.toISOString().slice(0, 10);
+      const [pol, ast] = await Promise.all([
+        db().from("insurance_policies").select("insurer,kind,premium_paise,frequency,next_due,end_date"),
+        db().from("assets").select("name,maturity_date").eq("closed", false).gte("maturity_date", t).lte("maturity_date", end30),
+      ]);
+      const premiums = (pol.data ?? []).flatMap((p) => {
+        const due = nextPremiumDate(p.next_due, p.frequency as PremiumFrequency, t);
+        return due && due <= end30 && (!p.end_date || due <= p.end_date)
+          ? [{ date: due, title: `${p.insurer} premium`, detail: "Insurance premium due", amount: Number(p.premium_paise), kind: "expense" }]
+          : [];
+      });
+      const maturities = (ast.data ?? []).map((a) => ({ date: a.maturity_date as string, title: `${a.name} matures`, detail: "Plan where to reinvest" }));
       const fyStart = Number(t.slice(0, 4)) - (t.slice(5, 7) < "04" ? 1 : 0);
       const taxDates = upcoming([...taxCalendar(fyStart), ...taxCalendar(fyStart + 1)], t, 30);
-      const coming = [...bills, ...taxDates].sort((a, b) => a.date.localeCompare(b.date));
+      const coming = [...bills, ...premiums, ...maturities, ...taxDates].sort((a, b) => a.date.localeCompare(b.date));
       const bal = balances(accounts, all);
       const thisMonth = all.filter((t) => t.txn_date.startsWith(month));
       setS({

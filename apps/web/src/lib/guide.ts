@@ -97,6 +97,23 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         ],
       },
       {
+        id: "assets",
+        href: "/app/assets",
+        title: "FD, PPF, NPS",
+        what: "Investments outside demat: FD, RD, PPF, EPF, NPS, Sukanya, gold, bonds, property. They add to your net worth, and maturities show on Home.",
+        steps: [
+          "Add each one with the amount invested. For an FD also add the rate and dates; the interest is estimated for you.",
+          "For PPF, EPF and NPS, tap Update value now and then using your passbook or statement.",
+        ],
+      },
+      {
+        id: "insurance",
+        href: "/app/insurance",
+        title: "Insurance",
+        what: "All your policies with cover and premium due dates. Premiums due in the next 30 days show on Home.",
+        steps: ["Add each policy with premium, how often you pay and the next due date.", "Check your total life and health cover at the top."],
+      },
+      {
         id: "rebalance",
         href: "/app/rebalance",
         title: "Rebalance plan",

@@ -8,7 +8,7 @@ import BrokerKeys from "@/components/broker-keys";
 import DeviceLockSettings from "@/components/device-lock-settings";
 import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
 
-const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "imports"];
+const TABLES = ["profiles", "accounts", "categories", "transactions", "recurring_rules", "payslips", "trades", "dividends", "tax_deductions", "goals", "holding_prices", "fy_charges", "loans", "loan_prepayments", "past_losses", "form16", "tax_payments", "statement_holdings", "rebalance_steps", "assets", "insurance_policies", "imports"];
 
 export default function SettingsPage() {
   const router = useRouter();
