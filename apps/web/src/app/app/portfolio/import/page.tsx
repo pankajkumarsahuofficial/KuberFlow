@@ -32,21 +32,35 @@ export default function TradeImportPage() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [upstox, setUpstox] = useState<string | null>(null);
+  const [zerodha, setZerodha] = useState<string | null>(null);
 
   // Result of the "Connect Upstox" round trip, passed back in the address bar.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    const zs = q.get("zerodha");
+    if (zs) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
+      setZerodha(
+        zs === "done"
+          ? `Zerodha connected. ${q.get("holdings") ?? 0} holdings updated (see Portfolio). ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`
+          : zs === "not-configured"
+            ? "Save your Zerodha API key in Settings first."
+            : zs === "cancelled"
+              ? "Zerodha login was cancelled or expired. Please try again."
+              : `Zerodha fetch failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`,
+      );
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     const st = q.get("upstox");
     if (!st) return;
     const msg =
       st === "done"
         ? `Upstox connected. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new trades added (the rest were already here).`
         : st === "not-configured"
-          ? "Upstox connection is not set up on this site yet."
+          ? "Save your Upstox API key in Settings first."
           : st === "cancelled"
             ? "Upstox login was cancelled or expired. Please try again."
             : `Upstox import failed (${q.get("reason") ?? "unknown error"}). Please try again, or use the file import below.`;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
     setUpstox(msg);
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -159,6 +173,21 @@ export default function TradeImportPage() {
         {upstox && <p className="mt-2 text-sm font-medium">{upstox}</p>}
         <a href="/api/upstox/connect" className={`${btnCls} mt-3 inline-block`}>
           Connect Upstox
+        </a>
+      </Card>
+      <Card title="Zerodha: holdings and today’s trades">
+        <p className="text-sm opacity-80">
+          Log in on Zerodha&apos;s own Kite page and Kuberflow fetches your current holdings and today&apos;s trades. Zerodha does not give older
+          trades this way, so import the Console tradebook file below for past years. Kuberflow never sees your Zerodha password, PIN or TOTP,
+          and the access is used once and not saved. First time? Save your Kite API key in{" "}
+          <Link href="/app/settings" className="underline">
+            Settings
+          </Link>
+          .
+        </p>
+        {zerodha && <p className="mt-2 text-sm font-medium">{zerodha}</p>}
+        <a href="/api/zerodha/connect" className={`${btnCls} mt-3 inline-block`}>
+          Connect Zerodha
         </a>
       </Card>
       <p className="text-sm opacity-70">Groww, Zerodha, Kotak, or Upstox without connecting: import the tradebook file.</p>

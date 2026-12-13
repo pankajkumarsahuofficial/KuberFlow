@@ -52,16 +52,31 @@ export default function PortfolioPage() {
   }
 
   const [price, setPrice] = useState<Record<string, number>>({});
-  const [statement, setStatement] = useState<{ as_on: string; isin: string; name: string; kind: string; qty: number; value_paise: number }[]>([]);
+  const [statements, setStatements] = useState<
+    { source: string; asOn: string; rows: { isin: string; name: string; kind: string; qty: number; value_paise: number }[] }[]
+  >([]);
 
   useEffect(() => {
     void (async () => {
-      // Latest NSDL/CDSL snapshot, if any (the table may not exist yet on older setups).
-      const last = await db().from("statement_holdings").select("as_on").order("as_on", { ascending: false }).limit(1);
-      const asOn = last.data?.[0]?.as_on as string | undefined;
-      if (last.error || !asOn) return;
-      const { data } = await db().from("statement_holdings").select("as_on,isin,name,kind,qty,value_paise").eq("as_on", asOn).order("value_paise", { ascending: false });
-      setStatement((data ?? []).map((r) => ({ ...r, qty: Number(r.qty), value_paise: Number(r.value_paise) })));
+      // Latest snapshot from each source: NSDL/CDSL statements and connected brokers (the table may not exist on older setups).
+      const { data, error } = await db()
+        .from("statement_holdings")
+        .select("source,as_on,isin,name,kind,qty,value_paise")
+        .order("as_on", { ascending: false })
+        .order("value_paise", { ascending: false })
+        .limit(5000);
+      if (error || !data) return;
+      const latest = new Map<string, string>();
+      for (const r of data) if (!latest.has(r.source)) latest.set(r.source, r.as_on);
+      setStatements(
+        [...latest].map(([source, asOn]) => ({
+          source,
+          asOn,
+          rows: data
+            .filter((r) => r.source === source && r.as_on === asOn)
+            .map((r) => ({ isin: r.isin, name: r.name, kind: r.kind, qty: Number(r.qty), value_paise: Number(r.value_paise) })),
+        })),
+      );
     })();
   }, []);
 
@@ -313,10 +328,13 @@ export default function PortfolioPage() {
         )}
       </Card>
 
-      {statement.length > 0 && (
-        <Card title={`Depository statement as on ${statement[0]!.as_on} · ${rs(statement.reduce((n, h) => n + h.value_paise, 0) / 100)}`}>
+      {statements.map((st) => (
+        <Card
+          key={st.source}
+          title={`${st.source === "zerodha" ? "Zerodha holdings" : "Depository statement"} as on ${st.asOn} · ${rs(st.rows.reduce((n, h) => n + h.value_paise, 0) / 100)}`}
+        >
           <p className="mb-2 text-xs opacity-60">
-            From your NSDL/CDSL statement. &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
+            {st.source === "zerodha" ? "Fetched from your Zerodha account." : "From your NSDL/CDSL statement."} &quot;Check&quot; means the quantity differs from your imported trades: a trade file may be missing, or
             units changed after the statement date.
           </p>
           <div className="overflow-x-auto">
@@ -330,7 +348,7 @@ export default function PortfolioPage() {
                 </tr>
               </thead>
               <tbody>
-                {statement.map((h) => {
+                {st.rows.map((h) => {
                   const mine = view.holdings.find(([k]) => k === h.isin)?.[1].qty ?? 0;
                   const differs = Math.abs(mine - h.qty) > 0.001;
                   return (
@@ -349,7 +367,7 @@ export default function PortfolioPage() {
             </table>
           </div>
         </Card>
-      )}
+      ))}
 
       {view.fno.bySymbol.length > 0 && (
         <Card title={`F&O contracts (FY ${fy})`}>

@@ -59,7 +59,7 @@ export default function StatementImportPage() {
             price: h.price,
             value_paise: toPaise(h.value),
           })),
-          { onConflict: "user_id,as_on,isin" },
+          { onConflict: "user_id,source,as_on,isin" },
         );
       if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? "This feature is being set up. Please try again in a few minutes." : error.message);
       setDone(`${cas.holdings.length} holdings saved for ${asOn}.`);

@@ -207,6 +207,7 @@ export const REPORTS: ReportHelp[] = [
       "Log in at console.zerodha.com > Reports > Tradebook.",
       "Choose segment Equity, pick the date range (up to about one year at a time) and download CSV.",
       "Repeat for F&O and for each earlier year.",
+      "Optional: to fetch holdings and today's trades automatically, create a free Personal app at developers.kite.trade, save its API key and secret in Settings, then tap Connect Zerodha on Import trades.",
     ],
   },
   {

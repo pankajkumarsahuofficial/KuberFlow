@@ -58,7 +58,8 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
-      <BrokerKeys />
+      <BrokerKeys broker="upstox" />
+      <BrokerKeys broker="zerodha" />
       <ErrorNote error={error} />
       <Card title="App PIN">
         <p className="mb-2 text-sm opacity-80">Your PIN is stored only on this phone or computer. Remove the old PIN to set a new one.</p>
