@@ -170,6 +170,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
     title: "Other",
     pages: [
       {
+        id: "profile",
+        href: "/app/profile",
+        title: "Profile",
+        what: "Your name, mobile, date of birth, PAN, state, income type, tax regime and the brokers you use. Open it from your email at the top.",
+        steps: ["Fill your details once and tap Save profile.", "Update them any time, for example when you change job or city."],
+      },
+      {
         id: "settings",
         href: "/app/settings",
         title: "Settings",

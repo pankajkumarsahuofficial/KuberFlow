@@ -11,7 +11,15 @@ async function UserEmail() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login");
-  return <span className="text-sm opacity-70">{String(data.claims.email ?? "")}</span>;
+  const email = String(data.claims.email ?? "");
+  return (
+    <Link href="/app/profile" className="flex items-center gap-2 text-sm opacity-80 hover:opacity-100" title="Your profile">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-xs font-semibold text-white">
+        {email.slice(0, 1).toUpperCase() || "?"}
+      </span>
+      <span className="hidden sm:inline">{email}</span>
+    </Link>
+  );
 }
 
 

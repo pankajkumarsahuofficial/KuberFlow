@@ -41,6 +41,7 @@ const GROUPS: [string, [string, string][]][] = [
   ],
   ["", [
     ["/app/help", "Guide"],
+    ["/app/profile", "Profile"],
     ["/app/settings", "Settings"],
   ]],
 ];
