@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
  * Hands a file picked on the Sync page to the matching import page, in this browser tab only
  * (kept in memory, never uploaded or saved). The import page reads it once when it opens.
  */
-export type ImportKind = "bank" | "trades" | "mf" | "depository" | "ais" | "form16" | "holdings" | "dividends";
+export type ImportKind = "bank" | "trades" | "mf" | "depository" | "ais" | "form16" | "holdings" | "dividends" | "salary";
 let pending: { kind: ImportKind; file: File; password: string } | null = null;
 
 export function setPendingFile(kind: ImportKind, file: File, password = "") {

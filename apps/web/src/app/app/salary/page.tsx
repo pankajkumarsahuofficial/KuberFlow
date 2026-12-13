@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, today, userId } from "@/lib/db";
 import BulkUpload from "@/components/bulk-upload";
+import SalaryStatementImport from "@/components/salary-statement-import";
 import { salaryBulk } from "@/lib/bulk";
 
 const EARN = [
@@ -112,6 +113,7 @@ export default function SalaryPage() {
           </ul>
         </Card>
       )}
+      <SalaryStatementImport existing={slips.map((s) => s.month)} onDone={() => void load()} />
       <BulkUpload {...salaryBulk()} onDone={() => void load()} />
     </div>
   );

@@ -61,13 +61,18 @@ export default function Form16Page() {
     setError(null);
     setSaved(false);
     try {
-      const d = parseForm16Lines(await pdfLines(file, password));
+      const lines = await pdfLines(file, password);
+      if (lines.length < 5) {
+        setError("This PDF has no readable text (it looks like a scanned copy). Please download Form 16 from TRACES or your payroll portal as a normal PDF, or type the figures in below.");
+        return;
+      }
+      const d = parseForm16Lines(lines);
       const s = (n: number | null) => (n === null ? "" : String(n));
       setForm({ fy: d.fy ?? fyOf(today()), employer: d.employer ?? "", tan: d.tan ?? "", gross: s(d.grossSalary), exempt: s(d.exemptAllowances), pt: s(d.professionalTax), tds: s(d.tds) });
       if (d.grossSalary === null && d.tds === null) setError("Could not find figures in this PDF. Please type them in below from your Form 16.");
     } catch (err) {
       const msg = (err as Error).message;
-      setError(/password/i.test(msg) ? "This PDF needs a password. Enter it and try again." : msg);
+      setError((err as Error).name === "PasswordException" || /password/i.test(msg) ? (password ? "That password did not open the PDF. Form 16 from TRACES usually has no password; payroll ones often use PAN or date of birth." : "This PDF needs a password. Enter it and try again.") : msg);
     } finally {
       setBusy(false);
     }

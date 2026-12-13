@@ -38,6 +38,22 @@ describe("parseForm16Lines", () => {
     });
   });
 
+  it("reads amounts without paise, as in many government Form 16s", () => {
+    const d = parseForm16Lines([
+      "FORM NO. 16",
+      "Assessment Year 2026-27",
+      "TAN of the Deductor RPRE12345F",
+      "Total (Rs.) 7,20,000 54,300 54,300",
+      "PART B (Annexure)",
+      "1. Gross Salary",
+      "(a) Salary as per provisions contained in section 17(1) 720000",
+      "(d) Total 720000",
+      "Total amount of exemption claimed under section 10",
+      "(c) Tax on employment under section 16(iii) 2500",
+    ]);
+    expect(d).toMatchObject({ fy: "2025-26", tan: "RPRE12345F", grossSalary: 720000, tds: 54300, professionalTax: 2500, exemptAllowances: null });
+  });
+
   it("returns nulls for an unrelated file", () => {
     expect(parseForm16Lines(["hello"]).grossSalary).toBeNull();
   });

@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  linesToTable,
   parseBankPdfLines,
+  parseSalaryTable,
   parseBankTable,
   parseCasLines,
   parseDividendReport,
@@ -49,6 +51,7 @@ const PAGE: Record<ImportKind, string> = {
   form16: "/app/form16",
   holdings: "/app/portfolio/report-import",
   dividends: "/app/portfolio/report-import",
+  salary: "/app/salary",
 };
 const LABEL: Record<ImportKind, string> = {
   bank: "Bank statement",
@@ -59,6 +62,7 @@ const LABEL: Record<ImportKind, string> = {
   form16: "Form 16",
   holdings: "Holdings statement",
   dividends: "Dividend report",
+  salary: "Salary statement",
 };
 const noQueue: QueueItem[] = [];
 
@@ -206,6 +210,18 @@ const SOURCES: Source[] = [
     marks: ["form16"],
   },
   {
+    name: "CG e-Kosh salary statement",
+    till: ["salary"],
+    what: "Month-wise pay, GPF/NPS, income tax deducted (Chhattisgarh government employees)",
+    open: {
+      label: "Open e-Kosh report",
+      href: "https://ekoshonline.cg.gov.in/employeecorner/Reports/RptYearlySalDeduction.aspx",
+    },
+    steps:
+      "Log in to e-Kosh Employee Corner → Yearly Salary / Deduction report → pick the financial year → Show → export or save as Excel (or PDF). Then drop the file below.",
+    marks: ["salary_statement"],
+  },
+  {
     name: "Bank account",
     till: ["bank"],
     what: "Spending and income",
@@ -229,6 +245,7 @@ async function detect(file: File, password: string): Promise<ImportKind> {
     )
       return "depository";
     if (parseCasLines(lines).txns.length > 0) return "mf";
+    if (parseSalaryTable(linesToTable(lines)).found) return "salary";
     if (parseBankPdfLines(lines).rows.length >= 2) return "bank";
     throw new Error(
       "This PDF is not one Kuberflow can read. Supported PDFs: mutual fund CAS, NSDL/CDSL statement, AIS, Form 16, bank statement.",
@@ -238,10 +255,11 @@ async function detect(file: File, password: string): Promise<ImportKind> {
   if (parseHoldingsStatement(table).found) return "holdings";
   if (parseDividendReport(table).found) return "dividends";
   if (parseMfReport(table).found) return "mf";
+  if (parseSalaryTable(table).found) return "salary";
   if (parseTradebook(table, file.name).columns) return "trades";
   if (parseBankTable(table).columns) return "bank";
   throw new Error(
-    "Could not tell what this file is. Supported: broker tradebook or order history, mutual fund transactions, holdings statement, dividend report, bank statement (Excel or CSV).",
+    "Could not tell what this file is. Supported: broker tradebook or order history, mutual fund transactions, holdings statement, dividend report, salary statement, bank statement (Excel, CSV or PDF).",
   );
 }
 
@@ -351,6 +369,8 @@ export default function SyncPage() {
         latest("dividends", "pay_date"),
         latest("transactions", "txn_date"),
       ]);
+      const sal = await latest("payslips", "month");
+      if (sal) c.set("salary", sal);
       brokers.forEach((b, i) => tr[i] && c.set(`trades:${b}`, tr[i]!));
       if (div) c.set("dividends", div);
       if (bank) c.set("bank", bank);
