@@ -60,7 +60,7 @@ export default function LoginForm() {
       <form onSubmit={verify} className="flex flex-col gap-3">
         <p className="rounded-lg bg-emerald-600/10 p-3 text-sm">
           We have sent a sign-in email to <b>{email}</b>. Please open the <b>Sign in</b> link in a browser on this
-          phone or computer. If the email has a code, enter it below.
+          phone or computer. If the email has a code, enter it below. Not in your inbox? Check the Spam and Promotions folders, and mark it "Not spam".
         </p>
         <input
           className={`${input} tracking-[0.4em]`}
