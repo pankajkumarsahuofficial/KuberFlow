@@ -4,6 +4,8 @@ import { formatINR, fromPaise, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, today, userId } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { salaryBulk } from "@/lib/bulk";
 
 const EARN = [
   ["basic_paise", "Basic"],
@@ -110,6 +112,7 @@ export default function SalaryPage() {
           </ul>
         </Card>
       )}
+      <BulkUpload {...salaryBulk()} onDone={() => void load()} />
     </div>
   );
 }

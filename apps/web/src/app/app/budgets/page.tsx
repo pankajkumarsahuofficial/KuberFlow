@@ -4,6 +4,8 @@ import { formatINR, fromPaise, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db, listCategories, listTxns, today, userId, type Category } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { budgetsBulk } from "@/lib/bulk";
 
 export default function BudgetsPage() {
   const [cats, setCats] = useState<Category[]>([]);
@@ -91,6 +93,7 @@ export default function BudgetsPage() {
           <button className={btnCls}>Add</button>
         </form>
       </Card>
+      <BulkUpload {...budgetsBulk()} onDone={() => void load()} />
     </div>
   );
 }

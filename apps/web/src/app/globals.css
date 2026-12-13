@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Day/night theme: html[data-theme] is set before the page paints (see the script in app/layout.tsx). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --background: #f8faf9;
   --foreground: #14201b;
@@ -12,11 +15,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b1210;
-    --foreground: #e6efe9;
-  }
+[data-theme="dark"] {
+  --background: #0b1210;
+  --foreground: #e6efe9;
+  color-scheme: dark;
 }
 
 body {

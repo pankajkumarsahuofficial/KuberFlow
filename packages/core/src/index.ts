@@ -22,3 +22,4 @@ export * from "./tax/advance";
 export * from "./broker/dedupe";
 export * from "./broker/depository-cas";
 export * from "./broker/kite";
+export * from "./bulk";

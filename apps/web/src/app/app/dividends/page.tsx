@@ -4,6 +4,8 @@ import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { dividendsBulk } from "@/lib/bulk";
 
 interface Dividend {
   id: string;
@@ -135,6 +137,7 @@ export default function DividendsPage() {
           </ul>
         )}
       </Card>
+      <BulkUpload {...dividendsBulk()} onDone={() => void load()} />
     </div>
   );
 }

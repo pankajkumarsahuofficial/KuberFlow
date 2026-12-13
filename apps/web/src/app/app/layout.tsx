@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import PageHelp from "@/components/page-help";
 import PinLock from "@/components/pin-lock";
+import ThemeToggle from "@/components/theme-toggle";
 import SideNav from "@/components/side-nav";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
@@ -36,6 +37,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <Suspense fallback={null}>
               <PageHelp />
             </Suspense>
+            <ThemeToggle />
             <Suspense fallback={null}>
               <UserEmail />
             </Suspense>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { lossesBulk } from "@/lib/bulk";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const label = (k: LossKind) => LOSS_KINDS.find(([x]) => x === k)![1];
@@ -161,6 +163,7 @@ export default function LossesPage() {
           </table>
         )}
       </Card>
+      <BulkUpload {...lossesBulk()} onDone={() => void load()} />
     </div>
   );
 }

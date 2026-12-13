@@ -3,6 +3,8 @@
 import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import BulkUpload from "@/components/bulk-upload";
+import { transactionsBulk } from "@/lib/bulk";
 import {
   db,
   listAccounts,
@@ -210,6 +212,7 @@ export default function MoneyPage() {
           </ul>
         )}
       </Card>
+      <BulkUpload {...transactionsBulk(accounts)} onDone={() => void load()} />
     </div>
   );
 }

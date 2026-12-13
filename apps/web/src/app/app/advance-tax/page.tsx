@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
+import BulkUpload from "@/components/bulk-upload";
+import { taxPaymentsBulk } from "@/lib/bulk";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const nice = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -172,6 +174,7 @@ export default function AdvanceTaxPage() {
         )}
       </Card>
       <p className="text-xs opacity-60">An estimate, not tax advice. Interest is shown in simple form; the final figure comes when you file your ITR.</p>
+      <BulkUpload {...taxPaymentsBulk()} onDone={() => void load()} />
     </div>
   );
 }

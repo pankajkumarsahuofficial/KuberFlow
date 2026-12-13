@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import TradeEntry from "@/components/trade-entry";
+import { tradesBulk } from "@/lib/bulk";
 
 type Row = TradeRow & { duplicate: boolean };
 
@@ -288,6 +291,8 @@ export default function TradeImportPage() {
           </div>
         </Card>
       )}
+      <TradeEntry />
+      <BulkUpload {...tradesBulk()} />
     </div>
   );
 }

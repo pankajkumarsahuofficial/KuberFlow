@@ -7,6 +7,8 @@ import { ResultCard } from "@/components/tax-calculator";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { SECTIONS, loadTaxData, type Section, type TaxData } from "@/lib/tax-data";
+import BulkUpload from "@/components/bulk-upload";
+import { deductionsBulk } from "@/lib/bulk";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -232,6 +234,7 @@ export default function MyTaxPage() {
         An estimate, not tax advice. Please confirm brokerage and charges, the past losses you entered, and the exact
         80C/80D limits with a CA.
       </p>
+      <BulkUpload {...deductionsBulk()} onDone={() => void load()} />
     </div>
   );
 }

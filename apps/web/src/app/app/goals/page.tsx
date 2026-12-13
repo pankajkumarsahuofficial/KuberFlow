@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { balances, db, listAccounts, listTrades, listTxns, today, userId } from "@/lib/db";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
+import BulkUpload from "@/components/bulk-upload";
+import { goalsBulk } from "@/lib/bulk";
 
 interface Goal {
   id: string;
@@ -182,6 +184,7 @@ export default function GoalsPage() {
           </Card>
         );
       })}
+      <BulkUpload {...goalsBulk()} onDone={() => void load()} />
     </div>
   );
 }

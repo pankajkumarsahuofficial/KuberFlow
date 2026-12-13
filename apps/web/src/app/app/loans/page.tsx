@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { LOAN_KINDS, loadLoans, type LoanKind, type LoanView } from "@/lib/loans";
+import BulkUpload from "@/components/bulk-upload";
+import { loansBulk } from "@/lib/bulk";
 
 const rs = (n: number) => formatINR(toPaise(n));
 const when = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
@@ -216,6 +218,7 @@ export default function LoansPage() {
           </div>
         </form>
       </Card>
+      <BulkUpload {...loansBulk()} onDone={() => void load()} />
     </div>
   );
 }

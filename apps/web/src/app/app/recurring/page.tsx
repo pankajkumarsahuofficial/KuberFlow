@@ -4,6 +4,8 @@ import { formatINR, toPaise, type Frequency } from "@kuberflow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listAccounts, listCategories, today, userId, type Account, type Category, type RecurringRule } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { recurringBulk } from "@/lib/bulk";
 
 const FREQ: Record<Frequency, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
@@ -154,6 +156,7 @@ export default function RecurringPage() {
           </div>
         </form>
       </Card>
+      <BulkUpload {...recurringBulk(accounts)} onDone={() => void load()} />
     </div>
   );
 }

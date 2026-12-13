@@ -14,7 +14,7 @@ export interface TradeKeyFields {
   price: number;
 }
 
-const fingerprint = (t: TradeKeyFields) =>
+export const tradeFingerprint = (t: TradeKeyFields) =>
   [t.date, (t.isin || t.symbol).toUpperCase(), t.side.toUpperCase(), Number(t.qty).toFixed(4), Number(t.price).toFixed(4)].join("|");
 
 export function markDuplicates<T extends TradeKeyFields & { tradeId: string }>(
@@ -24,9 +24,9 @@ export function markDuplicates<T extends TradeKeyFields & { tradeId: string }>(
 ): (T & { duplicate: boolean })[] {
   const ids = new Set(existing.filter((e) => e.broker === broker && e.tradeId).map((e) => e.tradeId));
   const left = new Map<string, number>();
-  for (const e of existing) left.set(fingerprint(e), (left.get(fingerprint(e)) ?? 0) + 1);
+  for (const e of existing) left.set(tradeFingerprint(e), (left.get(tradeFingerprint(e)) ?? 0) + 1);
   return incoming.map((t) => {
-    const f = fingerprint(t);
+    const f = tradeFingerprint(t);
     const n = left.get(f) ?? 0;
     if (ids.has(t.tradeId) || n > 0) {
       if (n > 0) left.set(f, n - 1);

@@ -4,6 +4,8 @@ import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { ACCOUNT_LABEL, balances, db, listAccounts, listTxns, userId, type Account, type AccountKind } from "@/lib/db";
+import BulkUpload from "@/components/bulk-upload";
+import { accountsBulk } from "@/lib/bulk";
 
 export default function AccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -90,6 +92,7 @@ export default function AccountsPage() {
         </form>
         <p className="mt-2 text-xs opacity-60">Enter credit card or loan dues as a negative number, e.g. -25000.</p>
       </Card>
+      <BulkUpload {...accountsBulk()} onDone={() => void load()} />
     </div>
   );
 }

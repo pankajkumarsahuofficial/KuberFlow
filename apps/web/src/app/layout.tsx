@@ -14,9 +14,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#047857" };
 
+/** Sets day or night theme before the first paint, from the saved choice or the phone/computer setting. */
+const THEME_SCRIPT = `(function(){try{var m=window.matchMedia("(prefers-color-scheme: dark)");var f=function(){var t=localStorage.getItem("kf_theme")||"system";document.documentElement.dataset.theme=t==="system"?(m.matches?"dark":"light"):t;};f();m.addEventListener("change",f);window.addEventListener("kf-theme",f);}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
