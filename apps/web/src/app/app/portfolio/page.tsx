@@ -141,7 +141,7 @@ export default function PortfolioPage() {
           <p className="text-sm">
             No trades yet. Please{" "}
             <Link href="/app/portfolio/import" className="underline">
-              import your Upstox or Groww tradebook
+              import your broker tradebook
             </Link>
             .
           </p>

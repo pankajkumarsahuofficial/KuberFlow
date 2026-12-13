@@ -39,7 +39,10 @@ const GROUPS: [string, [string, string][]][] = [
       ["/app/itr", "ITR"],
     ],
   ],
-  ["", [["/app/settings", "Settings"]]],
+  ["", [
+    ["/app/help", "Guide"],
+    ["/app/settings", "Settings"],
+  ]],
 ];
 
 function Links({ onPick }: { onPick?: () => void }) {

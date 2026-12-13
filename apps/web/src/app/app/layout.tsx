@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import PageHelp from "@/components/page-help";
 import PinLock from "@/components/pin-lock";
 import SideNav from "@/components/side-nav";
 import SignOutButton from "@/components/sign-out-button";
@@ -24,6 +25,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             Kuberflow
           </Link>
           <div className="flex items-center gap-4">
+            <Suspense fallback={null}>
+              <PageHelp />
+            </Suspense>
             <Suspense fallback={null}>
               <UserEmail />
             </Suspense>

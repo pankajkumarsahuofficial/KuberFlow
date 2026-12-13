@@ -2,6 +2,7 @@
 
 import { formatINR, taxCalendar, upcoming } from "@kuberflow/core";
 import Link from "next/link";
+import GettingStarted from "@/components/getting-started";
 import { useEffect, useState } from "react";
 import { Bar, Card, ErrorNote } from "@/components/ui";
 import { applyDueRecurring, balances, db, listAccounts, listCategories, listTxns, today, type Category, type RecurringRule, type Txn } from "@/lib/db";
@@ -70,6 +71,7 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Namaste 👋</h1>
+      <GettingStarted />
       {s.added > 0 && (
         <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">{s.added} recurring entries were added automatically.</p>
       )}

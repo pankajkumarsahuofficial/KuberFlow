@@ -1,0 +1,267 @@
+/** In-app guide content: what each page does, and where to get each report. Indian English, plain words. */
+export interface GuidePage {
+  id: string;
+  href: string;
+  title: string;
+  what: string;
+  steps: string[];
+}
+
+export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
+  {
+    title: "Start here",
+    pages: [
+      {
+        id: "home",
+        href: "/app",
+        title: "Home",
+        what: "Your summary: net worth from your accounts, this month's income and spending, upcoming bills and tax dates.",
+        steps: ["Follow the Getting started card on Home the first time.", "Check Coming up for EMIs, SIPs, bills and tax due dates."],
+      },
+    ],
+  },
+  {
+    title: "Money",
+    pages: [
+      {
+        id: "accounts",
+        href: "/app/accounts",
+        title: "Accounts",
+        what: "Your bank accounts, cash, UPI wallets, credit cards and loans, with their balances.",
+        steps: ["Add each account with its current balance.", "Every expense or income you add is linked to one account, so balances stay up to date."],
+      },
+      {
+        id: "money",
+        href: "/app/money",
+        title: "Expenses",
+        what: "Every expense, income and transfer. This is the base for budgets, insights and net worth.",
+        steps: ["Tap Add to enter an expense or income, pick the account and category.", "To save typing, import your bank statement instead (Bank import)."],
+      },
+      {
+        id: "import",
+        href: "/app/import",
+        title: "Bank import",
+        what: "Reads your bank statement file and adds the entries for you, with categories guessed from the narration.",
+        steps: ["Download the statement as CSV (see Where to get your reports below).", "Choose the account, upload the file, check the categories and import. Entries already added are skipped."],
+      },
+      {
+        id: "insights",
+        href: "/app/insights",
+        title: "Insights",
+        what: "Charts of where your money goes: spending by category and month, average monthly spend and savings rate.",
+        steps: ["Nothing to set up. It fills in as you add expenses."],
+      },
+      {
+        id: "budgets",
+        href: "/app/budgets",
+        title: "Budget",
+        what: "A monthly limit for each category, with a warning when you go over.",
+        steps: ["Set an amount for the categories you want to control, such as Food or Shopping.", "See progress bars for the month."],
+      },
+      {
+        id: "recurring",
+        href: "/app/recurring",
+        title: "Recurring",
+        what: "Entries that repeat, such as salary, rent, EMI or SIP. The app adds them on the due date.",
+        steps: ["Add the entry once with its amount and how often it repeats.", "It shows on Home under Coming up and is added automatically."],
+      },
+      {
+        id: "loans",
+        href: "/app/loans",
+        title: "Loans",
+        what: "Home, car, education and personal loans: EMI, interest and principal split, and how much a prepayment saves.",
+        steps: ["Add the loan amount, rate, tenure and start date.", "Home loan interest and principal, and education loan interest, are added to My tax automatically."],
+      },
+      {
+        id: "goals",
+        href: "/app/goals",
+        title: "Goals",
+        what: "Net worth (accounts plus investments at today's price) and savings goals such as an emergency fund or a car.",
+        steps: ["Add a goal with a target amount and date.", "See the monthly amount you need to save to reach it."],
+      },
+    ],
+  },
+  {
+    title: "Investments",
+    pages: [
+      {
+        id: "portfolio",
+        href: "/app/portfolio",
+        title: "Portfolio",
+        what: "Your shares, mutual funds and F&O: holdings, current value, and profit or loss split into intraday, short-term, long-term and F&O.",
+        steps: [
+          "Import trades from your broker (Import trades button), or Connect Upstox.",
+          "Import mutual funds with your CAS statement (Import mutual funds).",
+          "Prices fill in automatically from NSE closing prices and AMFI NAVs.",
+        ],
+      },
+      {
+        id: "dividends",
+        href: "/app/dividends",
+        title: "Dividend",
+        what: "Dividends received and TDS cut on them. They are added to your income in My tax.",
+        steps: ["Add each dividend with the date, amount and TDS (see the AIS for a full list)."],
+      },
+    ],
+  },
+  {
+    title: "Tax",
+    pages: [
+      {
+        id: "salary",
+        href: "/app/salary",
+        title: "Salary",
+        what: "Monthly payslips: basic, HRA, allowances, PF, professional tax and TDS.",
+        steps: ["Enter each month's payslip, or only a few months and let My tax project the full year.", "Once you have Form 16, import it instead for exact figures."],
+      },
+      {
+        id: "form16",
+        href: "/app/form16",
+        title: "Form 16",
+        what: "Reads your Form 16 PDF so salary, exemptions, professional tax and TDS are exact.",
+        steps: ["Upload the PDF from your employer, check the figures and save. Add one per employer if you changed jobs."],
+      },
+      {
+        id: "tax",
+        href: "/app/tax",
+        title: "My tax",
+        what: "Your tax for the year under the new and old regime, which one is lower, and how much is still to pay or will be refunded.",
+        steps: ["Add deductions (80C, 80D, HRA and others) if you may choose the old regime.", "Everything else comes in automatically from the other pages."],
+      },
+      {
+        id: "harvest",
+        href: "/app/harvest",
+        title: "Save tax",
+        what: "Tax loss harvesting: which shares in loss to sell before 31 March to cut tax, and which long-term gains to book within the ₹1.25 lakh tax-free limit.",
+        steps: ["Check prices (filled in automatically), then see the suggestions and the tax saved."],
+      },
+      {
+        id: "advance-tax",
+        href: "/app/advance-tax",
+        title: "Advance tax",
+        what: "If tax after TDS is ₹10,000 or more, it must be paid in four parts (15 Jun, 15 Sep, 15 Dec, 15 Mar). Shows each amount and any interest for paying late.",
+        steps: ["Pay on the income tax portal (e-Pay Tax) and add the payment here.", "My tax and ITR count it automatically."],
+      },
+      {
+        id: "losses",
+        href: "/app/losses",
+        title: "Past losses",
+        what: "Losses from earlier years (from that year's ITR) that you can set off against this year's gains.",
+        steps: ["Enter the year, type of loss and the amount still left. The app applies the set-off rules and shows when each loss expires."],
+      },
+      {
+        id: "ais",
+        href: "/app/ais",
+        title: "AIS check",
+        what: "Compares your Annual Information Statement with the app, so you catch missing salary, dividend, interest or share sales before filing.",
+        steps: ["Upload the AIS PDF with its password and fix anything marked Differs."],
+      },
+      {
+        id: "itr",
+        href: "/app/itr",
+        title: "ITR",
+        what: "Which ITR form to file, the numbers for each schedule, the Schedule 112A file for share sales, and a step-by-step filing guide.",
+        steps: ["Open it when you file in June to August. Copy the numbers into the income tax portal or give the printout to your CA."],
+      },
+    ],
+  },
+  {
+    title: "Other",
+    pages: [
+      {
+        id: "settings",
+        href: "/app/settings",
+        title: "Settings",
+        what: "App PIN lock, download all your data, and delete your account.",
+        steps: ["Set a PIN so the app locks when you leave it.", "Download your data any time as a backup."],
+      },
+    ],
+  },
+];
+
+export interface ReportHelp {
+  id: string;
+  title: string;
+  usedIn: [string, string];
+  steps: string[];
+  note?: string;
+}
+
+export const REPORTS: ReportHelp[] = [
+  {
+    id: "upstox",
+    title: "Upstox tradebook",
+    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
+    steps: [
+      "Easiest: on the import page tap Connect Upstox and log in on Upstox's page. Trades for 3 years come in by themselves.",
+      "File instead: Upstox app or website > Reports > Trade > Tradebook.",
+      "Pick Equity, choose the financial year and download (Excel or CSV). Repeat for F&O and for each earlier year.",
+    ],
+  },
+  {
+    id: "zerodha",
+    title: "Zerodha tradebook",
+    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
+    steps: [
+      "Log in at console.zerodha.com > Reports > Tradebook.",
+      "Choose segment Equity, pick the date range (up to about one year at a time) and download CSV.",
+      "Repeat for F&O and for each earlier year.",
+    ],
+  },
+  {
+    id: "groww",
+    title: "Groww order / trade history",
+    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
+    steps: [
+      "Groww app or website > Profile > Reports.",
+      "Stocks: download Order history (or the stocks P&L report with trades) for each financial year.",
+      "F&O: download Trade history for each financial year.",
+    ],
+  },
+  {
+    id: "kotak",
+    title: "Kotak Neo trade book",
+    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
+    steps: ["Kotak Neo app or website > Reports > Trade book (or Transaction statement).", "Choose the dates and download Excel or CSV."],
+    note: "If a column is not recognised, send us the first two lines of the file with your name and PAN hidden.",
+  },
+  {
+    id: "cas",
+    title: "Mutual fund CAS (all funds in one PDF)",
+    usedIn: ["/app/portfolio/mf-import", "Portfolio > Import mutual funds"],
+    steps: [
+      "Go to camsonline.com > Investors > Statements > CAS - CAMS+KFintech.",
+      "Choose Detailed, period Specific period from your first investment till today, With zero balance folios.",
+      "Enter your email and PAN and set a password. The PDF arrives by email; upload it with that password.",
+    ],
+  },
+  {
+    id: "form16",
+    title: "Form 16",
+    usedIn: ["/app/form16", "Tax > Form 16"],
+    steps: [
+      "Your employer issues it by 15 June each year. Download it from your company's HR or payroll portal, or ask HR.",
+      "Upload the PDF. Add one Form 16 for each employer if you changed jobs.",
+    ],
+  },
+  {
+    id: "ais",
+    title: "AIS (Annual Information Statement)",
+    usedIn: ["/app/ais", "Tax > AIS check"],
+    steps: [
+      "Log in at incometax.gov.in > Annual Information Statement (AIS).",
+      "Choose the financial year, open the AIS tile and download the PDF.",
+      "Password: PAN in small letters followed by date of birth (DDMMYYYY), for example abcde1234f01011990.",
+    ],
+  },
+  {
+    id: "bank",
+    title: "Bank statement",
+    usedIn: ["/app/import", "Money > Bank import"],
+    steps: [
+      "Net banking > Accounts > Statement (or Download statement).",
+      "Choose the dates and the CSV format (Excel works if you save it as CSV).",
+      "Upload it on Bank import and pick the account it belongs to.",
+    ],
+  },
+];
