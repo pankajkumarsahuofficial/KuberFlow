@@ -1,10 +1,10 @@
 "use client";
 
-import { formatINR } from "@kuberflow/core";
+import { formatINR, taxCalendar, upcoming } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bar, Card, ErrorNote } from "@/components/ui";
-import { applyDueRecurring, balances, listAccounts, listCategories, listTxns, today, type Category, type Txn } from "@/lib/db";
+import { applyDueRecurring, balances, db, listAccounts, listCategories, listTxns, today, type Category, type RecurringRule, type Txn } from "@/lib/db";
 
 interface Summary {
   netWorth: number;
@@ -15,6 +15,7 @@ interface Summary {
   cats: Map<string, string>;
   added: number;
   accounts: number;
+  coming: { date: string; title: string; detail: string; amount?: number; kind?: string }[];
 }
 
 export default function Dashboard() {
@@ -25,7 +26,28 @@ export default function Dashboard() {
     void (async () => {
       const added = await applyDueRecurring();
       const month = today().slice(0, 7);
-      const [accounts, cats, all] = await Promise.all([listAccounts(), listCategories(), listTxns()]);
+      const [accounts, cats, all, rules] = await Promise.all([
+        listAccounts(),
+        listCategories(),
+        listTxns(),
+        db().from("recurring_rules").select("*").eq("active", true).order("next_date"),
+      ]);
+      const t = today();
+      const in14 = new Date(`${t}T00:00:00Z`);
+      in14.setUTCDate(in14.getUTCDate() + 14);
+      const catName = new Map(cats.map((c) => [c.id, c.name]));
+      const bills = ((rules.data ?? []) as RecurringRule[])
+        .filter((r) => r.next_date <= in14.toISOString().slice(0, 10))
+        .map((r) => ({
+          date: r.next_date,
+          title: r.note || catName.get(r.category_id ?? "") || (r.kind === "income" ? "Income" : "Payment"),
+          detail: r.kind === "income" ? "Expected income" : "Recurring payment",
+          amount: r.amount_paise,
+          kind: r.kind,
+        }));
+      const fyStart = Number(t.slice(0, 4)) - (t.slice(5, 7) < "04" ? 1 : 0);
+      const taxDates = upcoming([...taxCalendar(fyStart), ...taxCalendar(fyStart + 1)], t, 30);
+      const coming = [...bills, ...taxDates].sort((a, b) => a.date.localeCompare(b.date));
       const bal = balances(accounts, all);
       const thisMonth = all.filter((t) => t.txn_date.startsWith(month));
       setS({
@@ -37,6 +59,7 @@ export default function Dashboard() {
         cats: new Map(cats.map((c) => [c.id, c.name])),
         added,
         accounts: accounts.length,
+        coming,
       });
     })().catch((e) => setError((e as Error).message));
   }, []);
@@ -73,6 +96,26 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+      {s.coming.length > 0 && (
+        <Card title="Coming up">
+          <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
+            {s.coming.map((c, i) => (
+              <li key={i} className="flex justify-between gap-2 py-2">
+                <span>
+                  {c.title}
+                  <span className="block text-xs opacity-60">{c.detail}</span>
+                </span>
+                <span className="text-right tabular-nums">
+                  {new Date(`${c.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                  {c.amount !== undefined && (
+                    <span className={`block text-xs ${c.kind === "income" ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}`}>{formatINR(c.amount)}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title="Recent entries" right={<Link href="/app/money" className="text-sm underline">See all</Link>}>
         {s.recent.length === 0 ? (
           <p className="text-sm opacity-70">
