@@ -126,7 +126,7 @@ export default function TradeImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Trades import (Upstox / Groww)</h1>
+      <h1 className="text-2xl font-semibold">Trades import</h1>
       <Card title="Upstox: automatic import">
         <p className="text-sm opacity-80">
           Log in on Upstox&apos;s own page and Kuberflow fetches your trades for the last 3 financial years (equity, F&amp;O and mutual funds).
@@ -138,7 +138,7 @@ export default function TradeImportPage() {
           Connect Upstox
         </a>
       </Card>
-      <p className="text-sm opacity-70">Groww, or Upstox without connecting: import the tradebook file.</p>
+      <p className="text-sm opacity-70">Groww, Zerodha, Kotak, or Upstox without connecting: import the tradebook file.</p>
       <div className="text-sm opacity-80">
         <p className="mb-1">Where to get the file:</p>
         <ul className="list-disc pl-5">
@@ -147,6 +147,14 @@ export default function TradeImportPage() {
           </li>
           <li>
             <b>Groww:</b> go to Profile &gt; Reports &gt; Stocks &gt; Order history (or Trade history for F&amp;O) and download it.
+          </li>
+          <li>
+            <b>Zerodha:</b> log in to Console (console.zerodha.com), go to Reports &gt; Tradebook, pick Equity (and F&amp;O), choose the
+            dates and download the CSV. Console allows about one year per download, so download each year.
+          </li>
+          <li>
+            <b>Kotak Neo:</b> in the app or website, go to Reports &gt; Trade book (or Transaction statement), choose the dates and
+            download the Excel/CSV file.
           </li>
         </ul>
         <p className="mt-1">
@@ -169,6 +177,8 @@ export default function TradeImportPage() {
             <select className={inputCls} value={broker} onChange={(e) => setBroker(e.target.value as Broker)}>
               <option value="upstox">Upstox</option>
               <option value="groww">Groww</option>
+              <option value="zerodha">Zerodha</option>
+              <option value="kotak">Kotak</option>
               <option value="other">Other broker</option>
             </select>
           </Field>

@@ -1,7 +1,7 @@
 import { parseIndianDate } from "../bank-csv";
 
-/** Broker tradebook import (Upstox, Groww and similar layouts). Works on a table of cells. */
-export type Broker = "upstox" | "groww" | "other";
+/** Broker tradebook import (Upstox, Groww, Zerodha Console, Kotak and similar layouts). Works on a table of cells. */
+export type Broker = "upstox" | "groww" | "zerodha" | "kotak" | "other";
 export type Segment = "EQ" | "FO" | "MF";
 
 export interface TradeRow {
@@ -99,7 +99,8 @@ export function parseTradebook(table: string[][], fileName = ""): TradebookResul
   let headerAt = -1;
   let columns: Record<string, number> | null = null;
   for (let i = 0; i < Math.min(table.length, 40); i++) {
-    const c = locate(table[i]!.map((h) => h.toLowerCase().trim()));
+    // Zerodha Console writes snake_case headers ("trade_date", "trade_type").
+    const c = locate(table[i]!.map((h) => h.toLowerCase().replace(/_/g, " ").trim()));
     if (c) {
       headerAt = i;
       columns = c;
@@ -107,7 +108,15 @@ export function parseTradebook(table: string[][], fileName = ""): TradebookResul
     }
   }
   const lowerAll = (fileName + " " + table.slice(0, Math.max(headerAt, 0) + 1).flat().join(" ")).toLowerCase();
-  const broker: Broker = lowerAll.includes("groww") ? "groww" : lowerAll.includes("upstox") ? "upstox" : "other";
+  const broker: Broker = lowerAll.includes("groww")
+    ? "groww"
+    : lowerAll.includes("upstox")
+      ? "upstox"
+      : lowerAll.includes("zerodha") || (lowerAll.includes("trade_type") && lowerAll.includes("order_execution_time"))
+        ? "zerodha"
+        : lowerAll.includes("kotak")
+          ? "kotak"
+          : "other";
   if (!columns) return { broker, rows: [], skipped: 0, columns: null };
 
   const c = columns;
