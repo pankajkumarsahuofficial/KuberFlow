@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulkKey, parseBulk, skipExisting, templateCsv, type BulkColumn } from "./bulk";
+import { bulkKey, jsonToTable, parseBulk, parseBulkTable, skipExisting, templateCsv, type BulkColumn } from "./bulk";
 
 const cols: BulkColumn[] = [
   { key: "date", label: "Date", type: "date", required: true, example: "13-12-2026" },
@@ -31,5 +31,32 @@ describe("bulk upload", () => {
     expect(skipExisting(rows, (r) => r.k, ["a"]).fresh).toEqual([{ k: "a" }, { k: "b" }]);
     expect(skipExisting(rows, (r) => r.k, ["a", "a", "b"]).duplicates).toBe(3);
     expect(bulkKey("X ", 100)).toBe(bulkKey("x", 100.0));
+  });
+});
+
+describe("JSON and table input", () => {
+  const cols: BulkColumn[] = [
+    { key: "date", label: "Date", type: "date", required: true },
+    { key: "amount", label: "Amount", type: "number", required: true },
+    { key: "note", label: "Note", type: "text" },
+  ];
+  it("reads a JSON list by column name or key", () => {
+    const t = jsonToTable('[{"Date":"05-04-2026","Amount":500},{"date":"2026-04-06","amount":"1,200","note":"x"}]', cols);
+    const r = parseBulkTable(t, cols);
+    expect(r.errors).toEqual([]);
+    expect(r.rows).toEqual([
+      { date: "2026-04-05", amount: 500, note: null },
+      { date: "2026-04-06", amount: 1200, note: "x" },
+    ]);
+  });
+  it("accepts { rows: [...] } and rejects other shapes", () => {
+    expect(jsonToTable('{"rows":[{"Date":"01-01-2026","Amount":1}]}', cols)).toHaveLength(2);
+    expect(() => jsonToTable('{"a":1}', cols)).toThrow(/list of entries/);
+    expect(() => jsonToTable("not json", cols)).toThrow(/valid JSON/);
+  });
+  it("skips blank rows from Excel", () => {
+    const r = parseBulkTable([["Date", "Amount", "Note"], ["01-01-2026", "10", ""], ["", "", ""]], cols);
+    expect(r.rows).toHaveLength(1);
+    expect(r.errors).toEqual([]);
   });
 });

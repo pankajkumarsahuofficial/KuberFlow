@@ -1,12 +1,13 @@
 "use client";
 
-import { parseBulk, skipExisting, templateCsv, type BulkColumn, type BulkRow } from "@kuberflow/core";
+import { jsonToTable, parseBulkTable, skipExisting, templateCsv, type BulkColumn, type BulkRow } from "@kuberflow/core";
 import { useState } from "react";
 import { ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
+import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
 
 /**
  * "Bulk upload" panel used on every data-entry page: download a CSV template, fill it in Excel or
- * Google Sheets, upload it, check the preview, save. Rows already saved are skipped.
+ * Google Sheets, upload it (.xlsx, CSV or JSON), check the preview, save. Rows already saved are skipped.
  */
 export default function BulkUpload({
   title,
@@ -50,10 +51,10 @@ export default function BulkUpload({
     setMsg(null);
     setError(null);
     if (!file) return;
-    if (!/\.csv$/i.test(file.name)) return setError("Please upload a CSV file. In Excel use File > Save As > CSV.");
     setBusy(true);
     try {
-      const parsed = parseBulk(await file.text(), columns);
+      const table = /\.json$/i.test(file.name) ? jsonToTable(await file.text(), columns) : await readTable(file);
+      const parsed = parseBulkTable(table, columns);
       if (parsed.missingColumns.length) throw new Error(`Missing columns: ${parsed.missingColumns.join(", ")}. Please start from the template.`);
       const { fresh, duplicates } = skipExisting(parsed.rows, keyOf, await existingKeys());
       setRows(fresh);
@@ -93,7 +94,7 @@ export default function BulkUpload({
         <li>
           Download the template and fill one row per entry in Excel or Google Sheets. Keep the first row (column names) as it is.
         </li>
-        <li>Save it as CSV and upload it here. Check the preview, then save.</li>
+        <li>Upload it here as Excel (.xlsx), CSV or JSON. Check the preview, then save.</li>
         <li>Uploading the same file again is safe: entries already saved are skipped.</li>
       </ol>
       {note && <p className="mt-1 text-xs opacity-60">{note}</p>}
@@ -107,7 +108,7 @@ export default function BulkUpload({
         <button type="button" className={ghostBtnCls} onClick={download}>
           Download template
         </button>
-        <input type="file" accept=".csv,text/csv" className="text-sm" onChange={(e) => void pick(e.target.files?.[0])} disabled={busy} />
+        <input type="file" accept={TABLE_ACCEPT} className="text-sm" onChange={(e) => void pick(e.target.files?.[0])} disabled={busy} />
       </div>
       <ErrorNote error={error} />
       {msg && <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">{msg}</p>}

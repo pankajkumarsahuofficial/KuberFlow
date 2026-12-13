@@ -1,7 +1,8 @@
 "use client";
 
-import { formatINR, guessCategory, parseBankCsv, type BankRow } from "@kuberflow/core";
+import { formatINR, guessCategory, parseBankTable, type BankRow } from "@kuberflow/core";
 import { useEffect, useState } from "react";
+import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listAccounts, listCategories, listTxns, userId, type Account, type Category } from "@/lib/db";
 
@@ -32,10 +33,16 @@ export default function ImportPage() {
     setDone(null);
     setFileName(file.name);
     // The file is read in the browser only; it is never uploaded or stored.
-    const parsed = parseBankCsv(await file.text());
+    let parsed;
+    try {
+      parsed = parseBankTable(await readTable(file));
+    } catch (e) {
+      setRows([]);
+      return setError((e as Error).message);
+    }
     if (!parsed.columns) {
       setRows([]);
-      return setError("Could not find Date and Narration/Description columns in this file. Please download the statement from your bank in CSV format.");
+      return setError("Could not find Date and Narration/Description columns in this file. Please download the statement from your bank in Excel (.xlsx) or CSV format.");
     }
     const dates = parsed.rows.map((r) => r.date).sort();
     const existing = dates.length ? await listTxns(dates[0], dates.at(-1)) : [];
@@ -95,7 +102,7 @@ export default function ImportPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Bank statement import</h1>
       <p className="text-sm opacity-70">
-        Download your statement from net banking in <b>CSV</b> format (HDFC, SBI, ICICI, Axis and Kotak all work). The file
+        Download your statement from net banking in <b>Excel (.xlsx)</b> or <b>CSV</b> format (HDFC, SBI, ICICI, Axis and Kotak all work). The file
         is read only in your browser and is never uploaded.
       </p>
       <ErrorNote error={error} />
@@ -111,8 +118,8 @@ export default function ImportPage() {
               ))}
             </select>
           </Field>
-          <Field label="CSV file">
-            <input type="file" accept=".csv,text/csv" className={inputCls} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+          <Field label="Statement file (.xlsx or CSV)">
+            <input type="file" accept={TABLE_ACCEPT.replace(",.json", "").replace(",application/json", "")} className={inputCls} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
           </Field>
         </div>
       </Card>

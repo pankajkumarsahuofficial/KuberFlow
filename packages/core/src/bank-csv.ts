@@ -77,7 +77,11 @@ const find = (headers: string[], words: string[]) =>
   headers.findIndex((h) => words.some((w) => h.includes(w)));
 
 export function parseBankCsv(text: string): BankParseResult {
-  const table = parseCsv(text);
+  return parseBankTable(parseCsv(text));
+}
+
+/** Same as parseBankCsv, for a table already read from CSV or Excel. */
+export function parseBankTable(table: string[][]): BankParseResult {
   // Banks put account info above the real header; find the first row that looks like a header.
   const headerIdx = table.findIndex((r) => {
     const h = r.map((c) => c.toLowerCase());

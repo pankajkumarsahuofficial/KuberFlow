@@ -63,7 +63,36 @@ function value(c: BulkColumn, raw: string): { v: BulkValue; error?: string } {
 }
 
 export function parseBulk(text: string, columns: BulkColumn[]): BulkParseResult {
-  const table = parseCsv(text.replace(/^﻿/, ""));
+  return parseBulkTable(parseCsv(text.replace(/^\ufeff/, "")), columns);
+}
+
+/**
+ * Turns JSON into a table: an array of objects whose keys are the column names (or column keys),
+ * or `{ "rows": [...] }`. Throws a readable error for anything else.
+ */
+export function jsonToTable(text: string, columns: BulkColumn[]): string[][] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text.replace(/^\ufeff/, ""));
+  } catch {
+    throw new Error("This JSON file could not be read. Please check it is valid JSON.");
+  }
+  if (data && !Array.isArray(data) && typeof data === "object" && Array.isArray((data as { rows?: unknown }).rows)) {
+    data = (data as { rows: unknown[] }).rows;
+  }
+  if (!Array.isArray(data)) throw new Error("The JSON file should be a list of entries, like [ { ... }, { ... } ].");
+  const pick = (o: Record<string, unknown>, c: BulkColumn) => {
+    const hit = Object.keys(o).find((k) => norm(k) === norm(c.label) || norm(k) === norm(c.key));
+    const v = hit === undefined ? "" : o[hit];
+    return v === null || v === undefined ? "" : String(v).trim();
+  };
+  const rows = data.filter((o): o is Record<string, unknown> => !!o && typeof o === "object" && !Array.isArray(o));
+  return [columns.map((c) => c.label), ...rows.map((o) => columns.map((c) => pick(o, c)))];
+}
+
+/** Same as parseBulk, for a table already read from CSV, Excel or JSON. First row = column names. */
+export function parseBulkTable(table: string[][], columns: BulkColumn[]): BulkParseResult {
+  table = table.filter((r, i) => i === 0 || r.some((c) => c.trim() !== ""));
   const header = (table[0] ?? []).map(norm);
   const idx = columns.map((c) => header.indexOf(norm(c.label)));
   const missingColumns = columns.filter((c, i) => c.required && idx[i]! < 0).map((c) => c.label);

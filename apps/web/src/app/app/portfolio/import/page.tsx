@@ -1,6 +1,7 @@
 "use client";
 
-import { markDuplicates, parseCsv, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
+import { markDuplicates, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
+import { readTable } from "@/lib/read-table";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
@@ -12,20 +13,6 @@ import { tradesBulk } from "@/lib/bulk";
 type Row = TradeRow & { duplicate: boolean };
 
 /** Turns an .xlsx or .csv file into a table of text cells. Runs in the browser only. */
-async function readTable(file: File): Promise<string[][]> {
-  if (/\.xlsx$/i.test(file.name)) {
-    const { readSheet } = await import("read-excel-file/browser");
-    const data = (await readSheet(file)) as unknown[][];
-    return data.map((r) =>
-      r.map((c) => {
-        if (c instanceof Date) return c.toISOString().slice(0, 10);
-        return c === null || c === undefined ? "" : String(c).trim();
-      }),
-    );
-  }
-  return parseCsv(await file.text());
-}
-
 export default function TradeImportPage() {
   const [broker, setBroker] = useState<Broker>("upstox");
   const [fileName, setFileName] = useState("");
