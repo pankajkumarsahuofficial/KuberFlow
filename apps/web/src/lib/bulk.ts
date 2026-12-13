@@ -522,7 +522,7 @@ export const FREQUENCIES: [string, string][] = [
 
 export function assetsBulk(): BulkConfig {
   return {
-    title: "Bulk upload FDs, PPF, NPS and other investments",
+    title: "Bulk upload FDs, PPF, gold, silver, property and other investments",
     fileName: "kuberflow-investments",
     columns: [
       { key: "kind", label: "Type", type: "choice", choices: ASSET_KINDS.map(([, l]) => l), required: true, example: "Fixed deposit" },
@@ -530,12 +530,15 @@ export function assetsBulk(): BulkConfig {
       { key: "institution", label: "Bank or institution", type: "text", example: "SBI" },
       { key: "invested", label: "Amount invested (₹)", type: "number", required: true, example: "100000" },
       { key: "value", label: "Current value (₹)", type: "number", example: "" },
+      { key: "units", label: "Quantity (grams or units)", type: "number", example: "" },
+      { key: "price", label: "Price per gram or unit (₹)", type: "number", example: "" },
+      { key: "symbol", label: "NSE symbol", type: "text", example: "" },
       { key: "rate", label: "Interest rate (%)", type: "number", example: "7.1" },
       { key: "start", label: "Start date", type: "date", example: "01-04-2026" },
       { key: "maturity", label: "Maturity date", type: "date", example: "01-04-2027" },
       { key: "note", label: "Note", type: "text", example: "" },
     ],
-    note: "Leave Current value empty for an FD with a rate and start date; Kuberflow estimates the interest.",
+    note: "Leave Current value empty for an FD with a rate and start date; Kuberflow estimates the interest. For gold, silver, SGB and bonds fill Quantity and Price per gram or unit (and NSE symbol for SGB/bonds to get the price automatically).",
     keyOf: (r) => bulkKey(fromLabel(ASSET_KINDS, r.kind), r.name),
     existingKeys: async () => (await all<{ kind: string; name: string }>("assets", "kind,name")).map((a) => bulkKey(a.kind, a.name)),
     save: async (rows) => {
@@ -549,6 +552,9 @@ export function assetsBulk(): BulkConfig {
           institution: s(r.institution)?.trim() || null,
           invested_paise: toPaise(n(r.invested)),
           current_value_paise: r.value === null ? null : toPaise(n(r.value)),
+          units: r.units === null ? null : n(r.units),
+          unit_price_paise: r.price === null ? null : toPaise(n(r.price)),
+          symbol: s(r.symbol)?.trim().toUpperCase() || null,
           rate: r.rate === null ? null : n(r.rate),
           start_date: r.start,
           maturity_date: r.maturity,

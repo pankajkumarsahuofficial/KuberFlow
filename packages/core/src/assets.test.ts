@@ -5,6 +5,9 @@ describe("assets", () => {
   it("uses the entered value first", () => {
     expect(assetValue({ kind: "ppf", invested_paise: 100, current_value_paise: 150, rate: null, start_date: null, maturity_date: null }, "2026-12-13")).toEqual({ value: 150, estimated: false });
   });
+  it("values grams or units at the price per unit", () => {
+    expect(assetValue({ kind: "silver", invested_paise: 0, current_value_paise: null, rate: null, start_date: null, maturity_date: null, units: 100, unit_price_paise: 9500 }, "2026-12-13")).toEqual({ value: 950000, estimated: false });
+  });
   it("estimates an FD with quarterly compounding, stopping at maturity", () => {
     const fd = { kind: "fd" as const, invested_paise: 10_000_000, current_value_paise: null, rate: 8, start_date: "2025-01-01", maturity_date: "2026-01-01" };
     const v = assetValue(fd, "2026-12-13");

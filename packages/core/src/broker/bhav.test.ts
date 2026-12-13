@@ -21,3 +21,12 @@ describe("parseBhavFull", () => {
     expect(nseSymbol(" nse:infy-eq ")).toBe("INFY");
   });
 });
+
+describe("bhav other series", () => {
+  it("keeps SGB prices but prefers EQ when both exist", () => {
+    const text = "SYMBOL,SERIES,DATE1,CLOSE_PRICE\nSGBAUG28V,GB,12-Dec-2026,13050.5\nINFY,BL,12-Dec-2026,1500\nINFY,EQ,12-Dec-2026,1600";
+    const m = parseBhavFull(text);
+    expect(m.get("SGBAUG28V")).toEqual({ close: 13050.5, date: "2026-12-12" });
+    expect(m.get("INFY")!.close).toBe(1600);
+  });
+});

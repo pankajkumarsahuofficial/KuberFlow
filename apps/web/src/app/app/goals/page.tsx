@@ -1,10 +1,11 @@
 "use client";
 
-import { assetValue, computeGains, formatINR, toPaise, type AssetLike } from "@kuberflow/core";
+import { assetValue, computeGains, formatINR, outstandingOn, toPaise, type AssetLike } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { balances, db, listAccounts, listTrades, listTxns, today, userId } from "@/lib/db";
+import { loadLoans } from "@/lib/loans";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 import BulkUpload from "@/components/bulk-upload";
 import { goalsBulk } from "@/lib/bulk";
@@ -48,8 +49,11 @@ export default function GoalsPage() {
       db().from("holding_prices").select("symbol,price"),
     ]);
     // FD, PPF, NPS and other investments (the table may not exist on older setups).
-    const assets = await db().from("assets").select("kind,invested_paise,current_value_paise,rate,start_date,maturity_date").eq("closed", false);
+    const assets = await db().from("assets").select("kind,invested_paise,current_value_paise,rate,start_date,maturity_date,units,unit_price_paise").eq("closed", false);
     const other = (assets.data ?? []).reduce((n, a) => n + assetValue(a as AssetLike, today()).value, 0);
+    // Outstanding amount of loans tracked on the Loans page.
+    const { views } = await loadLoans();
+    const loanOut = views.filter((v) => !v.loan.closed).reduce((n, v) => n + outstandingOn(v.rows, v.terms.principal, today()), 0);
     if (g.error) throw new Error(g.error.message);
     setGoals(g.data as Goal[]);
     const bal = [...balances(accounts, txns).values()];
@@ -74,7 +78,7 @@ export default function GoalsPage() {
     }
     setWorth({
       cash: bal.filter((b) => b > 0).reduce((a, b) => a + b, 0),
-      debt: bal.filter((b) => b < 0).reduce((a, b) => a + b, 0),
+      debt: bal.filter((b) => b < 0).reduce((a, b) => a + b, 0) - toPaise(loanOut),
       invested: toPaise(invested),
       market: toPaise(market),
       priced,
@@ -132,13 +136,13 @@ export default function GoalsPage() {
             <div>
               <p className="text-xs opacity-60">
                 <Link href="/app/assets" className="underline">
-                  FD, PPF, NPS, gold
+                  FD, PPF, gold, silver, property
                 </Link>
               </p>
               <p className="text-lg font-semibold tabular-nums">{formatINR(worth.other)}</p>
             </div>
             <div>
-              <p className="text-xs opacity-60">Debt (cards, loans)</p>
+              <p className="text-xs opacity-60">Debt (cards and Loans page)</p>
               <p className="text-lg font-semibold tabular-nums text-red-600">{formatINR(worth.debt)}</p>
             </div>
             <div>

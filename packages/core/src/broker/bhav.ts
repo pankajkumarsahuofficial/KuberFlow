@@ -33,8 +33,9 @@ export function parseBhavFull(text: string, wanted?: Set<string>): Map<string, C
     const sym = c[iSym];
     if (!sym || (wanted && !wanted.has(sym))) continue;
     const series = c[iSer] ?? "";
-    const rank = PREFERRED.indexOf(series);
-    if (rank < 0) continue;
+    // Shares prefer the main series; other series (SGB "GB", bonds "N*", "GS") are kept as a fallback.
+    const pi = PREFERRED.indexOf(series);
+    const rank = pi >= 0 ? pi : PREFERRED.length;
     const close = Number(c[iClose]);
     if (!Number.isFinite(close) || close <= 0) continue;
     const prev = out.get(sym);

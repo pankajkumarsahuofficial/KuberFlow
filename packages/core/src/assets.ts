@@ -1,6 +1,6 @@
 /** Other investments and insurance: value estimates and due dates. Amounts in paise. */
 
-export type AssetKind = "fd" | "rd" | "ppf" | "epf" | "nps" | "ssy" | "gold" | "sgb" | "bonds" | "property" | "other";
+export type AssetKind = "fd" | "rd" | "ppf" | "epf" | "nps" | "ssy" | "gold" | "silver" | "sgb" | "bonds" | "property" | "other";
 
 export const ASSET_KINDS: [AssetKind, string][] = [
   ["fd", "Fixed deposit"],
@@ -9,10 +9,11 @@ export const ASSET_KINDS: [AssetKind, string][] = [
   ["epf", "EPF / PF"],
   ["nps", "NPS"],
   ["ssy", "Sukanya Samriddhi"],
-  ["gold", "Gold"],
-  ["sgb", "Sovereign gold bond"],
+  ["gold", "Gold (physical / digital)"],
+  ["silver", "Silver (physical / digital)"],
+  ["sgb", "Sovereign gold bond (SGB)"],
   ["bonds", "Bonds / debentures"],
-  ["property", "Property"],
+  ["property", "Real estate / home"],
   ["other", "Other"],
 ];
 
@@ -23,7 +24,12 @@ export interface AssetLike {
   rate: number | null;
   start_date: string | null;
   maturity_date: string | null;
+  units?: number | null;
+  unit_price_paise?: number | null;
 }
+
+/** Kinds held as a quantity (grams or units) with a price per unit. */
+export const UNIT_KINDS: Partial<Record<AssetKind, string>> = { gold: "grams", silver: "grams", sgb: "units (1 unit = 1 gram)", bonds: "units" };
 
 const days = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
@@ -34,6 +40,7 @@ const days = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.pars
  */
 export function assetValue(a: AssetLike, on: string): { value: number; estimated: boolean } {
   if (a.current_value_paise !== null && a.current_value_paise !== undefined) return { value: Number(a.current_value_paise), estimated: false };
+  if (a.units && a.unit_price_paise) return { value: Math.round(Number(a.units) * Number(a.unit_price_paise)), estimated: false };
   if (a.kind === "fd" && a.rate && a.start_date) {
     const end = a.maturity_date && a.maturity_date < on ? a.maturity_date : on;
     const years = Math.max(0, days(a.start_date, end) / 365);

@@ -99,11 +99,12 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
       {
         id: "assets",
         href: "/app/assets",
-        title: "FD, PPF, NPS",
-        what: "Investments outside demat: FD, RD, PPF, EPF, NPS, Sukanya, gold, bonds, property. They add to your net worth, and maturities show on Home.",
+        title: "FD, gold, property",
+        what: "Investments outside demat: FD, RD, PPF, EPF, NPS, Sukanya, gold, silver, SGB, bonds and real estate. They add to your net worth, and maturities show on Home.",
         steps: [
           "Add each one with the amount invested. For an FD also add the rate and dates; the interest is estimated for you.",
-          "For PPF, EPF and NPS, tap Update value now and then using your passbook or statement.",
+          "For gold and silver, enter grams and the price per gram. For SGBs and listed bonds, add the NSE symbol to get the price automatically.",
+          "For PPF, EPF, NPS and property, tap Update value now and then. Put the home loan on the Loans page so net worth subtracts it.",
         ],
       },
       {
