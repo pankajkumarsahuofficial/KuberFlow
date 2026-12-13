@@ -108,8 +108,10 @@ export function amfiSchemes(text: string): { isin: string; scheme: string }[] {
   for (const line of text.split(/\r?\n/)) {
     const p = line.split(";");
     if (p.length < 6) continue;
-    const isin = p[1]?.trim().toUpperCase();
-    if (isin && /^IN[A-Z0-9]{10}$/.test(isin)) out.push({ isin, scheme: p[3]!.trim() });
+    // Newer files split the name into name;plan;option before NAV and date.
+    const scheme = p.slice(3, p.length - 2).map((x) => x.trim()).filter(Boolean).join(" - ");
+    const isin = [p[1], p[2]].map((x) => x?.trim().toUpperCase()).find((x) => x && /^IN[A-Z0-9]{10}$/.test(x));
+    if (isin) out.push({ isin, scheme });
   }
   return out;
 }

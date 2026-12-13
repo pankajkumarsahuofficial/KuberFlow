@@ -33,13 +33,18 @@ describe("matchSchemeIsin", () => {
       "122639;INF879O01027;-;Parag Parikh Flexi Cap Fund - Direct Plan - Growth;80.1;12-Dec-2026",
       "122640;INF879O01019;-;Parag Parikh Flexi Cap Fund - Regular Plan - Growth;75.1;12-Dec-2026",
       "122641;INF879O01035;INF879O01043;Parag Parikh Flexi Cap Fund - Direct Plan - IDCW;20.1;12-Dec-2026",
-      "100001;INF200K01AA1;-;SBI Small Cap Fund - Direct Plan - Growth;150;12-Dec-2026",
+      "125497;INF200K01T51;-;SBI SMALL CAP FUND;Direct Plan;Growth;212.8198;11-Dec-2026",
+      "125496;INF200K01T69;INF200K01T77;SBI SMALL CAP FUND;Direct Plan;IDCW;145.2585;11-Dec-2026",
+      "119063;INF179K01WM1;-;HDFC Nifty 50 Index Fund;Direct Plan;Growth Option;253.75;11-Dec-2026",
+      "101525;INF179K01KZ8;-;HDFC Nifty 50 Index Fund;Regular Plan;Growth Option;247.6767;11-Dec-2026",
     ].join("\n"),
   );
   it("matches plan and option", () => {
     expect(matchSchemeIsin("Parag Parikh Flexi Cap Fund Direct Growth", list)).toBe("INF879O01027");
     expect(matchSchemeIsin("Parag Parikh Flexi Cap Fund Regular Growth", list)).toBe("INF879O01019");
-    expect(matchSchemeIsin("SBI Small Cap Direct Plan Growth", list)).toBe("INF200K01AA1");
+    expect(matchSchemeIsin("SBI Small Cap Direct Plan Growth", list)).toBe("INF200K01T51");
+    expect(matchSchemeIsin("SBI Small Cap Fund Direct IDCW", list)).toBe("INF200K01T69");
+    expect(matchSchemeIsin("HDFC Index Fund Nifty 50 Plan Direct Growth", list)).toBe("INF179K01WM1");
   });
   it("returns empty when unsure", () => {
     expect(matchSchemeIsin("Some Unknown Fund Direct Growth", list)).toBe("");
