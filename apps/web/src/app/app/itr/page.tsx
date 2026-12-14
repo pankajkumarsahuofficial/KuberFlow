@@ -98,6 +98,7 @@ export default function ItrPage() {
         r.carryForward.fno > 0 ||
         r.carryForward.intraday > 0 ||
         data.pastLosses.live.length > 0,
+      presumptive: i.businessIncome ?? 0,
     },
     startYear,
   );
@@ -457,7 +458,7 @@ export default function ItrPage() {
       {fy === "2025-26" && (
         <div className="print:hidden">
           <Itr2Export
-            form={choice.form === "ITR-3" ? "ITR-3" : "ITR-2"}
+            form={choice.form}
             fy={fy}
             data={data}
             regime={regime}

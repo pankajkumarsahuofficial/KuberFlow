@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  buildItr1_2026,
   buildItr2_2026,
   buildItr3_2026,
+  buildItr4_2026,
+  type PresumptiveBusiness,
   type Itr2Input,
   itrStateCode,
   type ItrEmployer,
@@ -28,6 +31,12 @@ interface Saved {
   employerCity: string;
   employerState: string;
   employerTan: string;
+  bizName: string;
+  bizCode: string;
+  bizCash: string;
+  profName: string;
+  profCode: string;
+  profCash: string;
 }
 
 const EMPTY: Saved = {
@@ -40,7 +49,24 @@ const EMPTY: Saved = {
   employerCity: "",
   employerState: "",
   employerTan: "",
+  bizName: "",
+  bizCode: "16019",
+  bizCash: "",
+  profName: "",
+  profCode: "16019_1",
+  profCash: "",
 };
+
+export type ItrFormName = "ITR-1" | "ITR-2" | "ITR-3" | "ITR-4";
+const FORMS: [ItrFormName, string][] = [
+  [
+    "ITR-1",
+    "ITR-1 (Sahaj): salary, one house, interest, LTCG up to ₹1.25 lakh",
+  ],
+  ["ITR-2", "ITR-2: capital gains, no business"],
+  ["ITR-3", "ITR-3: business incl. F&O / intraday"],
+  ["ITR-4", "ITR-4 (Sugam): presumptive business 44AD / 44ADA"],
+];
 
 const NATURE: [ItrEmployer["nature"], string][] = [
   ["CGOV", "Central Government"],
@@ -63,7 +89,8 @@ interface Profile {
 }
 
 export interface Itr2ExportProps {
-  form: "ITR-2" | "ITR-3";
+  /** The form Kuberflow recommends; the user can pick another. */
+  form: ItrFormName;
   fy: string;
   data: TaxData;
   regime: "new" | "old";
@@ -78,6 +105,7 @@ export interface Itr2ExportProps {
 
 export function Itr2Export(p: Itr2ExportProps) {
   const [saved, setSaved] = useState<Saved>(EMPTY);
+  const [form, setForm] = useState<ItrFormName>(p.form);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
   const [payments, setPayments] = useState<TaxPaymentRow[]>([]);
@@ -248,33 +276,61 @@ export function Itr2Export(p: Itr2ExportProps) {
       otherTds: p.divTds,
     };
     const intraday = d.realised.filter((g) => g.bucket === "INTRADAY");
+    const num = (v: string) => Number(v.replace(/[^0-9.]/g, "")) || 0;
+    const businesses: PresumptiveBusiness[] = [];
+    if (d.receipts.business > 0 || num(saved.bizCash) > 0)
+      businesses.push({
+        section: "44AD",
+        name: saved.bizName || "Business",
+        code: saved.bizCode || "16019",
+        digitalReceipts: d.receipts.business,
+        cashReceipts: num(saved.bizCash),
+        income: 0,
+      });
+    if (d.receipts.professional > 0 || num(saved.profCash) > 0)
+      businesses.push({
+        section: "44ADA",
+        name: saved.profName || "Profession",
+        code: saved.profCode || "16019_1",
+        digitalReceipts: d.receipts.professional,
+        cashReceipts: num(saved.profCash),
+        income: 0,
+      });
     const { json, warnings } =
-      p.form === "ITR-3"
-        ? buildItr3_2026({
-            ...input,
-            business: {
-              fnoTurnover: d.fnoTurnover,
-              fnoNet: i.fnoIncome ?? 0,
-              fnoCharges:
-                d.charges.deductible.FUTURES + d.charges.deductible.OPTIONS,
-              intradayTurnover: intraday.reduce(
-                (n, g) => n + Math.abs(g.sellValue - g.buyValue),
-                0,
-              ),
-              intradayNet: i.intradayIncome ?? 0,
-              presumptive: i.businessIncome ?? 0,
-              bfNonSpec: i.broughtForward?.nonSpeculative ?? 0,
-              bfSpec: i.broughtForward?.speculative ?? 0,
-            },
-          })
-        : buildItr2_2026(input);
+      form === "ITR-1"
+        ? buildItr1_2026(input)
+        : form === "ITR-4"
+          ? buildItr4_2026({ ...input, businesses })
+          : form === "ITR-3"
+            ? buildItr3_2026({
+                ...input,
+                business: {
+                  fnoTurnover: d.fnoTurnover,
+                  fnoNet: i.fnoIncome ?? 0,
+                  fnoCharges:
+                    d.charges.deductible.FUTURES + d.charges.deductible.OPTIONS,
+                  intradayTurnover: intraday.reduce(
+                    (n, g) => n + Math.abs(g.sellValue - g.buyValue),
+                    0,
+                  ),
+                  intradayNet: i.intradayIncome ?? 0,
+                  presumptive: i.businessIncome ?? 0,
+                  bfNonSpec: i.broughtForward?.nonSpeculative ?? 0,
+                  bfSpec: i.broughtForward?.speculative ?? 0,
+                },
+              })
+            : buildItr2_2026(input);
+    if (form !== p.form)
+      warnings.unshift(
+        `Kuberflow suggests ${p.form} for this data. Make sure ${form} fits this person before filing.`,
+      );
     setWarnings(warnings);
     const blob = new Blob([JSON.stringify(json, null, 2)], {
       type: "application/json",
     });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${p.form}_AY${Number(p.fy.slice(0, 4)) + 1}-${String(Number(p.fy.slice(0, 4)) + 2).slice(2)}_${(profile?.pan ?? "").toUpperCase()}.json`;
+    a.download = `${form}_AY${Number(p.fy.slice(0, 4)) + 1}-${String(Number(p.fy.slice(0, 4)) + 2).slice(2)}_${(profile?.pan ?? "").toUpperCase()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -297,9 +353,27 @@ export function Itr2Export(p: Itr2ExportProps) {
   );
 
   return (
-    <Card title={`Download ${p.form} JSON (ready to file)`}>
+    <Card title={`Download ${form} JSON (ready to file)`}>
+      <label className="mb-3 flex flex-col gap-1 text-sm">
+        Form to prepare (suggested: {p.form})
+        <select
+          className={inputCls}
+          value={form}
+          onChange={(e) => {
+            setForm(e.target.value as ItrFormName);
+            setWarnings(null);
+          }}
+        >
+          {FORMS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+              {k === p.form ? " (suggested)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-sm opacity-80">
-        Kuberflow fills the official {p.form} JSON for AY{" "}
+        Kuberflow fills the official {form} JSON for AY{" "}
         {Number(p.fy.slice(0, 4)) + 1}-
         {String(Number(p.fy.slice(0, 4)) + 2).slice(2)} from your imported data,
         in the Income Tax Department&apos;s published format. Open it in the
@@ -355,6 +429,43 @@ export function Itr2Export(p: Itr2ExportProps) {
           </>
         )}
       </div>
+      {form === "ITR-4" && (
+        <>
+          <p className="mt-4 text-sm font-medium">
+            Presumptive business / profession
+          </p>
+          <p className="text-xs opacity-70">
+            Receipts by bank and UPI come from your imported data (Bank import,
+            category Business / Professional receipts). Add cash receipts here.
+            Income is taken as 6% of digital and 8% of cash turnover (44AD) and
+            50% of professional receipts (44ADA). Business codes are on the
+            ITR-4 instructions page; check them in the Offline Utility.
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            {field("Business name (44AD)", saved.bizName, (v) =>
+              set("bizName", v),
+            )}
+            {field("Business code", saved.bizCode, (v) => set("bizCode", v))}
+            {field("Cash turnover ₹", saved.bizCash, (v) =>
+              set("bizCash", v.replace(/[^0-9]/g, "")),
+            )}
+            {field("Profession name (44ADA)", saved.profName, (v) =>
+              set("profName", v),
+            )}
+            {field("Profession code", saved.profCode, (v) =>
+              set("profCode", v),
+            )}
+            {field("Cash receipts ₹", saved.profCash, (v) =>
+              set("profCash", v.replace(/[^0-9]/g, "")),
+            )}
+          </div>
+          <p className="mt-1 text-xs opacity-70">
+            Digital receipts found: business ₹
+            {p.data.receipts.business.toLocaleString("en-IN")}, profession ₹
+            {p.data.receipts.professional.toLocaleString("en-IN")}.
+          </p>
+        </>
+      )}
       <p className="mt-4 text-sm font-medium">
         Bank account for refund (not saved)
       </p>
@@ -374,7 +485,7 @@ export function Itr2Export(p: Itr2ExportProps) {
         disabled={missing.length > 0}
         onClick={download}
       >
-        Download {p.form} JSON
+        Download {form} JSON
       </button>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {warnings && (
@@ -406,7 +517,7 @@ export function Itr2Export(p: Itr2ExportProps) {
           and install it.
         </li>
         <li>
-          Open it, choose ITR-2, then <em>Import / open JSON</em> and pick this
+          Open it, choose {form}, then <em>Import / open JSON</em> and pick this
           file.
         </li>
         <li>
