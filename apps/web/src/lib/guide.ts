@@ -230,6 +230,17 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         what: "App PIN lock, download all your data, and delete your account.",
         steps: ["Set a PIN so the app locks when you leave it.", "Download your data any time as a backup."],
       },
+      {
+        id: "support",
+        href: "/app/support",
+        title: "Help & feedback",
+        what: "Raise a complaint or share feedback with the Kuberflow team, follow the replies, and rate the help you got. Only you and the support team see it.",
+        steps: [
+          "Pick Complaint or Feedback, choose a topic, write what happened and tap Send. You get a ticket number.",
+          "Open the ticket under My tickets to read replies and answer them.",
+          "When it is resolved, give a star rating, or reopen it if the problem is still there.",
+        ],
+      },
     ],
   },
 ];
