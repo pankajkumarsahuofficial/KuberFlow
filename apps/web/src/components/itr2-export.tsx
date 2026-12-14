@@ -2,6 +2,8 @@
 
 import {
   buildItr2_2026,
+  buildItr3_2026,
+  type Itr2Input,
   itrStateCode,
   type ItrEmployer,
   type Row112A,
@@ -173,7 +175,7 @@ export function Itr2Export(p: Itr2ExportProps) {
       saved.employerState || profile?.state || "",
     );
     const ifsc = bank.ifsc.trim().toUpperCase();
-    const input = {
+    const input: Itr2Input = {
       filingDate: today(),
       regime: p.regime,
       person: {
