@@ -32,3 +32,4 @@ export * from "./asset-mix";
 export * from "./itr/validate";
 export * from "./itr/itr2-2026";
 export * from "./itr/states";
+export * from "./itr/itr3-2026";

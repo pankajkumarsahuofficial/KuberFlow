@@ -61,6 +61,7 @@ interface Profile {
 }
 
 export interface Itr2ExportProps {
+  form: "ITR-2" | "ITR-3";
   fy: string;
   data: TaxData;
   regime: "new" | "old";
@@ -172,7 +173,7 @@ export function Itr2Export(p: Itr2ExportProps) {
       saved.employerState || profile?.state || "",
     );
     const ifsc = bank.ifsc.trim().toUpperCase();
-    const { json, warnings } = buildItr2_2026({
+    const input = {
       filingDate: today(),
       regime: p.regime,
       person: {
@@ -243,14 +244,35 @@ export function Itr2Export(p: Itr2ExportProps) {
       tax: p.tax,
       payments,
       otherTds: p.divTds,
-    });
+    };
+    const intraday = d.realised.filter((g) => g.bucket === "INTRADAY");
+    const { json, warnings } =
+      p.form === "ITR-3"
+        ? buildItr3_2026({
+            ...input,
+            business: {
+              fnoTurnover: d.fnoTurnover,
+              fnoNet: i.fnoIncome ?? 0,
+              fnoCharges:
+                d.charges.deductible.FUTURES + d.charges.deductible.OPTIONS,
+              intradayTurnover: intraday.reduce(
+                (n, g) => n + Math.abs(g.sellValue - g.buyValue),
+                0,
+              ),
+              intradayNet: i.intradayIncome ?? 0,
+              presumptive: i.businessIncome ?? 0,
+              bfNonSpec: i.broughtForward?.nonSpeculative ?? 0,
+              bfSpec: i.broughtForward?.speculative ?? 0,
+            },
+          })
+        : buildItr2_2026(input);
     setWarnings(warnings);
     const blob = new Blob([JSON.stringify(json, null, 2)], {
       type: "application/json",
     });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `ITR-2_AY${Number(p.fy.slice(0, 4)) + 1}-${String(Number(p.fy.slice(0, 4)) + 2).slice(2)}_${(profile?.pan ?? "").toUpperCase()}.json`;
+    a.download = `${p.form}_AY${Number(p.fy.slice(0, 4)) + 1}-${String(Number(p.fy.slice(0, 4)) + 2).slice(2)}_${(profile?.pan ?? "").toUpperCase()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -273,9 +295,9 @@ export function Itr2Export(p: Itr2ExportProps) {
   );
 
   return (
-    <Card title="Download ITR-2 JSON (ready to file)">
+    <Card title={`Download ${p.form} JSON (ready to file)`}>
       <p className="text-sm opacity-80">
-        Kuberflow fills the official ITR-2 JSON for AY{" "}
+        Kuberflow fills the official {p.form} JSON for AY{" "}
         {Number(p.fy.slice(0, 4)) + 1}-
         {String(Number(p.fy.slice(0, 4)) + 2).slice(2)} from your imported data,
         in the Income Tax Department&apos;s published format. Open it in the
@@ -350,7 +372,7 @@ export function Itr2Export(p: Itr2ExportProps) {
         disabled={missing.length > 0}
         onClick={download}
       >
-        Download ITR-2 JSON
+        Download {p.form} JSON
       </button>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {warnings && (

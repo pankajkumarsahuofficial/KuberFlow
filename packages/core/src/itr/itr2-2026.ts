@@ -79,6 +79,27 @@ export interface Itr2Input {
   payments: TaxPaymentRow[];
   /** TDS other than salary (dividends, FD interest) shown in Form 26AS. */
   otherTds: number;
+  /** Due date under section 139(1); ITR-3 uses 31 August. */
+  dueDate?: string;
+}
+
+/** Head-wise figures before any business loss set-off, for the ITR-3 builder. */
+export interface Itr2Figures {
+  salaryHead: number;
+  hp: number;
+  stCur: number;
+  ltCur: number;
+  appCur: number;
+  osHead: number;
+  interest: number;
+  div: number;
+  stclCf: number;
+  ltclCf: number;
+  tds: number;
+  tdsSalary: number;
+  advance: number;
+  self: number;
+  refundBank: unknown;
 }
 
 const int = (n: number) => Math.round(Number.isFinite(n) ? n : 0);
@@ -104,7 +125,9 @@ export const ITR_DUE_DATE_2026 = "2026-07-31";
 export function buildItr2_2026(x: Itr2Input): {
   json: unknown;
   warnings: string[];
+  figures: Itr2Figures;
 } {
+  const dueDate = x.dueDate ?? ITR_DUE_DATE_2026;
   const warnings: string[] = [];
   const old = x.regime === "old";
   const t = x.tax;
@@ -197,7 +220,7 @@ export function buildItr2_2026(x: Itr2Input): {
       .reduce((s, p) => s + p.amount, 0),
   );
   const tds = tdsSalary + pos(x.otherTds);
-  const late = x.filingDate > ITR_DUE_DATE_2026;
+  const late = x.filingDate > dueDate;
   const assessed = Math.max(0, liability - tds);
   // 234A: 1% a month on unpaid tax from 1 Aug till filing (late returns)
   const unpaid = Math.max(0, liability - tds - advance - self);
@@ -206,7 +229,7 @@ export function buildItr2_2026(x: Itr2Input): {
         Math.floor(unpaid / 100) *
           100 *
           0.01 *
-          monthsBetween("2026-08-01", x.filingDate),
+          monthsBetween(nextDay(dueDate), x.filingDate),
       )
     : 0;
   // 234B: advance tax below 90% of assessed tax → 1% a month from April on the shortfall
@@ -343,7 +366,7 @@ export function buildItr2_2026(x: Itr2Input): {
             ResidentialStatus: "RES",
             HeldUnlistedEqShrPrYrFlg: "N",
             FiiFpiFlag: "N",
-            ItrFilingDueDate: ITR_DUE_DATE_2026,
+            ItrFilingDueDate: dueDate,
           },
         },
         ScheduleS: {
@@ -851,7 +874,33 @@ export function buildItr2_2026(x: Itr2Input): {
     warnings.push(
       "TDS on dividends/interest is counted in taxes paid; add the deductor rows (Schedule TDS2) from Form 26AS in the Offline Utility.",
     );
-  return { json, warnings };
+  return {
+    json,
+    warnings,
+    figures: {
+      salaryHead,
+      hp,
+      stCur,
+      ltCur,
+      appCur,
+      osHead,
+      interest,
+      div,
+      stclCf,
+      ltclCf,
+      tds,
+      tdsSalary,
+      advance,
+      self,
+      refundBank: json.ITR.ITR2.PartB_TTI.Refund.BankAccountDtls,
+    },
+  };
+}
+
+function nextDay(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
 
 function secZero() {

@@ -454,9 +454,10 @@ export default function ItrPage() {
         </Card>
       )}
 
-      {fy === "2025-26" && choice.form !== "ITR-3" && (
+      {fy === "2025-26" && (
         <div className="print:hidden">
           <Itr2Export
+            form={choice.form === "ITR-3" ? "ITR-3" : "ITR-2"}
             fy={fy}
             data={data}
             regime={regime}
@@ -471,13 +472,6 @@ export default function ItrPage() {
             }
           />
         </div>
-      )}
-      {fy === "2025-26" && choice.form === "ITR-3" && (
-        <p className="rounded-lg bg-amber-500/15 p-3 text-sm print:hidden">
-          Your return needs ITR-3 (because of F&amp;O or intraday trading). The
-          ITR-3 JSON download is being added next. Until then, use the schedule
-          figures above in the Offline Utility.
-        </p>
       )}
       <Card title="How to file (step by step)">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
