@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The live web app this Android app opens. It must serve /.well-known/assetlinks.json with this app's key.
+def webHost = 'kuberflow.vercel.app'
+
+// Release signing: -PkeystoreProperties=/path/to/keystore.properties (kept outside the repository).
+def keystoreFile = providers.gradleProperty('keystoreProperties').map { file(it) }.getOrNull()
+def keystore = new Properties()
+if (keystoreFile != null) keystoreFile.withInputStream { keystore.load(it) }
+
+android {
+    namespace = 'com.kuberflow.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.kuberflow.app'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+
+        manifestPlaceholders = [webHost: webHost]
+        resValue 'string', 'launch_url', "https://$webHost/app"
+        resValue 'string', 'url_expenses', "https://$webHost/app/money"
+        resValue 'string', 'url_portfolio', "https://$webHost/app/portfolio"
+        resValue 'string', 'url_tax', "https://$webHost/app/tax"
+        resValue 'string', 'url_sync', "https://$webHost/app/sync"
+        resValue 'string', 'asset_statements',
+                "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://$webHost\\\"}}]"
+        resValue 'string', 'share_target',
+                "{\\\"action\\\": \\\"https://$webHost/share-target\\\", \\\"method\\\": \\\"POST\\\", \\\"enctype\\\": \\\"multipart/form-data\\\", \\\"params\\\": {\\\"files\\\": [{\\\"name\\\": \\\"files\\\", \\\"accept\\\": [\\\"*/*\\\"]}]}}"
+    }
+
+    signingConfigs {
+        if (keystoreFile != null) {
+            release {
+                storeFile = new File(keystoreFile.parentFile, keystore['storeFile'])
+                storePassword = keystore['storePassword']
+                keyAlias = keystore['keyAlias']
+                keyPassword = keystore['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keystoreFile != null) signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}

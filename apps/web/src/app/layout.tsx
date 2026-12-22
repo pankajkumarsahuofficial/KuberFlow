@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import ServiceWorker from "@/components/service-worker";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Kuberflow", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#047857" };
+export const viewport: Viewport = { themeColor: "#047857", viewportFit: "cover" };
 
 /** Sets day or night theme before the first paint, from the saved choice or the phone/computer setting. */
 const THEME_SCRIPT = `(function(){try{var m=window.matchMedia("(prefers-color-scheme: dark)");var f=function(){var t=localStorage.getItem("kf_theme")||"system";document.documentElement.dataset.theme=t==="system"?(m.matches?"dark":"light"):t;};f();m.addEventListener("change",f);window.addEventListener("kf-theme",f);}catch(e){}})();`;
@@ -23,7 +24,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

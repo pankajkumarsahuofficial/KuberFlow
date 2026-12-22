@@ -89,13 +89,13 @@ const pill = (on: boolean) =>
     ? "bg-emerald-700/15 font-medium text-emerald-800 dark:text-emerald-300"
     : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10";
 
-/** Top ribbon with the main menu. Scrolls sideways on phones. */
+/** Top ribbon with the main menu on wide screens. Phones use BottomNav instead. */
 export function TopNav() {
   const path = usePathname();
   const groups = groupsFor(useIsAdmin());
   const [title] = currentGroup(path, groups);
   return (
-    <nav className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 dark:border-white/10">
+    <nav className="print:hidden hidden gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:flex dark:border-white/10">
       {groups.map(([t, items]) => (
         <Link
           key={t}
@@ -109,11 +109,68 @@ export function TopNav() {
   );
 }
 
+/** Line icons (24x24) for the phone menu. */
+const TAB_ICON: Record<string, string> = {
+  Home: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
+  Money: "M3 7h15a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l11-3v3M16 13.5h.01",
+  Investments: "M4 20V4M4 20h16M8 15l4-5 3 3 5-7",
+  Tax: "M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6",
+  Account: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
+};
+
+/** Phone menu fixed at the bottom of the screen, within thumb reach. */
+export function BottomNav() {
+  const path = usePathname();
+  const [title] = currentGroup(path, groupsFor(useIsAdmin()));
+  // Admin pages have no tab of their own; they are reached from Account.
+  const active = title === "Admin" ? "Account" : title;
+  return (
+    <>
+      {/* Keeps the end of the page clear of the fixed bar. */}
+      <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))] shrink-0 md:hidden print:hidden" />
+      <nav
+        aria-label="Main menu"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-black/10 bg-background pb-[env(safe-area-inset-bottom)] md:hidden print:hidden dark:border-white/10"
+      >
+        {GROUPS.map(([t, items]) => (
+          <Link
+            key={t}
+            href={items[0]![0]}
+            aria-current={t === active ? "page" : undefined}
+            className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${
+              t === active ? "font-semibold text-emerald-800 dark:text-emerald-300" : "opacity-70"
+            }`}
+          >
+            <span className={`rounded-full px-4 py-0.5 ${t === active ? "bg-emerald-700/15" : ""}`}>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d={TAB_ICON[t]} />
+              </svg>
+            </span>
+            {t === "Investments" ? "Invest" : t}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
+
 /** Pages of the selected group: a left panel on wide screens, a sideways-scrolling row on phones. */
 export default function SideNav() {
   const path = usePathname();
-  const [title, items] = currentGroup(path, groupsFor(useIsAdmin()));
-  const links = (cls: string) =>
+  const admin = useIsAdmin();
+  const [title, items] = currentGroup(path, groupsFor(admin));
+  // The phone's bottom bar has no Admin tab, so its page sits in the Account row.
+  const phoneItems = admin && (title === "Account" || title === "Admin") ? [...GROUPS[GROUPS.length - 1]![1], ...ADMIN_GROUP[1]] : items;
+  const links = (cls: string, items: [string, string][]) =>
     items.map(([href, label]) => (
       <Link
         key={href}
@@ -129,10 +186,10 @@ export default function SideNav() {
         <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide opacity-60">
           {title}
         </div>
-        <div className="flex flex-col gap-0.5">{links("")}</div>
+        <div className="flex flex-col gap-0.5">{links("", items)}</div>
       </aside>
       <div className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">
-        {links("shrink-0")}
+        {links("shrink-0", phoneItems)}
       </div>
     </>
   );

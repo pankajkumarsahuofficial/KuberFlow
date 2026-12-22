@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="expenses"
+        android:shortcutShortLabel="@string/shortcut_expenses">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="@string/url_expenses"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="com.kuberflow.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="portfolio"
+        android:shortcutShortLabel="@string/shortcut_portfolio">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="@string/url_portfolio"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="com.kuberflow.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="tax"
+        android:shortcutShortLabel="@string/shortcut_tax">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="@string/url_tax"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="com.kuberflow.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="sync"
+        android:shortcutShortLabel="@string/shortcut_sync">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="@string/url_sync"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="com.kuberflow.app" />
+    </shortcut>
+</shortcuts>

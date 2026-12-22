@@ -40,6 +40,7 @@ import {
 } from "@/lib/pending-file";
 import { pdfLines } from "@/lib/pdf";
 import { readTable } from "@/lib/read-table";
+import { takeSharedFiles } from "@/lib/shared-files";
 
 /** Where each import kind is handled. */
 const PAGE: Record<ImportKind, string> = {
@@ -428,6 +429,16 @@ export default function SyncPage() {
     setPendingFile(it.kind, it.file, it.password);
     router.push(PAGE[it.kind]);
   }
+
+  // Files shared to Kuberflow from another app (Gmail, WhatsApp, Files) join the list like picked files.
+  useEffect(() => {
+    void takeSharedFiles().then((files) => {
+      if (files.length) void addFiles(files);
+      else if (params.get("shared") === "failed")
+        setError("The shared file did not come through. Please choose it below.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on arrival
+  }, []);
 
   // Coming back from an import page with "import the next file": open it straight away.
   useEffect(() => {

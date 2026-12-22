@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import PageHelp from "@/components/page-help";
 import PinLock from "@/components/pin-lock";
 import ThemeToggle from "@/components/theme-toggle";
-import SideNav, { TopNav } from "@/components/side-nav";
+import SideNav, { BottomNav, TopNav } from "@/components/side-nav";
 import QueueBanner from "@/components/queue-banner";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
@@ -55,6 +55,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </Suspense>
           <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 py-6">{children}</main>
         </div>
+        <Suspense fallback={null}>
+          <BottomNav />
+        </Suspense>
       </div>
     </PinLock>
   );
