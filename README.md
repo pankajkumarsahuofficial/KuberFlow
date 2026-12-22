@@ -1,7 +1,7 @@
 # Kuberflow
 
 Personal finance + trading tax app for salaried investors and traders in India.
-Web app first (installable on phone as a PWA); Android/iPhone apps come later.
+Web app (installable on phone as a PWA) and an Android app that shows it full screen. iPhone app comes later.
 
 Plan: Kuberflow product plan doc (project thread). Current phase: **Phase 0, setup**.
 
@@ -10,6 +10,7 @@ Plan: Kuberflow product plan doc (project thread). Current phase: **Phase 0, set
 | Folder | What |
 | --- | --- |
 | `apps/web` | Next.js 16 web app: landing, email OTP login, PIN lock, dashboard, tax calculator |
+| `apps/android` | Android app (Trusted Web Activity) around the live web app; see its README for building and signing |
 | `packages/core` | Shared TypeScript engines: income tax (Tax Year 2026-27, old + new regime), FIFO capital gains (intraday / STCG / LTCG) |
 | `supabase/migrations` | Database tables with row level security (each user sees only their own rows) |
 
