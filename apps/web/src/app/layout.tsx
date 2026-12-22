@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Kuberflow", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#047857", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#047857" };
 
 /** Sets day or night theme before the first paint, from the saved choice or the phone/computer setting. */
 const THEME_SCRIPT = `(function(){try{var m=window.matchMedia("(prefers-color-scheme: dark)");var f=function(){var t=localStorage.getItem("kf_theme")||"system";document.documentElement.dataset.theme=t==="system"?(m.matches?"dark":"light"):t;};f();m.addEventListener("change",f);window.addEventListener("kf-theme",f);}catch(e){}})();`;

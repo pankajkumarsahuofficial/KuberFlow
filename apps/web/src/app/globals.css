@@ -3,6 +3,9 @@
 /* Day/night theme: html[data-theme] is set before the page paints (see the script in app/layout.tsx). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Only when Kuberflow runs as an installed app (the Android app), never in a browser tab. */
+@custom-variant app (@media (display-mode: standalone));
+
 :root {
   --background: #f8faf9;
   --foreground: #14201b;
