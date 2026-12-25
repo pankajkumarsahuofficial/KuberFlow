@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
+import { deleteAllRecords } from "@/lib/tax-records";
 import DeviceLockSettings from "@/components/device-lock-settings";
 import EmailRemindersSetting from "@/components/email-reminders-setting";
 import ShareWithSupportSetting from "@/components/share-with-support-setting";
@@ -83,6 +84,13 @@ export default function SettingsPage() {
   async function deleteAccount() {
     setBusy(true);
     setError(null);
+    try {
+      // Stored files are not removed by the database when the account goes, so they go first.
+      await deleteAllRecords();
+    } catch (e) {
+      setBusy(false);
+      return setError((e as Error).message);
+    }
     const { error } = await db().rpc("delete_my_account");
     if (error) {
       setBusy(false);

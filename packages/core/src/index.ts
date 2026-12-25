@@ -34,3 +34,4 @@ export * from "./itr/itr2-2026";
 export * from "./itr/states";
 export * from "./itr/itr3-2026";
 export * from "./itr/itr14-2026";
+export * from "./tax-records";
