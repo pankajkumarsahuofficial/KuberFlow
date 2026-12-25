@@ -98,7 +98,7 @@ export default function MfImportPage() {
     };
   }
 
-  /** Marks transactions already saved from any import (same id, or same fund, date, side, units and NAV). */
+  /** Marks transactions already saved from any import (same id, or same fund, date, side, units and NAV, rounded or not). */
   async function withDuplicates(txns: CasResult["txns"]) {
     const saved = (await listTrades()).map((t) => ({
       broker: t.broker,
@@ -114,6 +114,7 @@ export default function MfImportPage() {
       txns.map((t) => ({ ...t, symbol: t.scheme, qty: t.units, price: t.nav })),
       saved,
       "cas",
+      true,
     );
   }
 
