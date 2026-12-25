@@ -45,6 +45,7 @@ export function ResultCard({ title, r, best }: { title: string; r: TaxResult; be
       <Row label="Slab tax" value={r.slabTax} />
       {r.stcgTax > 0 && <Row label="STCG tax (20%)" value={r.stcgTax} />}
       {r.ltcgTax > 0 && <Row label="LTCG tax (12.5%)" value={r.ltcgTax} />}
+      {r.ltcgOtherTax > 0 && <Row label="LTCG tax, other funds (12.5%)" value={r.ltcgOtherTax} />}
       {r.rebate > 0 && <Row label="87A rebate" value={-r.rebate} />}
       {r.surcharge > 0 && <Row label="Surcharge" value={r.surcharge} />}
       <Row label="Cess (4%)" value={r.cess} />

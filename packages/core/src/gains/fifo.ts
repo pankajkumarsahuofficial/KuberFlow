@@ -37,10 +37,9 @@ export interface GainsReport {
   unmatchedSells: Trade[];
 }
 
-/** True when held for more than 12 months (sell date after buy date + 12 months). */
-export function isLongTerm(buyDate: string, sellDate: string): boolean {
+/** True when held for more than the given months, 12 for shares (sell date after buy date + 12 months). */
+export function isLongTerm(buyDate: string, sellDate: string, months = EQUITY_GAINS.longTermMonths): boolean {
   const [y, m, d] = buyDate.split("-").map(Number) as [number, number, number];
-  const months = EQUITY_GAINS.longTermMonths;
   const ty = y + Math.floor((m - 1 + months) / 12);
   const tm = ((m - 1 + months) % 12) + 1;
   const limit = `${ty}-${String(tm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;

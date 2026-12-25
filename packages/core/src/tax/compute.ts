@@ -1,7 +1,7 @@
 import {
   CESS_RATE,
   EQUITY_GAINS,
-  OLD_REGIME_CAPS,
+  OLD_REGIME_CAPS, OTHER_LTCG_RATE,
   RULES,
   type Regime,
   type Slab,
@@ -28,6 +28,10 @@ export interface TaxInput {
   stcgEquity?: number;
   /** Net long-term gain on listed equity / equity MF (section 112A), before the 1.25L exemption. */
   ltcgEquity?: number;
+  /** Net short-term gain on gold, silver and overseas funds. Slab rate, but a loss is a capital loss. */
+  stcgOther?: number;
+  /** Net long-term gain on gold, silver and overseas funds (section 112): 12.5%, no exemption. */
+  ltcgOther?: number;
   /** Old regime only. Ignored under the new regime. */
   deductions?: OldRegimeDeductions;
   /** Unabsorbed losses from earlier years (positive numbers), as shown in last year's ITR Schedule CFL. */
@@ -62,10 +66,12 @@ export interface TaxResult {
   slabIncome: number;
   stcgTaxable: number;
   ltcgTaxable: number;
+  ltcgOtherTaxable: number;
   totalIncome: number;
   slabTax: number;
   stcgTax: number;
   ltcgTax: number;
+  ltcgOtherTax: number;
   rebate: number;
   surcharge: number;
   cess: number;
@@ -100,7 +106,7 @@ function surchargeRate(totalIncome: number, bands: Array<[number, number]>): num
 /**
  * v1 tax engine: resident individual below 60.
  * Not handled yet: surcharge marginal relief,
- * 80CCD(2) employer NPS, other heads (house property rent, non-equity gains).
+ * 80CCD(2) employer NPS.
  */
 export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   const rules = RULES[regime];
@@ -119,6 +125,8 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   let intraday = input.intradayIncome ?? 0;
   let stcg = input.stcgEquity ?? 0;
   let ltcg = input.ltcgEquity ?? 0;
+  let stOther = input.stcgOther ?? 0;
+  let ltOther = input.ltcgOther ?? 0;
   const carryForward = { intraday: 0, fno: 0, capital: 0, stcl: 0, ltcl: 0 };
 
   // 2. Intraday (speculative) loss only sets off against speculative income.
@@ -127,20 +135,31 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     intraday = 0;
   }
 
-  // 3. Capital losses: short-term loss can reduce LTCG; long-term loss only LTCG.
-  if (stcg < 0) {
-    const used = Math.min(-stcg, pos(ltcg));
-    ltcg -= used;
-    stcg += used;
-  }
-  if (stcg < 0) {
-    carryForward.stcl += -stcg;
-    stcg = 0;
-  }
-  if (ltcg < 0) {
-    carryForward.ltcl += -ltcg;
-    ltcg = 0;
-  }
+  // 3. Capital losses: a long-term loss only reduces long-term gains, a short-term loss any capital gain.
+  //    Gains without the 1.25 lakh exemption are reduced first.
+  let longLoss = pos(-ltcg) + pos(-ltOther);
+  let shortLoss = pos(-stcg) + pos(-stOther);
+  [stcg, ltcg, stOther, ltOther] = [pos(stcg), pos(ltcg), pos(stOther), pos(ltOther)];
+  /** Reduces the long-term gains by up to `loss`; returns what is left of it. */
+  const offLong = (loss: number) => {
+    const a = Math.min(loss, ltOther);
+    ltOther -= a;
+    const b = Math.min(loss - a, ltcg);
+    ltcg -= b;
+    return loss - a - b;
+  };
+  /** The same for all capital gains, short term first. */
+  const offAny = (loss: number) => {
+    const a = Math.min(loss, stOther);
+    stOther -= a;
+    const b = Math.min(loss - a, stcg);
+    stcg -= b;
+    return offLong(loss - a - b);
+  };
+  longLoss = offLong(longLoss);
+  shortLoss = offAny(shortLoss);
+  carryForward.ltcl += longLoss;
+  carryForward.stcl += shortLoss;
 
   // 4. F&O (non-speculative business) loss: any head except salary.
   //    Used against the highest-taxed income first: other income, then STCG, then LTCG.
@@ -152,13 +171,7 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     const useIntraday = Math.min(loss, intraday);
     intraday -= useIntraday;
     loss -= useIntraday;
-    const useStcg = Math.min(loss, stcg);
-    stcg -= useStcg;
-    loss -= useStcg;
-    const useLtcg = Math.min(loss, ltcg);
-    ltcg -= useLtcg;
-    loss -= useLtcg;
-    carryForward.fno = loss;
+    carryForward.fno = offAny(loss);
     fno = 0;
   }
 
@@ -178,19 +191,14 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   used.nonSpeculative = onFno + onIntraday;
   carryForward.fno += left - used.nonSpeculative;
   left = pos(bf.stcl ?? 0);
-  const onSt = take(left, stcg);
-  stcg -= onSt;
-  const onLt = take(left - onSt, ltcg);
-  ltcg -= onLt;
-  used.stcl = onSt + onLt;
+  used.stcl = left - offAny(left);
   carryForward.stcl += left - used.stcl;
   left = pos(bf.ltcl ?? 0);
-  used.ltcl = take(left, ltcg);
-  ltcg -= used.ltcl;
+  used.ltcl = left - offLong(left);
   carryForward.ltcl += left - used.ltcl;
   carryForward.capital = carryForward.stcl + carryForward.ltcl;
 
-  let slabIncome = salary + pos(other) + fno + intraday + pos(input.housePropertyIncome ?? 0);
+  let slabIncome = salary + pos(other) + fno + intraday + stOther + pos(input.housePropertyIncome ?? 0);
 
   // 5. Old regime Chapter VI-A deductions (not against special-rate gains).
   if (regime === "old") {
@@ -207,26 +215,30 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   let ltcgTaxable = pos(ltcg - EQUITY_GAINS.ltcgExemption);
   let stcgTaxable = stcg;
 
-  // 7. Unused basic exemption reduces STCG, then LTCG (residents).
+  // 7. Unused basic exemption reduces STCG, then the long-term gains (residents).
   const basicExemption = rules.slabs[0]?.upTo ?? 0;
   let shortfall = pos(basicExemption - slabIncome);
   const s1 = Math.min(shortfall, stcgTaxable);
   stcgTaxable -= s1;
   shortfall -= s1;
+  const s2 = Math.min(shortfall, ltOther);
+  const ltOtherTaxable = ltOther - s2;
+  shortfall -= s2;
   ltcgTaxable -= Math.min(shortfall, ltcgTaxable);
 
-  const totalIncome = slabIncome + stcgTaxable + ltcgTaxable + Math.min(ltcg, EQUITY_GAINS.ltcgExemption);
+  const totalIncome = slabIncome + stcgTaxable + ltcgTaxable + ltOtherTaxable + Math.min(ltcg, EQUITY_GAINS.ltcgExemption);
 
   const sTax = slabTax(slabIncome, rules.slabs);
   const stcgTax = stcgTaxable * EQUITY_GAINS.stcgRate;
   const ltcgTax = ltcgTaxable * EQUITY_GAINS.ltcgRate;
+  const ltOtherTax = ltOtherTaxable * OTHER_LTCG_RATE;
 
   // 8. Section 87A rebate.
   //    New regime: only against slab-rate tax, with marginal relief just above 12L.
-  //    Old regime: against slab tax and STCG tax, not 112A LTCG.
+  //    Old regime: against slab tax, STCG tax and section 112 LTCG tax, not 112A.
   let rebate = 0;
   if (regime === "new") {
-    const incomeForRebate = slabIncome + stcgTaxable + ltcgTaxable;
+    const incomeForRebate = slabIncome + stcgTaxable + ltcgTaxable + ltOtherTaxable;
     if (incomeForRebate <= rules.rebateIncomeLimit) {
       rebate = Math.min(sTax, rules.rebateMax);
     } else {
@@ -236,15 +248,15 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
         notes.push("87A marginal relief applied");
       }
     }
-  } else if (slabIncome + stcgTaxable + ltcgTaxable <= rules.rebateIncomeLimit) {
-    rebate = Math.min(sTax + stcgTax, rules.rebateMax);
+  } else if (slabIncome + stcgTaxable + ltcgTaxable + ltOtherTaxable <= rules.rebateIncomeLimit) {
+    rebate = Math.min(sTax + stcgTax + ltOtherTax, rules.rebateMax);
   }
 
   // 9. Surcharge (capped at 15% on equity gains), then 4% cess.
   const rate = surchargeRate(totalIncome, rules.surcharge);
   const gainsRate = Math.min(rate, EQUITY_GAINS.surchargeCap);
   const slabAfterRebate = pos(sTax - rebate);
-  const gainsTax = stcgTax + ltcgTax - pos(rebate - sTax);
+  const gainsTax = stcgTax + ltcgTax + ltOtherTax - pos(rebate - sTax);
   const surcharge = slabAfterRebate * rate + pos(gainsTax) * gainsRate;
   if (rate > 0) notes.push("Surcharge marginal relief not applied in v1");
 
@@ -256,10 +268,12 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     slabIncome: round(slabIncome),
     stcgTaxable: round(stcgTaxable),
     ltcgTaxable: round(ltcgTaxable),
+    ltcgOtherTaxable: round(ltOtherTaxable),
     totalIncome: round(totalIncome),
     slabTax: round(sTax),
     stcgTax: round(stcgTax),
     ltcgTax: round(ltcgTax),
+    ltcgOtherTax: round(ltOtherTax),
     rebate: round(rebate),
     surcharge: round(surcharge),
     cess: round(cess),

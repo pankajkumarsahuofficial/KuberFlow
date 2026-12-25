@@ -1,9 +1,9 @@
 "use client";
 
-import { broughtForwardFor, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput } from "@kuberflow/core";
+import { broughtForwardFor, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { loadLoans } from "@/lib/loans";
-import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns } from "@/lib/db";
+import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns, otherFundKinds } from "@/lib/db";
 
 export const SECTIONS = [
   ["80C", "80C (PPF, ELSS, LIC, tuition fee, home loan principal)"],
@@ -36,6 +36,8 @@ export interface TaxData {
   names: Map<string, string>;
   /** This year's equity sales, for Schedule CG / 112A. */
   realised: RealisedGain[];
+  /** This year's sales of gold, silver and overseas funds (slab rate / section 112). */
+  otherRealised: RealisedGain[];
   fnoTurnover: number;
   hasBusinessTrades: boolean;
   dividendRows: { pay_date: string; symbol: string; gross: number; tds: number }[];
@@ -144,13 +146,17 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
     });
   const gains = computeGains(eq);
+  const otherKind = otherFundKinds(trades);
+  const split = splitOtherFunds(gains.realised, otherKind);
+  const otherReal = split.other.filter((g) => fyOf(g.sellDate) === fy);
+  const otherSum = (b: "STCG" | "LTCG") => otherReal.filter((g) => g.bucket === b).reduce((n, g) => n + g.gain, 0);
   // Debt mutual funds: gains are added to slab income.
   const debt = computeGains(
     trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
   );
   const debtMfGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
   const fyGains = { INTRADAY: 0, STCG: 0, LTCG: 0 };
-  for (const g of gains.realised) if (fyOf(g.sellDate) === fy) fyGains[g.bucket] += g.gain;
+  for (const g of split.equity) if (fyOf(g.sellDate) === fy) fyGains[g.bucket] += g.gain;
   const fno = computeFno(
     trades
       .filter((t) => t.segment === "FO" && fyOf(t.trade_date) === fy)
@@ -159,7 +165,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
 
   // Charges: delivery charges reduce STCG and LTCG in proportion to their sale value; business charges reduce intraday and F&O.
   const charges = chargesFor(trades, fy, exact);
-  const fyReal = gains.realised.filter((g) => fyOf(g.sellDate) === fy);
+  const fyReal = split.equity.filter((g) => fyOf(g.sellDate) === fy);
   const stSale = fyReal.filter((g) => g.bucket === "STCG").reduce((n, g) => n + g.sellValue, 0);
   const ltSale = fyReal.filter((g) => g.bucket === "LTCG").reduce((n, g) => n + g.sellValue, 0);
   const capSale = stSale + ltSale;
@@ -203,6 +209,8 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       otherIncome: Math.round(dividends + interest + debtMfGain),
       stcgEquity: Math.round(fyGains.STCG),
       ltcgEquity: Math.round(fyGains.LTCG),
+      stcgOther: Math.round(otherSum("STCG")),
+      ltcgOther: Math.round(otherSum("LTCG")),
       intradayIncome: Math.round(fyGains.INTRADAY),
       fnoIncome: Math.round(fnoNet),
       // Presumptive income: 50% of professional receipts (44ADA), 6% of business receipts received digitally (44AD).
@@ -219,9 +227,10 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     dividends,
     interest,
     deductions: dl,
-    lots: gains.open,
+    lots: gains.open.filter((l) => !otherKind(l.symbol)),
     names,
     realised: fyReal,
+    otherRealised: otherReal,
     charges,
     debtMfGain,
     loanParts: { homeInterest, homePrincipal, eduInterest },

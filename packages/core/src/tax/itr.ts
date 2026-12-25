@@ -8,6 +8,8 @@ export interface ItrFacts {
   totalIncome: number;
   stcg: number;
   ltcg: number;
+  /** Any gain or loss on gold, silver or overseas funds. */
+  hasOtherGains?: boolean;
   intraday: number;
   fno: number;
   /** Any F&O or intraday trade at all, even with zero net result. */
@@ -41,6 +43,7 @@ export function chooseItr(f: ItrFacts, taxYearStart: number): ItrChoice {
   }
   const complex =
     f.stcg !== 0 ||
+    f.hasOtherGains === true ||
     f.ltcg > EQUITY_GAINS.ltcgExemption ||
     f.ltcg < 0 ||
     f.hasCarryForward ||

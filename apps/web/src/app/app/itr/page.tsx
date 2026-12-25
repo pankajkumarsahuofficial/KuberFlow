@@ -90,6 +90,7 @@ export default function ItrPage() {
       totalIncome: r.totalIncome,
       stcg: i.stcgEquity ?? 0,
       ltcg: i.ltcgEquity ?? 0,
+      hasOtherGains: data.otherRealised.length > 0,
       intraday: i.intradayIncome ?? 0,
       fno: i.fnoIncome ?? 0,
       hasBusinessTrades: data.hasBusinessTrades,
@@ -277,6 +278,13 @@ export default function ItrPage() {
             </>
           )}
         </Card>
+
+        {data.otherRealised.length > 0 && (
+          <Card title="Schedule CG: Gold, silver and overseas funds">
+            <Row label="Short term (slab rate)" value={i.stcgOther ?? 0} />
+            <Row label="Long term, sec 112 (12.5%, no exemption)" value={i.ltcgOther ?? 0} />
+          </Card>
+        )}
 
         {i.stcgEquity || i.ltcgEquity ? (
           <Card title="Schedule CG: Capital gains (shares)">

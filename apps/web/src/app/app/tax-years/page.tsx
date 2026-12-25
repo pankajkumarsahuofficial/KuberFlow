@@ -81,7 +81,7 @@ export default function TaxYearsPage() {
                         {fy === fyOf(today()) && <span className="ml-1 text-xs opacity-60">(this year)</span>}
                         {d.unmatched > 0 && <div className="text-xs text-amber-700 dark:text-amber-400">{d.unmatched} sale(s) without a buy</div>}
                       </td>
-                      {[d.input.intradayIncome ?? 0, d.input.stcgEquity ?? 0, d.input.ltcgEquity ?? 0, d.input.fnoIncome ?? 0].map((v, i) => (
+                      {[d.input.intradayIncome ?? 0, (d.input.stcgEquity ?? 0) + (d.input.stcgOther ?? 0), (d.input.ltcgEquity ?? 0) + (d.input.ltcgOther ?? 0), d.input.fnoIncome ?? 0].map((v, i) => (
                         <td key={i} className={`text-right ${tone(v)}`}>
                           {inr(v)}
                         </td>
@@ -142,7 +142,8 @@ export default function TaxYearsPage() {
       {current && (
         <Card title={`Save tax this year (${current.fy})`}>
           <p className="text-sm">
-            So far this year: short-term {inr(current.d.input.stcgEquity ?? 0)}, long-term {inr(current.d.input.ltcgEquity ?? 0)}. Long-term gains on shares and
+            So far this year: short-term {inr((current.d.input.stcgEquity ?? 0) + (current.d.input.stcgOther ?? 0))}, long-term{" "}
+            {inr((current.d.input.ltcgEquity ?? 0) + (current.d.input.ltcgOther ?? 0))}. Long-term gains on shares and
             equity funds are tax-free up to ₹1.25 lakh a year.
           </p>
           <ol className="mt-2 list-decimal pl-5 text-sm">
