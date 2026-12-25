@@ -9,11 +9,14 @@ import {
   deleteRecord,
   expandPicked,
   listRecords,
+  listSyncKeys,
   loadSummary,
   recordHref,
   saveRecord,
+  turnOffSync,
   type PickedFile,
   type RecordFile,
+  type SyncKey,
 } from "@/lib/tax-records";
 
 const FIRST_YEAR = 2013;
@@ -79,6 +82,7 @@ export default function RecordsPage() {
   const admin = useIsAdmin();
   const [files, setFiles] = useState<RecordFile[] | null>(null);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof loadSummary>>>(null);
+  const [syncKeys, setSyncKeys] = useState<SyncKey[]>([]);
   const [unsorted, setUnsorted] = useState<(PickedFile & { fy: string })[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -87,6 +91,7 @@ export default function RecordsPage() {
   const load = useCallback(async () => {
     const list = await listRecords();
     setFiles(list);
+    setSyncKeys(await listSyncKeys());
     setSummary(await loadSummary(list));
   }, []);
 
@@ -160,6 +165,7 @@ export default function RecordsPage() {
 
   const busy = progress !== null;
   const years = yearList(files ?? []);
+  const lastSync = syncKeys.map((k) => k.last_used_at ?? "").sort().pop();
   const shared = (files ?? []).filter((f) => f.fy === ALL_YEARS);
 
   return (
@@ -242,6 +248,30 @@ export default function RecordsPage() {
           </div>
         )}
       </Card>
+
+      {syncKeys.length > 0 && (
+        <Card title="Auto sync is on">
+          <p className="mb-3 text-sm opacity-80">
+            Claude can add new tax files here for you, and replace a file with a newer copy. It cannot open or delete the files on this page.{" "}
+            {lastSync ? `Last sync: ${new Date(lastSync).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.` : "No sync yet."}
+          </p>
+          <button
+            type="button"
+            className={ghostBtnCls}
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm("Turn off auto sync? Your files stay here, but new ones will not be added by themselves.")) return;
+              void run(async () => {
+                await turnOffSync();
+                setMessage("Auto sync is off.");
+                await load();
+              });
+            }}
+          >
+            Turn off auto sync
+          </button>
+        </Card>
+      )}
 
       {!files && !error && <p className="text-sm opacity-60">Loading your files…</p>}
 
