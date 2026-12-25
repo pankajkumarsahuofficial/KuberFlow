@@ -87,25 +87,31 @@ export function friendly(message: string) {
     : message;
 }
 
-/** Whether the signed-in user is an admin (cached for this tab). */
-export function useIsAdmin(): boolean | null {
-  const [admin, setAdmin] = useState<boolean | null>(null);
+/** Asks the database a yes/no question about the signed-in user (cached for this tab). */
+function useUserFlag(fn: "is_admin" | "can_use_tax_records", cacheKey: string): boolean | null {
+  const [flag, setFlag] = useState<boolean | null>(null);
   useEffect(() => {
-    const cached = sessionStorage.getItem("kuberflow.isAdmin");
+    const cached = sessionStorage.getItem(cacheKey);
     if (cached !== null) {
-      setAdmin(cached === "1"); // eslint-disable-line react-hooks/set-state-in-effect
+      setFlag(cached === "1"); // eslint-disable-line react-hooks/set-state-in-effect
       return;
     }
     db()
-      .rpc("is_admin")
+      .rpc(fn)
       .then(({ data, error }) => {
         const yes = !error && data === true;
-        sessionStorage.setItem("kuberflow.isAdmin", yes ? "1" : "0");
-        setAdmin(yes);
+        sessionStorage.setItem(cacheKey, yes ? "1" : "0");
+        setFlag(yes);
       });
-  }, []);
-  return admin;
+  }, [fn, cacheKey]);
+  return flag;
 }
+
+/** Whether the signed-in user is an admin. */
+export const useIsAdmin = () => useUserFlag("is_admin", "kuberflow.isAdmin");
+
+/** Whether the signed-in user may use Tax records (see migration 0021). */
+export const useCanUseRecords = () => useUserFlag("can_use_tax_records", "kuberflow.taxRecords");
 
 export function StatusBadge({ status }: { status: TicketStatus }) {
   return (

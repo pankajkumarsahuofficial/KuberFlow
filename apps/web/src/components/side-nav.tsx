@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useIsAdmin } from "@/lib/support";
+import { useCanUseRecords, useIsAdmin } from "@/lib/support";
 
 /** Main menu groups (top ribbon) and their pages (left panel). The first page opens when a group is clicked. */
 const GROUPS: [string, [string, string][]][] = [
@@ -66,15 +66,15 @@ const ADMIN_GROUP: [string, [string, string][]] = [
   "Admin",
   [["/app/admin", "Admin CRM"]],
 ];
-/** Tax documents by year. Only admin logins can use it for now (see migration 0019). */
+/** Tax documents by year. Only shown to logins that may use it (see migration 0021). */
 const RECORDS: [string, string] = ["/app/records", "Tax records"];
-const ADMIN_GROUPS: [string, [string, string][]][] = [
-  ...GROUPS.map(([t, items]): [string, [string, string][]] =>
-    t === "Tax" ? [t, [items[0]!, RECORDS, ...items.slice(1)]] : [t, items],
-  ),
-  ADMIN_GROUP,
-];
-const groupsFor = (admin: boolean | null) => (admin ? ADMIN_GROUPS : GROUPS);
+const RECORDS_GROUPS = GROUPS.map(([t, items]): [string, [string, string][]] =>
+  t === "Tax" ? [t, [items[0]!, RECORDS, ...items.slice(1)]] : [t, items],
+);
+function useGroups(admin: boolean | null) {
+  const groups = useCanUseRecords() ? RECORDS_GROUPS : GROUPS;
+  return admin ? [...groups, ADMIN_GROUP] : groups;
+}
 
 const isActive = (path: string, href: string) =>
   href === "/app"
@@ -99,7 +99,7 @@ const pill = (on: boolean) =>
 /** Top ribbon with the main menu. Scrolls sideways on phones; the installed phone app uses BottomNav instead. */
 export function TopNav() {
   const path = usePathname();
-  const groups = groupsFor(useIsAdmin());
+  const groups = useGroups(useIsAdmin());
   const [title] = currentGroup(path, groups);
   return (
     <nav className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 max-md:app:hidden dark:border-white/10">
@@ -128,7 +128,7 @@ const TAB_ICON: Record<string, string> = {
 /** Menu fixed at the bottom of the screen in the installed phone app. Browser tabs never show it. */
 export function BottomNav() {
   const path = usePathname();
-  const [title] = currentGroup(path, groupsFor(useIsAdmin()));
+  const [title] = currentGroup(path, useGroups(useIsAdmin()));
   // Admin pages have no tab of their own; they are reached from Account.
   const active = title === "Admin" ? "Account" : title;
   return (
@@ -174,7 +174,7 @@ export function BottomNav() {
 export default function SideNav() {
   const path = usePathname();
   const admin = useIsAdmin();
-  const [title, items] = currentGroup(path, groupsFor(admin));
+  const [title, items] = currentGroup(path, useGroups(admin));
   const links = (cls: string, items: [string, string][]) =>
     items.map(([href, label]) => (
       <Link
