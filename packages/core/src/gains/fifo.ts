@@ -115,7 +115,8 @@ export function computeGains(trades: Trade[]): GainsReport {
       toSell -= q;
       if (lot.qty === 0) openLots.shift();
     }
-    if (toSell > 0) {
+    // Fund reports round units, so a last few thousandths of a unit is not a missing purchase.
+    if (toSell > 0.02) {
       unmatchedSells.push({ symbol, date, side: "SELL", qty: toSell, price: avgSell });
     }
 

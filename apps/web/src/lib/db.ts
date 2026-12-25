@@ -149,6 +149,7 @@ export async function listTrades(): Promise<TradeRec[]> {
       .from("trades")
       .select("id,broker,segment,symbol,isin,trade_date,side,qty,price,broker_trade_id")
       .order("trade_date")
+      .order("id") // Same-day trades keep one order, so no row repeats or goes missing between pages.
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     out.push(...(data as TradeRec[]).map((t) => ({ ...t, qty: Number(t.qty), price: Number(t.price) })));

@@ -3,6 +3,7 @@
 import { computeFno, computeGains, formatINR, splitOtherFunds, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import FullHistory from "@/components/full-history";
 import MissingBuys from "@/components/missing-buys";
 import RepeatTrades from "@/components/repeat-trades";
 import AssetMixCard from "@/components/asset-mix-card";
@@ -137,13 +138,16 @@ export default function PortfolioPage() {
       holdings.set(l.symbol, h);
     }
 
+    // Reports round fund units, so a fund that was sold fully can be left with a few hundredths of a unit.
+    const held = [...holdings.entries()].flatMap(([k, h]) => (h.qty > 0.06 ? [[k, { ...h, qty: Math.round(h.qty * 1000) / 1000 }] as const] : []));
+
     const fno = computeFno(
       trades
         .filter((t) => t.segment === "FO" && fyOf(t.trade_date) === fy)
         .map((t) => ({ symbol: t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
     );
     const years = [...new Set(trades.map((t) => fyOf(t.trade_date)).concat(fyOf(today())))].sort().reverse();
-    return { debtGain, names, totals, realised, other, otherSt: otherTotal("STCG"), otherLt: otherTotal("LTCG"), holdings: [...holdings.entries()], fno, unmatched: gains.unmatchedSells, years };
+    return { debtGain, names, totals, realised, other, otherSt: otherTotal("STCG"), otherLt: otherTotal("LTCG"), holdings: held, fno, unmatched: gains.unmatchedSells, years };
   }, [trades, fy]);
 
   if (error) return <ErrorNote error={error} />;
@@ -188,6 +192,7 @@ export default function PortfolioPage() {
       <AssetMixCard fromTrades={tradeHoldings} />
 
       <RepeatTrades trades={trades!} onRemoved={reload} />
+      <FullHistory trades={trades!} onAdded={reload} />
       <MissingBuys trades={trades!} unmatched={view.unmatched} onAdded={reload} />
 
       {trades!.length === 0 && (
