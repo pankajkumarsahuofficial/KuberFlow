@@ -49,11 +49,12 @@ describe("parseRecordsWorkbook", () => {
         ["Sab saal", "x", "y", "Baaki"],
       ],
       [
-        ["FY", "ITR form (PDF)", "Form 26AS", "AIS / TIS"],
-        ["FY 2020-21", "Lagu nahi", "Baaki", "Mila"],
+        ["FY", "ITR form (PDF)", "Form 26AS", "AIS / TIS", "Purane broker"],
+        ["FY 2019-20", "Mila", "Baaki", "Lagu nahi", "Baaki"],
+        ["FY 2020-21", "Lagu nahi", "Baaki", "Mila", "Lagu nahi"],
       ],
     );
-    expect(s.notNeeded).toEqual({ "2020-21": ["itr"] });
+    expect(s.notNeeded).toEqual({ "2019-20": ["ais"], "2020-21": ["itr", "axisdirect"] });
     expect(s.figures["2020-21"]).toEqual([
       { label: "Tax", value: null },
       { label: "Total income", value: 100 },
@@ -77,6 +78,13 @@ describe("missingRecords", () => {
   it("skips AIS before FY 2020-21 and kinds that do not apply", () => {
     expect(ids("2019-20", [])).not.toContain("ais");
     expect(ids("2021-22", [], ["groww"])).not.toContain("groww");
+  });
+  it("asks for Axis Direct only in years the workbook marks as pending", () => {
+    expect(ids("2018-19", [])).not.toContain("axisdirect");
+    expect(ids("2018-19", [], [])).toContain("axisdirect");
+    expect(ids("2018-19", ["Axis_Direct_statement.pdf"], [])).not.toContain("axisdirect");
+    // One day's trades do not cover the year.
+    expect(ids("2018-19", ["Axis_Direct_FnO_trades_2018-10-17.csv"], [])).toContain("axisdirect");
   });
 });
 

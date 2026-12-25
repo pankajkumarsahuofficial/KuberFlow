@@ -76,9 +76,11 @@ export interface RecordKind {
   /** Matches stored file names. */
   file: RegExp;
   /** Where the document is downloaded from, after the person logs in there. */
-  source: "incometax" | "employer" | "ekosh" | "upstox" | "groww" | "bank";
+  source: "incometax" | "employer" | "ekosh" | "upstox" | "groww" | "axisdirect" | "bank";
   /** First year in which the document exists. */
   from?: string;
+  /** Asked for only in the years that the workbook marks "Baaki" (pending). */
+  onlyIfPending?: boolean;
 }
 
 /** Documents expected for every finished financial year. */
@@ -92,11 +94,14 @@ export const RECORD_KINDS: RecordKind[] = [
   { id: "salary", label: "Salary statement", heading: /salary/i, file: /salary/i, source: "ekosh" },
   { id: "upstox", label: "Upstox tax P&L", heading: /^upstox/i, file: /upstox/i, source: "upstox" },
   { id: "groww", label: "Groww tax P&L", heading: /^groww/i, file: /groww/i, source: "groww" },
+  { id: "axisdirect", label: "Axis Direct statement", heading: /^purane broker/i, file: /axis_?direct.*(statement|p_?n?_?l|gain)/i, source: "axisdirect", onlyIfPending: true },
   { id: "interest", label: "Bank interest certificate", heading: /^bank interest/i, file: /interest/i, source: "bank" },
 ];
 
+const ONLY_IF_PENDING = RECORD_KINDS.filter((k) => k.onlyIfPending).map((k) => k.id);
+
 /** What is still missing in one year, given the names of the files stored for it. */
-export function missingRecords(fy: string, names: string[], notNeeded: string[] = []): RecordKind[] {
+export function missingRecords(fy: string, names: string[], notNeeded: string[] = ONLY_IF_PENDING): RecordKind[] {
   return RECORD_KINDS.filter((k) => !(k.from && fy < k.from) && !notNeeded.includes(k.id) && !names.some((n) => k.file.test(n)));
 }
 
@@ -191,7 +196,8 @@ export function parseRecordsWorkbook(summary: Cell[][], missing: Cell[][] = [], 
   for (const row of documents) {
     const fy = /^FY (20\d\d-\d\d)$/.exec(text(row[0]))?.[1];
     if (!fy) continue;
-    out.notNeeded[fy] = RECORD_KINDS.filter((k) => cols.some((h, i) => i > 0 && k.heading.test(text(h)) && /^lagu nahi$/i.test(text(row[i])))).map((k) => k.id);
+    const marked = (k: RecordKind, mark: RegExp) => cols.some((h, i) => i > 0 && k.heading.test(text(h)) && mark.test(text(row[i])));
+    out.notNeeded[fy] = RECORD_KINDS.filter((k) => (k.onlyIfPending ? !marked(k, /^baaki$/i) : marked(k, /^lagu nahi$/i))).map((k) => k.id);
   }
   return out;
 }
