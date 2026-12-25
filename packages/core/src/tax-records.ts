@@ -94,7 +94,7 @@ export const RECORD_KINDS: RecordKind[] = [
   { id: "salary", label: "Salary statement", heading: /salary/i, file: /salary/i, source: "ekosh" },
   { id: "upstox", label: "Upstox tax P&L", heading: /^upstox/i, file: /upstox/i, source: "upstox" },
   { id: "groww", label: "Groww tax P&L", heading: /^groww/i, file: /groww/i, source: "groww" },
-  { id: "axisdirect", label: "Axis Direct statement", heading: /^purane broker/i, file: /axis_?direct/i, source: "axisdirect", onlyIfPending: true },
+  { id: "axisdirect", label: "Axis Direct statement", heading: /^purane broker/i, file: /axis_?direct.*(statement|p_?n?_?l|gain)/i, source: "axisdirect", onlyIfPending: true },
   { id: "interest", label: "Bank interest certificate", heading: /^bank interest/i, file: /interest/i, source: "bank" },
 ];
 

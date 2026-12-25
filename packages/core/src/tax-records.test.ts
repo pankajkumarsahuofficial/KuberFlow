@@ -83,6 +83,8 @@ describe("missingRecords", () => {
     expect(ids("2018-19", [])).not.toContain("axisdirect");
     expect(ids("2018-19", [], [])).toContain("axisdirect");
     expect(ids("2018-19", ["Axis_Direct_statement.pdf"], [])).not.toContain("axisdirect");
+    // One day's trades do not cover the year.
+    expect(ids("2018-19", ["Axis_Direct_FnO_trades_2018-10-17.csv"], [])).toContain("axisdirect");
   });
 });
 
