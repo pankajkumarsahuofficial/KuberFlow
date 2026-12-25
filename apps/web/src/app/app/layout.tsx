@@ -5,6 +5,7 @@ import PinLock from "@/components/pin-lock";
 import ThemeToggle from "@/components/theme-toggle";
 import SideNav, { BottomNav, TopNav } from "@/components/side-nav";
 import GrowwAutoImport from "@/components/groww-auto-import";
+import PortalAutoImport from "@/components/portal-auto-import";
 import QueueBanner from "@/components/queue-banner";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
@@ -50,6 +51,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <TopNav />
           <QueueBanner />
           <GrowwAutoImport />
+          <PortalAutoImport />
         </Suspense>
         <div className="flex flex-1 flex-col md:flex-row">
           <Suspense fallback={null}>
