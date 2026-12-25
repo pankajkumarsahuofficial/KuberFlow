@@ -38,6 +38,7 @@ export interface TaxData {
   /** Holding keys of gold, silver and overseas funds and bonds, which have their own holding period and rates. */
   kindOf: (key: string) => OtherFund | null;
   isElss: (key: string) => boolean;
+  isMf: (key: string) => boolean;
   names: Map<string, string>;
   /** This year's equity sales, for Schedule CG / 112A. */
   realised: RealisedGain[];
@@ -159,6 +160,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
     });
   const elss = new Set(trades.filter((t) => t.segment === "MF" && isElssName(t.symbol)).map((t) => t.isin || t.symbol));
+  const mfKeys = new Set(trades.filter((t) => t.segment === "MF").map((t) => t.isin || t.symbol));
   const gains = computeGains(eq);
   const otherKind = otherFundKinds(trades);
   const split = splitOtherFunds(gains.realised, otherKind);
@@ -249,6 +251,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     lots: gains.open,
     kindOf: otherKind,
     isElss: (k) => elss.has(k),
+    isMf: (k) => mfKeys.has(k),
     names,
     realised: fyReal,
     otherRealised: otherReal,

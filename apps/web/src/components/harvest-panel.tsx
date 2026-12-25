@@ -1,6 +1,6 @@
 "use client";
 
-import { formatINR, harvest, toPaise, type HarvestReport, type TaxInput } from "@kuberflow/core";
+import { checkLots, formatINR, harvest, mergeHoldings, toPaise, type LotCheck, type HarvestReport, type TaxInput } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, inputCls } from "@/components/ui";
@@ -16,6 +16,25 @@ export interface Prices {
   values: Record<string, string>;
   /** Where an automatic price came from. */
   source: Map<string, string>;
+  /** Which holdings have their full purchase history, compared with the latest statements. */
+  check: LotCheck;
+}
+
+/** The newest statement of each account, without counting a holding twice. */
+async function loadHeld() {
+  const { data, error } = await db().from("statement_holdings").select("source,as_on,isin,name,kind,qty,value_paise").limit(5000);
+  if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(error.message);
+  return mergeHoldings(
+    (data ?? []).map((r) => ({
+      source: r.source as string,
+      asOn: r.as_on as string,
+      isin: (r.isin as string) ?? "",
+      name: (r.name as string) ?? (r.isin as string),
+      kind: r.kind as string,
+      valuePaise: Number(r.value_paise),
+      qty: Number(r.qty),
+    })),
+  ).held;
 }
 
 /** Saved prices, then NSE closes and AMFI NAVs over them. Null while loading. */
@@ -27,20 +46,30 @@ export function usePrices(data: TaxData | null) {
     let live = true;
     (async () => {
       const keys = [...new Set(data.lots.map((l) => l.symbol))];
-      const [saved, navs, closes] = await Promise.all([
+      const [held, saved, navs, closes] = await Promise.all([
+        loadHeld(),
         db().from("holding_prices").select("symbol,price"),
         fetchNavs(keys),
         fetchCloses(new Map(keys.map((k) => [k, data.names.get(k) ?? k]))),
       ]);
       if (saved.error) throw new Error(saved.error.message);
       if (!live) return;
+      // A statement also carries a price, for example for a bond that has no NSE quote. Groww's API gives the buy price instead.
+      const stated = Object.fromEntries(held.filter((h) => h.source !== "groww" && h.qty > 0 && h.valuePaise > 0).map((h) => [h.isin, String(Math.round(h.valuePaise / h.qty) / 100)]));
       setPrices({
+        check: checkLots(
+          data.lots,
+          held.map((h) => ({ ...h, value: h.valuePaise / 100 })),
+          data.isMf,
+          (k) => data.names.get(k) ?? k,
+        ),
         values: {
+          ...stated,
           ...Object.fromEntries((saved.data ?? []).map((r) => [r.symbol as string, String(Number(r.price))])),
           ...Object.fromEntries(Object.entries(closes).map(([k, v]) => [k, String(v.close)])),
           ...Object.fromEntries(Object.entries(navs).map(([k, v]) => [k, String(v.nav)])),
         },
-        source: new Map([...Object.keys(closes).map((k) => [k, "NSE close"] as const), ...Object.keys(navs).map((k) => [k, "NAV (AMFI)"] as const)]),
+        source: new Map([...Object.keys(stated).map((k) => [k, "Statement"] as const), ...Object.keys(closes).map((k) => [k, "NSE close"] as const), ...Object.keys(navs).map((k) => [k, "NAV (AMFI)"] as const)]),
       });
     })().catch((e) => live && setError((e as Error).message));
     return () => {
@@ -55,7 +84,7 @@ export function useHarvest(data: TaxData | null, prices: Prices | null, input: T
   return useMemo(() => {
     if (!data || !prices || !input) return null;
     const p = Object.fromEntries(Object.entries(prices.values).map(([k, v]) => [k, Number(v)]));
-    return harvest(data.lots, p, today(), input, { kindOf: data.kindOf, isElss: data.isElss });
+    return harvest(prices.check.usable, p, today(), input, { kindOf: data.kindOf, isElss: data.isElss });
   }, [data, prices, input]);
 }
 
@@ -72,7 +101,9 @@ export default function HarvestPanel({
 }) {
   const [error, setError] = useState<string | null>(null);
   const name = (k: string) => data.names.get(k) ?? k;
-  const symbols = [...new Set(data.lots.map((l) => l.symbol))];
+  const symbols = [...new Set(prices.check.usable.map((l) => l.symbol))];
+  const { incomplete } = prices.check;
+  const units = (n: number) => String(Math.round(n * 1000) / 1000);
   const missing = symbols.filter((s) => !(Number(prices.values[s]) > 0));
   const saved = report.baseTax - report.taxAfterLosses;
 
@@ -85,7 +116,7 @@ export default function HarvestPanel({
     if (error) setError(error.message);
   }
 
-  if (!symbols.length)
+  if (!symbols.length && !incomplete.length)
     return (
       <Card title="Tax loss harvesting">
         <p className="text-sm">
@@ -101,6 +132,34 @@ export default function HarvestPanel({
   return (
     <>
       <ErrorNote error={error} />
+      {incomplete.length > 0 && (
+        <details className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+          <summary className="cursor-pointer">
+            <b>
+              {incomplete.length} of your holdings {incomplete.length > 1 ? "are" : "is"} left out below
+            </b>
+            , because their full purchase history is not in KuberFlow. Without the oldest purchases a profit can look like a loss. Tap to see them.
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {incomplete.map((h) => (
+              <li key={h.symbol}>
+                {h.name}: {h.want > 0 ? `purchases found for ${units(h.have)} of ${units(h.want)} units` : `${units(h.have)} units in your trades, but not in your latest statement`}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            Add older purchases with{" "}
+            <Link href="/app/portfolio/mf-import" className="underline">
+              Import mutual funds
+            </Link>{" "}
+            or{" "}
+            <Link href="/app/portfolio/import" className="underline">
+              Import trades
+            </Link>
+            .
+          </p>
+        </details>
+      )}
       {missing.length > 0 && (
         <p className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
           No price for {missing.length} holding{missing.length > 1 ? "s" : ""}: {missing.map(name).join(", ")}. They are left out below until you type a price under
