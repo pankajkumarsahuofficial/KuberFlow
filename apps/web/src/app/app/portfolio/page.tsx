@@ -322,7 +322,7 @@ export default function PortfolioPage() {
               <tbody>
                 {st.rows.map((h) => {
                   const mine = view.holdings.find(([k]) => k === h.isin)?.[1].qty ?? 0;
-                  const differs = Math.abs(mine - h.qty) > 0.001;
+                  const differs = Math.abs(mine - h.qty) > 0.06; // fund reports round units; shares are whole
                   return (
                     <tr key={h.isin} className="border-t border-black/5 dark:border-white/10">
                       <td className="py-1.5">{h.name}</td>

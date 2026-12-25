@@ -13,7 +13,8 @@ export default function RepeatTrades({ trades, onRemoved }: { trades: TradeRec[]
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const repeats = useMemo(
-    () => roundedRepeats(trades.filter((t) => t.segment === "MF").map((t) => ({ ...t, date: t.trade_date }))),
+    // Rows added by the full history card were checked against the units held, so two equal purchases there are both real.
+    () => roundedRepeats(trades.filter((t) => t.segment === "MF" && !t.broker_trade_id?.startsWith("history-")).map((t) => ({ ...t, date: t.trade_date }))),
     [trades],
   );
   if (!repeats.length) return null;
