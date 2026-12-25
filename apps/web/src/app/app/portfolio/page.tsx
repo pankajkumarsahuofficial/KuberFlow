@@ -7,6 +7,7 @@ import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
 import { db, fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
+import { HOLDINGS_CHANGED } from "@/lib/holdings-import";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 
 const rs = (n: number) => formatINR(toPaise(n));
@@ -58,7 +59,7 @@ export default function PortfolioPage() {
   >([]);
 
   useEffect(() => {
-    void (async () => {
+    const load = async () => {
       // Latest snapshot from each source: NSDL/CDSL statements and connected brokers (the table may not exist on older setups).
       const { data, error } = await db()
         .from("statement_holdings")
@@ -78,7 +79,11 @@ export default function PortfolioPage() {
             .map((r) => ({ isin: r.isin, name: r.name, kind: r.kind, qty: Number(r.qty), value_paise: Number(r.value_paise) })),
         })),
       );
-    })();
+    };
+    void load();
+    const again = () => void load();
+    window.addEventListener(HOLDINGS_CHANGED, again);
+    return () => window.removeEventListener(HOLDINGS_CHANGED, again);
   }, []);
 
   useEffect(() => {

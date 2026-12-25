@@ -105,6 +105,27 @@ export function missingRecords(fy: string, names: string[], notNeeded: string[] 
   return RECORD_KINDS.filter((k) => !(k.from && fy < k.from) && !notNeeded.includes(k.id) && !names.some((n) => k.file.test(n)));
 }
 
+/**
+ * The newest Groww holdings statement of each kind (shares, mutual funds), judged by the date in Groww's own file names:
+ * "Stocks_Holdings_Statement_<client code>_24-12-2026.xlsx" and "Mutual_Funds_<client code>_25-12-2026_25-12-2026.xlsx".
+ * A mutual fund file whose two dates differ covers a period (order history), so it is not a holdings statement.
+ */
+export function newestGrowwHoldings<T extends { name: string }>(files: T[]): T[] {
+  const best = new Map<string, { file: T; date: string }>();
+  for (const file of files) {
+    const m = /^(?:(Stocks)_Holdings_Statement|Mutual_Funds)_\d{6,}_(?:(\d\d-\d\d-\d{4})_)?(\d\d)-(\d\d)-(\d{4})(?:_\d{4}-\d\d-\d\d(?:_\d+)?)?\.xlsx?$/i.exec(file.name);
+    if (!m) continue;
+    const shares = Boolean(m[1]);
+    if (shares ? m[2] : m[2] !== `${m[3]}-${m[4]}-${m[5]}`) continue;
+    const kind = shares ? "shares" : "funds";
+    const date = `${m[5]}-${m[4]}-${m[3]}`;
+    const had = best.get(kind);
+    // Same date: the later name is the copy that sync saved afterwards.
+    if (!had || date > had.date || (date === had.date && file.name.length > had.file.name.length)) best.set(kind, { file, date });
+  }
+  return [...best.values()].map((b) => b.file);
+}
+
 export interface LocalRecord {
   /** Path inside the folder being synced. */
   path: string;

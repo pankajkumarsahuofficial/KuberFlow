@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_YEARS, isJunkFile, missingRecords, planRecordSync, type LocalRecord, parseRecordsWorkbook, recordFileName, recordYear } from "./tax-records";
+import { ALL_YEARS, isJunkFile, missingRecords, newestGrowwHoldings, planRecordSync, type LocalRecord, parseRecordsWorkbook, recordFileName, recordYear } from "./tax-records";
 
 describe("recordYear", () => {
   it.each([
@@ -113,5 +113,26 @@ describe("planRecordSync", () => {
     const p = run([file("Form16.pdf", "1"), file("FY 2023-24/e.pdf", "2", { size: 0 }), file("FY 2023-24/h.pdf", "3", { head: "<!DOCTYPE html>" })]);
     expect(p.send).toEqual([]);
     expect(p.problems).toHaveLength(3);
+  });
+});
+
+describe("newestGrowwHoldings", () => {
+  const pick = (...names: string[]) => newestGrowwHoldings(names.map((name) => ({ name }))).map((f) => f.name);
+  it("takes the newest shares and mutual fund statement by the date in the name", () => {
+    expect(
+      pick(
+        "Stocks_Holdings_Statement_1234567890_24-12-2026.xlsx",
+        "Stocks_Holdings_Statement_1234567890_30-11-2026.xlsx",
+        "Mutual_Funds_1234567890_31-01-2026_31-01-2026.xlsx",
+        "Mutual_Funds_1234567890_25-12-2026_25-12-2026.xlsx",
+      ),
+    ).toEqual(["Stocks_Holdings_Statement_1234567890_24-12-2026.xlsx", "Mutual_Funds_1234567890_25-12-2026_25-12-2026.xlsx"]);
+  });
+  it("prefers the newer copy that sync saved with a date", () => {
+    const name = "Stocks_Holdings_Statement_1234567890_24-12-2026";
+    expect(pick(`${name}.xlsx`, `${name}_2026-12-25.xlsx`)).toEqual([`${name}_2026-12-25.xlsx`]);
+  });
+  it("leaves out order history, tax reports and other files", () => {
+    expect(pick("Mutual_Funds_1234567890_01-04-2025_31-03-2026.xlsx", "Groww_MF_Capital_Gains_FY2025-26.xlsx", "Form16.pdf")).toEqual([]);
   });
 });
