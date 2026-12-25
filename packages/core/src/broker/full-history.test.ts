@@ -46,6 +46,9 @@ it("reads executed stock orders and compares a day's quantity", () => {
   expect(orders).toEqual([{ segment: "EQ", symbol: "SGB", isin: "IN0020230069", date: "2023-07-04", side: "BUY", qty: 3, price: 100 }]);
   expect(missingStockOrders(orders, [{ ...orders[0]!, qty: 1 }]).map((t) => t.qty)).toEqual([2]);
   expect(missingStockOrders(orders, orders)).toEqual([]);
+  const coded = row("IN0020230069", "3", "300");
+  coded[1] = "978169.0";
+  expect(parseStockOrders([head, coded])[0]?.symbol).toBe("Gold");
   const noValue = [head, row("INE000A07011", "1", "0")];
   expect(parseStockOrders(noValue, [{ isin: "INE000A07011", qty: 1, price: 9131.18 }])[0]?.price).toBe(9131.18);
   expect(parseStockOrders(noValue, [{ isin: "INE000A07011", qty: 2, price: 9131.18 }])).toEqual([]);
