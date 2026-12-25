@@ -55,6 +55,12 @@ const SOURCES: { id: RecordKind["source"]; name: string; how: string; href?: str
   },
   { id: "upstox", name: "Upstox", how: "Reports → Tax P&L → pick the year → download.", href: "https://login.upstox.com/" },
   { id: "groww", name: "Groww", how: "Reports → capital gains and P&L → pick the year → download.", href: "https://groww.in/user/profile/report" },
+  {
+    id: "axisdirect",
+    name: "Axis Direct",
+    how: "Log in → Portfolio → capital gain/loss statement for the year. If the account is closed, ask helpdesk@axisdirect.in for the yearly statement.",
+    href: "https://simplehai.axisdirect.in/",
+  },
   { id: "employer", name: "Employer", how: "Ask your office (DDO) for Form 16 of these years." },
   { id: "bank", name: "Banks", how: "Net banking → interest certificate for the year." },
 ];
