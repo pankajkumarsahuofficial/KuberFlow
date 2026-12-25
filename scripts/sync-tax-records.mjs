@@ -1,5 +1,5 @@
 // Sends new files from a folder ("FY 2024-25/Form16.pdf", ...) to the Tax records page, then checks that every one arrived.
-// Usage: node scripts/sync-tax-records.mjs <folder> <key file> <function URL>
+// Usage: node scripts/sync-tax-records.mjs <folder> <key file> <function URL> <publishable key>
 // The rules are in planRecordSync (packages/core/src/tax-records.ts). Never deletes anything.
 // Exit code 0 means every file in the folder is on the page. Needs Node 22.18 or later (it imports TypeScript).
 import { createHash } from "node:crypto";
@@ -7,9 +7,10 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { isJunkFile, planRecordSync, recordYear } from "../packages/core/src/tax-records.ts";
 
-const [folder, keyFile, endpoint] = process.argv.slice(2);
-if (!endpoint) throw new Error("Usage: node scripts/sync-tax-records.mjs <folder> <key file> <function URL>");
-const headers = { "x-sync-key": (await readFile(keyFile, "utf8")).trim() };
+const [folder, keyFile, endpoint, publicKey] = process.argv.slice(2);
+if (!publicKey) throw new Error("Usage: node scripts/sync-tax-records.mjs <folder> <key file> <function URL> <publishable key>");
+// The publishable key (public, the web app has it too) passes Supabase's own check; the sync key says whose folder it is.
+const headers = { authorization: `Bearer ${publicKey}`, apikey: publicKey, "x-sync-key": (await readFile(keyFile, "utf8")).trim() };
 const TYPES = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", json: "application/json", xml: "application/xml",
   csv: "text/csv", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
