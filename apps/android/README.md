@@ -17,6 +17,12 @@ cd apps/android
 ./gradlew bundleRelease   -PkeystoreProperties=/path/to/keystore.properties   # .aab for Play Store
 ```
 
+Before giving out an APK, run the launch test (it opens the app from its icon with the real manifest):
+
+```bash
+./gradlew testDebugUnitTest
+```
+
 Raise `versionCode` in `app/build.gradle` for every APK given to users.
 
 ## Signing key
