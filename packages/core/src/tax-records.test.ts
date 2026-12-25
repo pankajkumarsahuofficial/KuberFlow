@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_YEARS, isJunkFile, parseRecordsWorkbook, recordFileName, recordYear } from "./tax-records";
+import { ALL_YEARS, isJunkFile, missingRecords, planRecordSync, type LocalRecord, parseRecordsWorkbook, recordFileName, recordYear } from "./tax-records";
 
 describe("recordYear", () => {
   it.each([
@@ -48,7 +48,12 @@ describe("parseRecordsWorkbook", () => {
         ["FY 2020-21", "26AS", "portal", "Mila"],
         ["Sab saal", "x", "y", "Baaki"],
       ],
+      [
+        ["FY", "ITR form (PDF)", "Form 26AS", "AIS / TIS"],
+        ["FY 2020-21", "Lagu nahi", "Baaki", "Mila"],
+      ],
     );
+    expect(s.notNeeded).toEqual({ "2020-21": ["itr"] });
     expect(s.figures["2020-21"]).toEqual([
       { label: "Tax", value: null },
       { label: "Total income", value: 100 },
@@ -58,6 +63,47 @@ describe("parseRecordsWorkbook", () => {
     expect(s.todo).toEqual({ "2020-21": [{ what: "ack", action: "portal" }] });
   });
   it("gives nothing for some other workbook", () => {
-    expect(parseRecordsWorkbook([["a", 1]])).toEqual({ figures: {}, todo: {} });
+    expect(parseRecordsWorkbook([["a", 1]])).toEqual({ figures: {}, todo: {}, notNeeded: {} });
+  });
+});
+
+describe("missingRecords", () => {
+  const ids = (fy: string, names: string[], skip?: string[]) => missingRecords(fy, names, skip).map((k) => k.id);
+  it("tells the ITR form, its acknowledgement and the intimation apart", () => {
+    expect(ids("2024-25", ["ITR-V_ack_AY2025-26.pdf"])).toContain("itr");
+    expect(ids("2024-25", ["ITR-2_AY2025-26.pdf"])).toContain("ack");
+    expect(ids("2025-26", ["ITR-1_AY2026-27.pdf", "ITR-V_ack_AY2026-27.pdf", "Intimation_143-1_AY2026-27.pdf", "26AS.pdf", "AIS.pdf", "Form16.pdf", "Salary_statement.pdf", "Upstox_tax_pnl.xlsx", "Groww_capital_gain.xlsx", "Interest_certificate_SBI.pdf"])).toEqual([]);
+  });
+  it("skips AIS before FY 2020-21 and kinds that do not apply", () => {
+    expect(ids("2019-20", [])).not.toContain("ais");
+    expect(ids("2021-22", [], ["groww"])).not.toContain("groww");
+  });
+});
+
+describe("planRecordSync", () => {
+  const file = (path: string, md5: string, over: Partial<LocalRecord> = {}): LocalRecord => ({ path, md5, size: 9, head: "%PDF-1.7", sameAs: (s) => s.etag === md5, ...over });
+  const old = (fy: string, name: string, etag: string) => ({ fy, name, etag, size: 9 });
+  const run = (local: LocalRecord[], stored = [old("2024-25", "AIS.pdf", "a")]) => planRecordSync(local, stored, "2026-12-25");
+
+  it("skips the same content even under another name", () => {
+    expect(run([file("FY 2024-25/AIS (1).pdf", "a")])).toMatchObject({ send: [], same: ["FY 2024-25/AIS (1).pdf"] });
+    expect(run([file("FY 2023-24/a.pdf", "x"), file("FY 2023-24/b.pdf", "x")]).send).toHaveLength(1);
+  });
+  it("keeps the old copy when a document changed, and settles on the next run", () => {
+    const first = run([file("FY 2024-25/AIS.pdf", "b")]);
+    expect(first.send).toEqual([{ path: "FY 2024-25/AIS.pdf", fy: "2024-25", name: "AIS_2026-12-25.pdf", why: "newer copy" }]);
+    expect(run([file("FY 2024-25/AIS.pdf", "b")], [old("2024-25", "AIS.pdf", "a"), old("2024-25", "AIS_2026-12-25.pdf", "b")]).send).toEqual([]);
+    expect(run([file("FY 2024-25/AIS.pdf", "c")], [old("2024-25", "AIS.pdf", "a"), old("2024-25", "AIS_2026-12-25.pdf", "b")]).send[0]!.name).toBe("AIS_2026-12-25_2.pdf");
+  });
+  it("replaces only the all-years workbook", () => {
+    expect(run([file("Tax-FY2013-14-to-2026-27.xlsx", "n", { head: "PK" })], [old(ALL_YEARS, "Tax-FY2013-14-to-2026-27.xlsx", "o")]).send[0]).toMatchObject({ why: "replaces" });
+  });
+  it("two different files that clean to one name are both kept", () => {
+    expect(run([file("FY 2023-24/a b.pdf", "1"), file("FY 2023-24/a_b.pdf", "2")]).send.map((s) => s.name).sort()).toEqual(["a_b.pdf", "a_b_2026-12-25.pdf"]);
+  });
+  it("reports files it cannot place or trust", () => {
+    const p = run([file("Form16.pdf", "1"), file("FY 2023-24/e.pdf", "2", { size: 0 }), file("FY 2023-24/h.pdf", "3", { head: "<!DOCTYPE html>" })]);
+    expect(p.send).toEqual([]);
+    expect(p.problems).toHaveLength(3);
   });
 });

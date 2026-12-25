@@ -125,7 +125,7 @@ export async function loadSummary(files: RecordFile[]): Promise<(RecordsSummary 
     if (error) fail(error.message);
     let wb;
     try {
-      wb = XLSX.read(new Uint8Array(await data.arrayBuffer()), { type: "array", sheets: ["FY_Summary", "Missing_aur_Jaanch"] });
+      wb = XLSX.read(new Uint8Array(await data.arrayBuffer()), { type: "array", sheets: ["FY_Summary", "Missing_aur_Jaanch", "Documents"] });
     } catch {
       continue; // not a readable workbook (for example password protected)
     }
@@ -133,7 +133,7 @@ export async function loadSummary(files: RecordFile[]): Promise<(RecordsSummary 
       const sheet = wb.Sheets[name];
       return sheet ? XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, raw: true, defval: null }) : [];
     };
-    const summary = parseRecordsWorkbook(rows("FY_Summary"), rows("Missing_aur_Jaanch"));
+    const summary = parseRecordsWorkbook(rows("FY_Summary"), rows("Missing_aur_Jaanch"), rows("Documents"));
     if (Object.keys(summary.figures).length) return { ...summary, source: f };
   }
   return null;

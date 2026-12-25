@@ -1,6 +1,7 @@
 "use client";
 
-import { ALL_YEARS, recordFileName, recordYear, type YearFigure } from "@kuberflow/core";
+import { ALL_YEARS, missingRecords, recordFileName, recordYear, type RecordKind, type YearFigure } from "@kuberflow/core";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { fyOf, today } from "@/lib/db";
@@ -37,6 +38,26 @@ function yearList(files: RecordFile[]) {
   for (let y = FIRST_YEAR; y <= Number(fyOf(today()).slice(0, 4)); y++) years.add(`${y}-${String((y + 1) % 100).padStart(2, "0")}`);
   return [...years].sort().reverse();
 }
+
+/** Where each missing document comes from. Kuberflow only opens the site's own page and never asks for its password or OTP. */
+const SOURCES: { id: RecordKind["source"]; name: string; how: string; href?: string }[] = [
+  {
+    id: "incometax",
+    name: "Income tax portal",
+    how: "Log in with PAN, password and OTP. ITR, ITR-V and 143(1): e-File → Income Tax Returns → View Filed Returns. AIS and 26AS are in the menu too.",
+    href: "https://eportal.incometax.gov.in/iec/foservices/#/login",
+  },
+  {
+    id: "ekosh",
+    name: "CG e-Kosh",
+    how: "Employee Corner → Yearly Salary / Deduction report → pick the year → save.",
+    href: "https://ekoshonline.cg.gov.in/employeecorner/Reports/RptYearlySalDeduction.aspx",
+  },
+  { id: "upstox", name: "Upstox", how: "Reports → Tax P&L → pick the year → download.", href: "https://login.upstox.com/" },
+  { id: "groww", name: "Groww", how: "Reports → capital gains and P&L → pick the year → download.", href: "https://groww.in/user/profile/report" },
+  { id: "employer", name: "Employer", how: "Ask your office (DDO) for Form 16 of these years." },
+  { id: "bank", name: "Banks", how: "Net banking → interest certificate for the year." },
+];
 
 const HEADLINE: [string, RegExp][] = [
   ["Total income", /^total income$/i],
@@ -165,6 +186,18 @@ export default function RecordsPage() {
 
   const busy = progress !== null;
   const years = yearList(files ?? []);
+  const thisYear = fyOf(today());
+  const missing = new Map(
+    years
+      .filter((fy) => fy < thisYear)
+      .map((fy) => [fy, missingRecords(fy, (files ?? []).filter((f) => f.fy === fy).map((f) => f.name), summary?.notNeeded[fy])]),
+  );
+  /** For one source: document -> years in which it is missing. */
+  const needed = (source: RecordKind["source"]) => {
+    const out = new Map<string, string[]>();
+    for (const [fy, kinds] of missing) for (const k of kinds) if (k.source === source) out.set(k.label, [...(out.get(k.label) ?? []), fy]);
+    return [...out];
+  };
   const lastSync = syncKeys.map((k) => k.last_used_at ?? "").sort().pop();
   const shared = (files ?? []).filter((f) => f.fy === ALL_YEARS);
 
@@ -252,7 +285,7 @@ export default function RecordsPage() {
       {syncKeys.length > 0 && (
         <Card title="Auto sync is on">
           <p className="mb-3 text-sm opacity-80">
-            Claude can add new tax files here for you, and replace a file with a newer copy. It cannot open or delete the files on this page.{" "}
+            Claude can add new tax files here for you. If a document changes, both copies are kept; only the summary workbook is replaced. It cannot open or delete the files on this page. The same file is never added twice.{" "}
             {lastSync ? `Last sync: ${new Date(lastSync).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.` : "No sync yet."}
           </p>
           <button
@@ -318,6 +351,41 @@ export default function RecordsPage() {
               ? `Figures are from ${title(summary.source.name)}. They are your working figures, not a filed return.`
               : "Add your FY-wise summary workbook to see income and tax here."}
           </p>
+        </Card>
+      )}
+
+      {files && [...missing.values()].some((m) => m.length > 0) && (
+        <Card title="Still missing: where to log in">
+          <p className="text-sm opacity-80">
+            Open the official site, log in there and download the file, then add it above. Kuberflow never asks for or saves these passwords or OTPs. Broker
+            trades are synced on{" "}
+            <Link href="/app/sync" className="underline">
+              Sync everything
+            </Link>
+            .
+          </p>
+          <ul className="mt-2 divide-y divide-black/5 dark:divide-white/10">
+            {SOURCES.map((s) => ({ s, docs: needed(s.id) }))
+              .filter(({ docs }) => docs.length > 0)
+              .map(({ s, docs }) => (
+                <li key={s.id} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="font-medium">{s.name}</h3>
+                    {docs.map(([label, fys]) => (
+                      <p key={label}>
+                        {label}: <span className="opacity-80">FY {[...fys].sort().join(", ")}</span>
+                      </p>
+                    ))}
+                    <p className="mt-1 text-xs opacity-70">{s.how}</p>
+                  </div>
+                  {s.href && (
+                    <a href={s.href} target="_blank" rel="noreferrer" className={`${ghostBtnCls} shrink-0 self-start`}>
+                      Log in to {s.name} ↗
+                    </a>
+                  )}
+                </li>
+              ))}
+          </ul>
         </Card>
       )}
 

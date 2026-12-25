@@ -1,6 +1,6 @@
 // Adds tax files to one person's folder in the private "tax-records" bucket, using a sync key instead of a login.
 // Deploy with "Verify JWT" off: the x-sync-key header is the check (see migration 0020).
-// A key can list file names and add or replace files. It cannot open or delete any file.
+// A key can list file names and add files. Only the all-years workbook can be replaced; no file can be opened or deleted.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const BUCKET = "tax-records";
@@ -49,7 +49,9 @@ Deno.serve(async (req) => {
     if (req.method === "POST") {
       const { fy, name } = await req.json().catch(() => ({}));
       if (typeof fy !== "string" || typeof name !== "string" || !FOLDER.test(fy) || !NAME.test(name)) return json({ error: "bad file name" }, 400);
-      const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(`${row.user_id}/${fy}/${name}`, { upsert: true });
+      const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(`${row.user_id}/${fy}/${name}`, {
+        upsert: fy === "all-years" && name.endsWith(".xlsx"),
+      });
       if (error) throw error;
       return json({ url: data.signedUrl });
     }

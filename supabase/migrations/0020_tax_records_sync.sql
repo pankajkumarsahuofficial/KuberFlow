@@ -1,4 +1,4 @@
--- Auto sync for Tax records: a key that can only add files to one person's own folder.
+-- Auto sync for Tax records: a key that can only add files to one person's own folder (and replace the summary workbook).
 -- Only the SHA-256 of the key is stored. The key is checked by the "tax-records-sync" edge function.
 -- Keys are made by hand in the SQL editor; the owner can see when one was last used, and turn it off, on the Tax records page.
 
