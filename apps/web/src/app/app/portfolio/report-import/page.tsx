@@ -1,17 +1,18 @@
 "use client";
 
-import { bulkKey, findClientId, findHolder, parseDividendReport, parseHoldingsStatement, skipExisting, type DividendRow, type StatementRow } from "@kuberflow/core";
+import { bulkKey, parseDividendReport, skipExisting, type DividendRow } from "@kuberflow/core";
 import Link from "next/link";
 import { useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
-import { db, today, userId } from "@/lib/db";
+import { db, userId } from "@/lib/db";
+import { looksGroww, readHoldings, reportOwner, saveHoldings, type Holdings, type ReportOwner } from "@/lib/holdings-import";
 import { usePendingFile } from "@/lib/pending-file";
 import { readTable } from "@/lib/read-table";
 
 type Parsed =
-  | { type: "holdings"; kind: "EQ" | "MF"; source: string; rows: StatementRow[]; unmatched: number }
+  | ({ type: "holdings" } & Holdings)
   | { type: "dividends"; rows: (DividendRow & { duplicate: boolean })[] };
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -25,8 +26,7 @@ export default function ReportImportPage() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** Whose report this is. For brokers other than Groww only the name is compared. */
-  const [owner, setOwner] = useState<{ source: "groww" | "person"; ids: string[]; name: string | null }>({ source: "person", ids: [], name: null });
+  const [owner, setOwner] = useState<ReportOwner>({ source: "person", ids: [], name: null });
   const [conflict, setConflict] = useState(false);
 
   usePendingFile("holdings", (f) => void read(f));
@@ -47,26 +47,12 @@ export default function ReportImportPage() {
     setBusy(true);
     try {
       const table = await readTable(f);
-      const groww = /groww/i.test(f.name) || table.slice(0, 10).some((r) => r.some((c) => /groww/i.test(c)));
-      const lines = table.map((r) => r.join(" "));
-      const client = groww ? findClientId(lines) : null;
-      const who = { source: groww ? ("groww" as const) : ("person" as const), ids: client ? [client] : [], name: findHolder(lines) };
+      const groww = looksGroww(f.name, table);
+      const who = reportOwner(table, groww);
       setOwner(who);
       if (!(await mayBeSaved(db(), await userId(), who.source, who))) return setConflict(true);
-      const h = parseHoldingsStatement(table);
-      if (h.found) {
-        let rows = h.rows;
-        let unmatched = 0;
-        const missing = rows.filter((r) => !r.isin).map((r) => r.name);
-        if (h.kind === "MF" && missing.length) {
-          const res = await fetch("/api/nav/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: missing }) });
-          const found = (res.ok ? await res.json() : {}) as Record<string, string>;
-          rows = rows.map((r) => (r.isin ? r : { ...r, isin: found[r.name] ?? "" }));
-        }
-        unmatched = rows.filter((r) => !r.isin).length;
-        const source = h.kind === "MF" ? (groww ? "groww_mf" : "mf_statement") : groww ? "groww_statement" : "broker_statement";
-        return setParsed({ type: "holdings", kind: h.kind, source, rows, unmatched });
-      }
+      const h = await readHoldings(table, groww);
+      if (h) return setParsed({ type: "holdings", ...h });
       const d = parseDividendReport(table);
       if (d.found) {
         const keyOf = (r: DividendRow) => bulkKey(r.symbol.toUpperCase(), r.date, r.gross);
@@ -87,31 +73,11 @@ export default function ReportImportPage() {
     setBusy(true);
     setError(null);
     try {
-      const uid = await userId();
       if (parsed.type === "holdings") {
-        const asOn = today();
-        // Replace today's snapshot from this source, so importing the same file again changes nothing.
-        await db().from("statement_holdings").delete().eq("source", parsed.source).eq("as_on", asOn);
-        const { error } = await db()
-          .from("statement_holdings")
-          .upsert(
-            parsed.rows.map((r) => ({
-              user_id: uid,
-              source: parsed.source,
-              as_on: asOn,
-              isin: r.isin || r.name.slice(0, 60),
-              name: r.name,
-              kind: parsed.kind,
-              qty: r.qty,
-              price: r.price,
-              value_paise: r.valuePaise,
-            })),
-            { onConflict: "user_id,source,as_on,isin" },
-          );
-        if (error) throw new Error(error.message);
-        await db().from("imports").insert({ user_id: uid, source: parsed.source, file_name: file?.name ?? "", rows_imported: parsed.rows.length, rows_skipped: 0 });
+        await saveHoldings(parsed, file?.name ?? "", owner);
         setDone(`${parsed.rows.length} holdings saved. They show on Portfolio.`);
       } else {
+        const uid = await userId();
         // Check again just before saving.
         const keyOf = (r: DividendRow) => bulkKey(r.symbol.toUpperCase(), r.date, r.gross);
         const { fresh } = skipExisting(parsed.rows.filter((r) => !r.duplicate), keyOf, await savedDividendKeys());
@@ -123,8 +89,8 @@ export default function ReportImportPage() {
         }
         await db().from("imports").insert({ user_id: uid, source: "dividend_report", file_name: file?.name ?? "", rows_imported: fresh.length, rows_skipped: parsed.rows.length - fresh.length });
         setDone(`${fresh.length} dividends added${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} already here` : ""}.`);
+        await rememberOwner(db(), uid, owner.source, owner);
       }
-      await rememberOwner(db(), uid, owner.source, owner);
       setParsed(null);
     } catch (e) {
       setError((e as Error).message);
