@@ -1,7 +1,7 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { findClient, markDuplicates, parseTradebook, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
+import { findClientId, findHolder, markDuplicates, parseTradebook, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
 import { readTable } from "@/lib/read-table";
 import Link from "next/link";
 import { useState } from "react";
@@ -32,9 +32,9 @@ export default function TradeImportPage() {
 
   /** False (and the question is shown) when these trades look like another person's. */
   async function sameOwner(b: Broker, c: typeof client, incoming: TradeRow[], saved: Awaited<ReturnType<typeof savedTrades>>) {
-    // "Other" can be several brokers of one person, so there is nothing to compare.
-    if (b === "other") return true;
-    const ok = await mayBeSaved(db(), await userId(), b, { ...ownerOf(c), overlap: tradeOverlap(incoming, saved.filter((t) => t.broker === b)) });
+    // "Other" can be several brokers of one person, so only the name is compared.
+    const inc = b === "other" ? { ids: [], name: c.name } : { ...ownerOf(c), overlap: tradeOverlap(incoming, saved.filter((t) => t.broker === b)) };
+    const ok = await mayBeSaved(db(), await userId(), b, inc);
     if (!ok) {
       setConflict(b);
       setRows([]);
@@ -76,7 +76,8 @@ export default function TradeImportPage() {
       }
       if (parsed.broker !== "other") setBroker(parsed.broker);
       const b = parsed.broker !== "other" ? parsed.broker : broker;
-      const c = findClient(table.map((r) => r.join(" ")));
+      const lines = table.map((r) => r.join(" "));
+      const c = { id: findClientId(lines), name: findHolder(lines) };
       setClient(c);
       setSkipped(parsed.skipped);
       const saved = await savedTrades();
@@ -95,7 +96,7 @@ export default function TradeImportPage() {
       const saved = await savedTrades();
       if (!(await sameOwner(broker, client, rows, saved))) return;
       const fresh = markDuplicates(rows, saved, broker).filter((r) => !r.duplicate);
-      if (broker !== "other") await rememberOwner(db(), uid, broker, ownerOf(client));
+      await rememberOwner(db(), uid, broker, broker === "other" ? { ids: [], name: client.name } : ownerOf(client));
       if (fresh.length === 0) {
         setDone("Nothing new to import: all these trades are already saved.");
         setRows([]);

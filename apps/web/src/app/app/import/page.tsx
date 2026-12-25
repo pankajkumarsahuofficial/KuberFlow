@@ -3,6 +3,7 @@
 import { usePendingFile } from "@/lib/pending-file";
 import {
   findBankAccount,
+  findHolder,
   formatINR,
   guessCategory,
   markBankDuplicates,
@@ -77,6 +78,7 @@ export default function ImportPage() {
 
   /** Last digits of the account number printed on the statement, when there is one. */
   const [accountNo, setAccountNo] = useState<string | null>(null);
+  const [holder, setHolder] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [statement, setStatement] = useState<BankRow[]>([]);
 
@@ -143,24 +145,32 @@ export default function ImportPage() {
       );
     }
     const no = findBankAccount(lines);
+    const who = findHolder(lines);
     setAccountNo(no);
+    setHolder(who);
     setSkipped(parsed.skipped);
     try {
       const { first } = await loadLists();
-      await preview(parsed.rows, accountId || first, no);
+      await preview(parsed.rows, accountId || first, no, who);
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
   /** Shows the entries, with the ones this account already has unticked. */
-  async function preview(found: BankRow[], account: string, no: string | null) {
+  async function preview(
+    found: BankRow[],
+    account: string,
+    no: string | null,
+    who: string | null,
+  ) {
     setConflict(false);
     const { cats } = await loadLists();
     const saved = await savedEntries(account, found);
     const imported = saved.filter((s) => s.imported);
     const ok = await mayBeSaved(db(), await userId(), `bank:${account}`, {
       ids: no ? [no] : [],
+      name: who,
       overlap: {
         saved: imported.length,
         matched: markBankDuplicates(imported, found).filter((r) => r.duplicate).length,
@@ -186,7 +196,7 @@ export default function ImportPage() {
   function chooseAccount(id: string) {
     setAccountId(id);
     if (statement.length && (rows.length || conflict))
-      void preview(statement, id, accountNo).catch((e) =>
+      void preview(statement, id, accountNo, holder).catch((e) =>
         setError((e as Error).message),
       );
   }
@@ -236,8 +246,10 @@ export default function ImportPage() {
           );
         if (error) throw new Error(error.message);
       }
-      if (accountNo)
-        await rememberOwner(db(), uid, `bank:${accountId}`, { ids: [accountNo] });
+      await rememberOwner(db(), uid, `bank:${accountId}`, {
+        ids: accountNo ? [accountNo] : [],
+        name: holder,
+      });
       setDone(`${chosen.length} entries imported.`);
       setRows([]);
     } catch (e) {
@@ -320,7 +332,7 @@ export default function ImportPage() {
               setStatement([]);
               setDone("Nothing was added. The saved data is unchanged.");
             } else
-              void preview(statement, accountId, accountNo).catch((e) =>
+              void preview(statement, accountId, accountNo, holder).catch((e) =>
                 setError((e as Error).message),
               );
           }}

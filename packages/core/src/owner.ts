@@ -5,6 +5,8 @@
 
 /** Stands for "the user said this data is theirs" when the file or account shows no id. */
 export const UNVERIFIED = "unverified";
+/** Start of the id kept for a file that shows a person's name but no account number. */
+export const NAME_ID = "name:";
 /** Fewer saved rows than this in the same period prove nothing. */
 const MIN_SAVED = 5;
 /** Below this share of saved rows also present in the new data, the two look like different accounts. */
@@ -21,6 +23,7 @@ export interface OwnerCheck {
 
 /** same: belongs with what is saved. new: nothing speaks against it. other: ask the user before saving. */
 export function compareOwner({ known, ids, overlap }: OwnerCheck): "same" | "new" | "other" {
+  known = known.filter((k) => !k.startsWith(NAME_ID));
   if (ids.some((i) => known.includes(i))) return "same";
   if (!ids.length && known.includes(UNVERIFIED)) return "same";
   if (overlap && overlap.saved >= MIN_SAVED) return overlap.matched / overlap.saved >= MIN_SHARE ? "same" : "other";
@@ -69,17 +72,71 @@ export function findPans(lines: string[]): string[] {
   return [...out];
 }
 
-/** Broker client id (UCC) and name printed above the table in a broker report. */
-export function findClient(lines: string[]): { id: string | null; name: string | null } {
-  let id: string | null = null;
-  let name: string | null = null;
+/** Broker client id (UCC) printed above the table in a broker report. */
+export function findClientId(lines: string[]): string | null {
   for (const l of lines.slice(0, 40)) {
     const m = l.match(/\b(?:client\s*(?:id|code)|ucc|user\s*id)\b[\s:.|-]*([A-Z0-9]{4,12})\b/i);
-    if (!id && m && /\d/.test(m[1]!)) id = m[1]!.toUpperCase();
-    const n = l.match(/^\s*(?:client\s*|customer\s*)?name\b[\s:|-]+([A-Z][A-Z .]{2,60})/i);
-    if (!name && n) name = n[1]!.trim();
+    if (m && /\d/.test(m[1]!)) return m[1]!.toUpperCase();
   }
-  return { id, name: id ? name : null };
+  return null;
+}
+
+const TITLES = /^(mr|mrs|ms|miss|shri|smt|sri|kum|dr|m\/s)$/i;
+const nameParts = (name: string) =>
+  name
+    .toUpperCase()
+    .split(/[^A-Z]+/)
+    .filter((t) => t && !TITLES.test(t));
+
+function closeSpelling(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 2) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length]! <= 2;
+}
+
+/**
+ * Whether two names can be one person: word order, titles, a missing middle name, initials
+ * ("A K RAO", "AK RAO") and small spelling differences are allowed; a shared surname alone is not enough.
+ */
+export function sameName(a: string, b: string): boolean {
+  let [short, long] = [nameParts(a), nameParts(b)];
+  if (short.length > long.length) [short, long] = [long, short];
+  if (!short.length) return true; // nothing readable to compare
+  const left = [...long];
+  const open: string[] = [];
+  let shared = false;
+  for (const t of short) {
+    const i = left.indexOf(t);
+    if (i < 0) open.push(t);
+    else {
+      left.splice(i, 1);
+      if (t.length > 1) shared = true;
+    }
+  }
+  for (const t of open) {
+    const i = left.findIndex((l) => l.startsWith(t) || t.startsWith(l) || closeSpelling(l, t) || (t.length <= 3 && l[0] === t[0]));
+    if (i < 0) return false;
+    if (Math.min(left[i]!.length, t.length) > 3) shared = true;
+    left.splice(i, 1);
+  }
+  return shared;
+}
+
+/** Person's name printed at the top of a bank statement or broker report. Needs at least two words, so headings are not taken for a name. */
+export function findHolder(lines: string[]): string | null {
+  for (const l of lines.slice(0, 40)) {
+    const m = l.match(/^[\s|]*(?:account\s*(?:holder(?:'s)?)?\s*name|account\s*holder|(?:customer|client|investor)\s*name|name)\s*[:|-]*\s+([A-Z][A-Z .]{3,60})/i);
+    if (!m) continue;
+    const name = m[1]!.split(/\b(?:account|branch|customer|client|cif|address|e-?mail|mobile|phone|date|statement|ucc|pan|currency|ifsc|city|joint|period|from)\b/i)[0]!.trim();
+    if (/\b(of|bank|symbol|isin|scheme|fund|quantity|qty|units?|price|value|company|stock|security|type|amount|segment|exchange)\b/i.test(name)) continue;
+    if (nameParts(name).length >= 2) return name.replace(/\s+/g, " ");
+  }
+  return null;
 }
 
 /** Last four digits of the account number printed on a bank statement, as "••1234". */

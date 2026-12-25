@@ -1,11 +1,14 @@
 "use client";
 
-import { ALL_YEARS, missingRecords, recordFileName, recordYear, type RecordKind, type YearFigure } from "@kuberflow/core";
+import { ALL_YEARS, findPans, missingRecords, recordFileName, recordYear, type RecordKind, type YearFigure } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import LoginId, { useLoginIds } from "@/components/login-id";
 import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
-import { fyOf, today } from "@/lib/db";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
+import { db, fyOf, today, userId } from "@/lib/db";
+import { pdfLines } from "@/lib/pdf";
 import { useCanUseRecords } from "@/lib/support";
 import {
   deleteRecord,
@@ -109,6 +112,7 @@ function FileRow({ f, onDelete, busy }: { f: RecordFile; onDelete: (f: RecordFil
 export default function RecordsPage() {
   const allowed = useCanUseRecords();
   const logins = useLoginIds();
+  const [conflict, setConflict] = useState(false);
   const [files, setFiles] = useState<RecordFile[] | null>(null);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof loadSummary>>>(null);
   const [syncKeys, setSyncKeys] = useState<SyncKey[]>([]);
@@ -131,12 +135,30 @@ export default function RecordsPage() {
     })().catch((e) => setError((e as Error).message));
   }, [allowed, load]);
 
+  /** PANs in a PDF. Empty when it cannot be read here (scanned, password protected or another kind of file). */
+  async function pansIn(file: PickedFile): Promise<string[]> {
+    if (!/\.pdf$/i.test(file.path)) return [];
+    try {
+      return findPans(await pdfLines(new File([file.data], recordFileName(file.path))));
+    } catch {
+      return [];
+    }
+  }
+
   async function save(items: { fy: string; file: PickedFile }[]) {
     const failed: string[] = [];
+    setConflict(false);
+    const uid = await userId();
     for (const [i, { fy, file }] of items.entries()) {
       setProgress(`Saving ${i + 1} of ${items.length}…`);
       try {
+        const ids = await pansIn(file);
+        if (ids.length && !(await mayBeSaved(db(), uid, "pan", { ids }))) {
+          setConflict(true);
+          throw new Error("another person's PAN");
+        }
         await saveRecord(fy, file);
+        await rememberOwner(db(), uid, "pan", { ids });
       } catch (e) {
         failed.push(`${file.path}: ${(e as Error).message}`);
       }
@@ -218,6 +240,16 @@ export default function RecordsPage() {
         </p>
       </div>
       <ErrorNote error={error} />
+      {conflict && (
+        <OwnerConflict
+          source="pan"
+          onResolved={(how) => {
+            setConflict(false);
+            setError(null);
+            setMessage(how === "cleared" ? "Saved data cleared. Add the files again. Files already in Tax Records are not touched; delete those here if they are not yours." : "The other person's files were not added.");
+          }}
+        />
+      )}
       {(progress || message) && (
         <p role="status" className="rounded-lg bg-emerald-700/10 p-2 text-sm">
           {progress ?? message}

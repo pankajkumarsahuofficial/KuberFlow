@@ -1,7 +1,7 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { findClient, findPans, markDuplicates, parseCasLines, parseMfReport, tradeOverlap, type CasResult } from "@kuberflow/core";
+import { findClientId, findHolder, findPans, markDuplicates, parseCasLines, parseMfReport, tradeOverlap, type CasResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
@@ -32,7 +32,7 @@ export default function MfImportPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [owner, setOwner] = useState<{ pans: string[]; client: string[] }>({ pans: [], client: [] });
+  const [owner, setOwner] = useState<{ pans: string[]; client: string[]; name: string | null }>({ pans: [], client: [], name: null });
   const [conflict, setConflict] = useState<"pan" | "mf" | null>(null);
 
   async function read() {
@@ -63,8 +63,8 @@ export default function MfImportPage() {
         if (rep.txns.length === 0) throw new Error("No transactions found in this file.");
         r = await withIsins(rep);
       }
-      const client = source === "report" ? findClient(lines).id : null;
-      const who = { pans: findPans(lines), client: client ? [client] : [] };
+      const client = source === "report" ? findClientId(lines) : null;
+      const who = { pans: findPans(lines), client: client ? [client] : [], name: findHolder(lines) };
       setOwner(who);
       const uid = await userId();
       if (!(await mayBeSaved(db(), uid, "pan", { ids: who.pans }))) return setConflict("pan");
@@ -73,7 +73,7 @@ export default function MfImportPage() {
         r.txns.map((t) => part(t, t.units, t.nav)),
         (await listTrades()).filter((t) => t.broker === "cas").map((t) => part({ date: t.trade_date, side: t.side }, t.qty, t.price)),
       );
-      if (!(await mayBeSaved(db(), uid, "mf", { ids: who.client, overlap }))) return setConflict("mf");
+      if (!(await mayBeSaved(db(), uid, "mf", { ids: who.client, name: who.name, overlap }))) return setConflict("mf");
       const txns = await withDuplicates(r.txns);
       setResult({ ...r, txns, fresh: txns.filter((t) => !t.duplicate).length, source });
     } catch (e) {
@@ -153,7 +153,7 @@ export default function MfImportPage() {
         if (error) throw new Error(error.message);
       }
       await rememberOwner(db(), uid, "pan", { ids: owner.pans });
-      await rememberOwner(db(), uid, "mf", { ids: owner.client });
+      await rememberOwner(db(), uid, "mf", { ids: owner.client, name: owner.name });
       setDone(`${rows.length} mutual fund transactions imported.`);
       setResult(null);
     } catch (e) {

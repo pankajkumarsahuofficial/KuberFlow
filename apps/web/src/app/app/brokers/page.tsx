@@ -104,7 +104,7 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
 
 const RESOLVED = {
   skip: "OK, nothing was added. The saved data is unchanged.",
-  both: "Saved. Tap the fetch button again to add this account next to the first one.",
+  mine: "Noted. Tap the fetch button again to add this account next to the first one.",
   cleared: "Old data cleared. Tap the fetch button again to bring in the new account.",
 };
 
