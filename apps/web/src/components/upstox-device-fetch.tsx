@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { ErrorNote, ghostBtnCls } from "@/components/ui";
 import { db, userId } from "@/lib/db";
-import { importUpstoxHoldings, importUpstoxTrades } from "@/lib/upstox-import";
+import { OtherOwnerError } from "@/lib/data-owner";
+import { importUpstox } from "@/lib/upstox-import";
 
 /**
  * Calls Upstox straight from this phone or computer with the saved Analytics Token, so the request
  * comes from your own internet connection's IP (the one you can whitelist in Upstox), not the server's.
  */
-export default function UpstoxDeviceFetch() {
+export default function UpstoxDeviceFetch({ onOtherOwner }: { onOtherOwner: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,17 +31,13 @@ export default function UpstoxDeviceFetch() {
       const uid = await userId();
       const tok = await supabase.rpc("get_broker_secret", { p_broker: "upstox_analytics" });
       if (tok.error || typeof tok.data !== "string" || !tok.data) throw new Error("Save your Analytics Token in step 1 first.");
-      const h = await importUpstoxHoldings(supabase, uid, tok.data);
+      const { trades: t, holdings: h } = await importUpstox(supabase, uid, tok.data, "Upstox (this device)");
       const parts: string[] = ["count" in h ? `${h.count} holdings updated` : `Holdings: ${h.error}`];
-      try {
-        const t = await importUpstoxTrades(supabase, uid, tok.data, "Upstox (this device)");
-        parts.push(`${t.found} trades found, ${t.added} new added`);
-      } catch (e) {
-        parts.push(`Trades: ${(e as Error).message}`);
-      }
+      parts.push("found" in t ? `${t.found} trades found, ${t.added} new added` : `Trades: ${t.error}`);
       setMsg(parts.join(". ") + ".");
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof OtherOwnerError) onOtherOwner();
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }

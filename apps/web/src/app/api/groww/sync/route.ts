@@ -1,6 +1,7 @@
 import { mapGrowwHoldings, type GrowwHolding } from "@kuberflow/core";
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { createClient } from "@/lib/supabase/server";
 
 export const maxDuration = 30;
@@ -46,6 +47,18 @@ export async function GET(request: NextRequest) {
   if (!r.ok) return back("error", { reason: body.error?.message ?? `holdings ${r.status}` });
   const holdings = mapGrowwHoldings(body.payload?.holdings ?? []);
 
+  const who = await fetch("https://api.groww.in/v1/user/detail", {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "X-API-VERSION": "1.0" },
+    cache: "no-store",
+  }).catch(() => null);
+  const ucc = who?.ok ? ((await who.json().catch(() => ({}))) as { payload?: { ucc?: string } }).payload?.ucc : undefined;
+  const owner = { ids: ucc ? [String(ucc).toUpperCase()] : [] };
+  try {
+    if (!(await mayBeSaved(supabase, auth.user.id, "groww", owner))) return back("other-owner");
+  } catch (e) {
+    return back("error", { reason: (e as Error).message });
+  }
+
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   await supabase.from("statement_holdings").delete().eq("source", "groww").eq("as_on", today);
   if (holdings.length) {
@@ -65,6 +78,7 @@ export async function GET(request: NextRequest) {
     );
     if (error) return back("error", { reason: error.message });
   }
+  await rememberOwner(supabase, auth.user.id, "groww", owner).catch(() => undefined);
   await supabase.from("audit_log").insert({ user_id: auth.user.id, action: "groww_holdings" });
   return back("done", { holdings: String(holdings.length) });
 }

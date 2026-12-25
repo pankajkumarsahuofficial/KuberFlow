@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
+import LoginId, { useLoginIds } from "@/components/login-id";
 import BrokerKeys from "@/components/broker-keys";
 import { Card, btnCls, ghostBtnCls } from "@/components/ui";
 import UpstoxAnalyticsToken from "@/components/upstox-analytics-token";
@@ -80,7 +82,7 @@ const can = (needs: string, saved: Set<string>) => (!needs ? true : needs.starts
 
 function resultMessage(id: Id, q: URLSearchParams): string | null {
   const st = q.get(id);
-  if (!st) return null;
+  if (!st || st === "other-owner") return null;
   const reason = q.get("reason") ?? "unknown error";
   if (st === "not-configured") return "Save your API key in step 1 first.";
   if (st === "no-token") return "Save your Upstox Analytics Token in step 1 first.";
@@ -100,9 +102,17 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
   return `Done. ${q.get("holdings") ?? 0} holdings updated (see Portfolio).`;
 }
 
+const RESOLVED = {
+  skip: "OK, nothing was added. The saved data is unchanged.",
+  both: "Saved. Tap the fetch button again to add this account next to the first one.",
+  cleared: "Old data cleared. Tap the fetch button again to bring in the new account.",
+};
+
 export default function BrokersPage() {
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<Partial<Record<Id, string>>>({});
+  const [conflict, setConflict] = useState<Id | null>(null);
+  const logins = useLoginIds();
   const [open, setOpen] = useState<Id | null>(null);
 
   useEffect(() => {
@@ -114,7 +124,9 @@ export default function BrokersPage() {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
     setMsg(m);
-    if (Object.keys(m).length) window.history.replaceState(null, "", window.location.pathname);
+    const other = BROKERS.find((b) => q.get(b.id) === "other-owner")?.id ?? null;
+    setConflict(other);
+    if (other || Object.keys(m).length) window.history.replaceState(null, "", window.location.pathname);
     void db()
       .from("broker_credentials")
       .select("broker")
@@ -143,6 +155,16 @@ export default function BrokersPage() {
             }
           >
             <p className="text-sm opacity-80">{b.gets}</p>
+            <LoginId site={b.id} name={b.name} store={logins} />
+            {conflict === b.id && (
+              <OwnerConflict
+                source={b.id}
+                onResolved={(how) => {
+                  setConflict(null);
+                  setMsg((x) => ({ ...x, [b.id]: RESOLVED[how] }));
+                }}
+              />
+            )}
             {msg[b.id] && <p className="mt-2 text-sm font-medium">{msg[b.id]}</p>}
             <ol className="mt-3 flex flex-col gap-3 text-sm">
               <li>
@@ -171,7 +193,7 @@ export default function BrokersPage() {
                   )}
                 </div>
                 {b.actions.length > 0 && usable.length === 0 && <p className="opacity-70">Finish step 1 to see the fetch button.</p>}
-                {b.id === "upstox" && saved.has("upstox_analytics") && <UpstoxDeviceFetch />}
+                {b.id === "upstox" && saved.has("upstox_analytics") && <UpstoxDeviceFetch onOtherOwner={() => setConflict("upstox")} />}
                 {usable.length > 0 && <p className="mt-1 text-xs opacity-60">{usable.map((a) => a.note).join(" ")} Running it again is safe: nothing is added twice.</p>}
               </li>
               <li>

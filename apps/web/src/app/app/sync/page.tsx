@@ -21,7 +21,9 @@ import {
   ghostBtnCls,
   inputCls,
 } from "@/components/ui";
+import LoginId, { useLoginIds } from "@/components/login-id";
 import { db } from "@/lib/db";
+import type { LoginSite } from "@/lib/saved-data";
 import {
   folderSupported,
   markSeen,
@@ -232,6 +234,16 @@ const SOURCES: Source[] = [
   },
 ];
 
+/** Sources whose site has a login ID worth saving (shown once per site). */
+const LOGIN_SITE: Record<string, [LoginSite, string]> = {
+  Upstox: ["upstox", "Upstox"],
+  Zerodha: ["zerodha", "Zerodha"],
+  "Groww: share holdings (API)": ["groww", "Groww"],
+  "Kotak Neo": ["kotak", "Kotak Neo"],
+  "Income tax AIS": ["incometax", "Income tax portal"],
+  "CG e-Kosh salary statement": ["ekosh", "CG e-Kosh"],
+};
+
 /** Works out which import page a file belongs to. */
 async function detect(file: File, password: string): Promise<ImportKind> {
   if (/\.pdf$/i.test(file.name)) {
@@ -273,6 +285,7 @@ const fmtDate = (d: string) =>
 
 export default function SyncPage() {
   const router = useRouter();
+  const logins = useLoginIds();
   const [last, setLast] = useState<Map<string, string>>(new Map());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [cover, setCover] = useState<Map<string, string>>(new Map());
@@ -720,6 +733,13 @@ export default function SyncPage() {
                     <div className="text-xs opacity-70">
                       On the site: {s.steps}
                     </div>
+                  )}
+                  {LOGIN_SITE[s.name] && (
+                    <LoginId
+                      site={LOGIN_SITE[s.name]![0]}
+                      name={LOGIN_SITE[s.name]![1]}
+                      store={logins}
+                    />
                   )}
                   {s.fetch && !canFetch && (
                     <div className="text-xs opacity-70">

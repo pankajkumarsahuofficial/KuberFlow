@@ -1,5 +1,6 @@
-import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
+import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, tradeOverlap, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { OtherOwnerError, mayBeSaved, rememberOwner } from "@/lib/data-owner";
 
 /** Upstox's own error text, e.g. "Invalid token used to access API (UDAPI100050)". */
 async function why(r: Response): Promise<string> {
@@ -11,16 +12,44 @@ async function why(r: Response): Promise<string> {
   }
 }
 
+/** Upstox client code and name of the account a token belongs to; no ids when Upstox does not say. */
+async function upstoxOwner(token: string): Promise<{ ids: string[]; name: string | null }> {
+  const r = await fetch("https://api.upstox.com/v2/user/profile", { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store" }).catch(() => null);
+  const d = r?.ok ? ((await r.json().catch(() => ({}))) as { data?: { user_id?: string; user_name?: string } }).data : undefined;
+  return { ids: d?.user_id ? [d.user_id.toUpperCase()] : [], name: d?.user_name ?? null };
+}
+
+/**
+ * Trades first, then holdings, for one Upstox account. Stops with OtherOwnerError before saving
+ * anything when the account looks like another person's. A failure of only one part is reported in the result.
+ */
+export async function importUpstox(supabase: SupabaseClient, userId: string, token: string, label: string) {
+  const owner = await upstoxOwner(token);
+  let trades: { found: number; added: number } | { error: string };
+  try {
+    trades = await importUpstoxTrades(supabase, userId, token, label, owner);
+  } catch (e) {
+    if (e instanceof OtherOwnerError) throw e;
+    trades = { error: (e as Error).message };
+    // Trades could not be compared, so holdings are saved only if the account id itself is not in doubt.
+    if (!(await mayBeSaved(supabase, userId, "upstox", owner))) throw new OtherOwnerError("upstox");
+  }
+  const holdings = await importUpstoxHoldings(supabase, userId, token);
+  if ("found" in trades || "count" in holdings) await rememberOwner(supabase, userId, "upstox", owner);
+  return { trades, holdings };
+}
+
 /**
  * Used by the server routes and, with the user's own IP, from the browser ("Fetch from this device").
  * Reads up to 3 financial years of Upstox trades with an access token (from the login flow or a
  * read-only Analytics Token), skips any already saved, and saves the rest.
  */
-export async function importUpstoxTrades(
+async function importUpstoxTrades(
   supabase: SupabaseClient,
   userId: string,
   token: string,
   label: string,
+  owner: { ids: string[]; name: string | null },
 ): Promise<{ found: number; added: number }> {
   const all: UpstoxTrade[] = [];
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -41,16 +70,21 @@ export async function importUpstoxTrades(
 
   const mapped = mapUpstoxTrades(all);
   // Skip trades already saved from a file import or an earlier connection.
-  const saved: { broker: string; broker_trade_id: string | null; trade_date: string; symbol: string; isin: string | null; side: string; qty: number; price: number }[] = [];
+  const saved: { segment: string; broker: string; broker_trade_id: string | null; trade_date: string; symbol: string; isin: string | null; side: string; qty: number; price: number }[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("trades")
-      .select("broker,broker_trade_id,trade_date,symbol,isin,side,qty,price")
+      .select("segment,broker,broker_trade_id,trade_date,symbol,isin,side,qty,price")
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     saved.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
+  const overlap = tradeOverlap(
+    mapped.rows,
+    saved.filter((t) => t.broker === "upstox").map((t) => ({ date: t.trade_date, segment: t.segment, side: t.side, qty: t.qty, price: t.price })),
+  );
+  if (!(await mayBeSaved(supabase, userId, "upstox", { ...owner, overlap }))) throw new OtherOwnerError("upstox");
   const rows = markDuplicates(
     mapped.rows,
     saved.map((t) => ({ broker: t.broker, tradeId: t.broker_trade_id, date: t.trade_date, symbol: t.symbol, isin: t.isin, side: t.side, qty: Number(t.qty), price: Number(t.price) })),
@@ -95,7 +129,7 @@ export async function importUpstoxTrades(
  * Saves today's Upstox share and mutual fund holdings (shown on Portfolio). Returns how many, or an
  * error message when Upstox refuses (for example an Analytics Token without a whitelisted IP).
  */
-export async function importUpstoxHoldings(supabase: SupabaseClient, userId: string, token: string): Promise<{ count: number } | { error: string }> {
+async function importUpstoxHoldings(supabase: SupabaseClient, userId: string, token: string): Promise<{ count: number } | { error: string }> {
   const get = (path: string) =>
     fetch(`https://api.upstox.com/v2${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store" });
   const hRes = await get("/portfolio/long-term-holdings");

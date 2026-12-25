@@ -13,6 +13,12 @@ export function setPendingFile(kind: ImportKind, file: File, password = "") {
   pending = { kind, file, password };
 }
 
+/** Forgets every file waiting in this tab (a different person signed in). */
+export function clearHandedFiles() {
+  pending = null;
+  setQueue([]);
+}
+
 /** Calls `use` once with the file the Sync page handed over, if it was meant for this page. */
 export function usePendingFile(kind: ImportKind, use: (file: File, password: string) => void) {
   const done = useRef(false);

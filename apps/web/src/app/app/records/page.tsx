@@ -3,6 +3,7 @@
 import { ALL_YEARS, missingRecords, recordFileName, recordYear, type RecordKind, type YearFigure } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import LoginId, { useLoginIds } from "@/components/login-id";
 import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { fyOf, today } from "@/lib/db";
 import { useCanUseRecords } from "@/lib/support";
@@ -107,6 +108,7 @@ function FileRow({ f, onDelete, busy }: { f: RecordFile; onDelete: (f: RecordFil
 
 export default function RecordsPage() {
   const allowed = useCanUseRecords();
+  const logins = useLoginIds();
   const [files, setFiles] = useState<RecordFile[] | null>(null);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof loadSummary>>>(null);
   const [syncKeys, setSyncKeys] = useState<SyncKey[]>([]);
@@ -363,8 +365,8 @@ export default function RecordsPage() {
       {files && [...missing.values()].some((m) => m.length > 0) && (
         <Card title="Still missing: where to log in">
           <p className="text-sm opacity-80">
-            Open the official site, log in there and download the file, then add it above. Kuberflow never asks for or saves these passwords or OTPs. Broker
-            trades are synced on{" "}
+            Open the official site, log in there and download the file, then add it above. You can save your login ID here;
+            Kuberflow never asks for or saves these passwords or OTPs. Broker trades are synced on{" "}
             <Link href="/app/sync" className="underline">
               Sync everything
             </Link>
@@ -383,6 +385,7 @@ export default function RecordsPage() {
                       </p>
                     ))}
                     <p className="mt-1 text-xs opacity-70">{s.how}</p>
+                    {s.id !== "employer" && s.id !== "bank" && <LoginId site={s.id} name={s.name} store={logins} />}
                   </div>
                   {s.href && (
                     <a href={s.href} target="_blank" rel="noreferrer" className={`${ghostBtnCls} shrink-0 self-start`}>

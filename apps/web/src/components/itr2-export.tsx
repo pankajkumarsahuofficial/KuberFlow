@@ -18,7 +18,9 @@ import { Card, btnCls, inputCls } from "@/components/ui";
 import { db, today } from "@/lib/db";
 import type { TaxData } from "@/lib/tax-data";
 
-const KEY = "kuberflow.itr.details";
+/** Before details were kept per account they were under this key, shared by everyone using the browser. */
+const OLD_KEY = "kuberflow.itr.details";
+const keyFor = (userId: string) => `${OLD_KEY}.${userId}`;
 
 /** Details the ITR needs that Kuberflow does not otherwise keep. Saved on this device only (no bank details). */
 interface Saved {
@@ -108,6 +110,7 @@ export function Itr2Export(p: Itr2ExportProps) {
   const [form, setForm] = useState<ItrFormName>(p.form);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
+  const [uid, setUid] = useState("");
   const [payments, setPayments] = useState<TaxPaymentRow[]>([]);
   const [bank, setBank] = useState({ ifsc: "", bankName: "", accountNo: "" });
   const [warnings, setWarnings] = useState<string[] | null>(null);
@@ -117,14 +120,18 @@ export function Itr2Export(p: Itr2ExportProps) {
     let live = true;
     (async () => {
       try {
-        const raw = localStorage.getItem(KEY);
+        const { data: auth } = await db().auth.getUser();
+        const own = auth.user ? localStorage.getItem(keyFor(auth.user.id)) : null;
+        const old = localStorage.getItem(OLD_KEY);
+        const oldDetails = old ? (JSON.parse(old) as Partial<Saved>) : {};
+        // Old shared details are used only when their employer TAN matches this user's own Form 16.
+        const oldIsMine = !!oldDetails.employerTan && p.data.form16.some((f) => f.tan === oldDetails.employerTan);
         const s: Saved = {
           ...EMPTY,
-          ...(raw ? (JSON.parse(raw) as Partial<Saved>) : {}),
+          ...(own ? (JSON.parse(own) as Partial<Saved>) : oldIsMine ? oldDetails : {}),
         };
         const tan = p.data.form16.find((f) => f.tan)?.tan;
         if (!s.employerTan && tan) s.employerTan = tan;
-        const { data: auth } = await db().auth.getUser();
         const prof = auth.user
           ? await db()
               .from("profiles")
@@ -138,6 +145,7 @@ export function Itr2Export(p: Itr2ExportProps) {
           .eq("fy", p.fy);
         if (!live) return;
         setSaved(s);
+        setUid(auth.user?.id ?? "");
         setEmail(auth.user?.email ?? "");
         setProfile((prof?.data as Profile) ?? {});
         setPayments(
@@ -176,7 +184,7 @@ export function Itr2Export(p: Itr2ExportProps) {
   function set<K extends keyof Saved>(k: K, v: Saved[K]) {
     const next = { ...saved, [k]: v };
     setSaved(next);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    if (uid) localStorage.setItem(keyFor(uid), JSON.stringify(next));
   }
 
   if (!profile) return null;

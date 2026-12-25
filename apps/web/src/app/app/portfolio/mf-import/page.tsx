@@ -1,10 +1,12 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { markDuplicates, parseCasLines, parseMfReport, type CasResult } from "@kuberflow/core";
+import { findClient, findPans, markDuplicates, parseCasLines, parseMfReport, tradeOverlap, type CasResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, listTrades, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 import { readTable } from "@/lib/read-table";
@@ -30,6 +32,8 @@ export default function MfImportPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [owner, setOwner] = useState<{ pans: string[]; client: string[] }>({ pans: [], client: [] });
+  const [conflict, setConflict] = useState<"pan" | "mf" | null>(null);
 
   async function read() {
     if (!file) return;
@@ -37,23 +41,39 @@ export default function MfImportPage() {
     setError(null);
     setDone(null);
     setResult(null);
+    setConflict(null);
     try {
+      let lines: string[];
       let r: CasResult;
       let source: "cas" | "report" = "cas";
       if (/\.pdf$/i.test(file.name)) {
-        r = parseCasLines(await pdfLines(file, password));
+        lines = await pdfLines(file, password);
+        r = parseCasLines(lines);
         if (r.txns.length === 0) {
           throw new Error("No mutual fund transactions found. Please use a detailed CAS (with transactions), not a summary statement.");
         }
       } else {
         source = "report";
-        const rep = parseMfReport(await readTable(file));
+        const table = await readTable(file);
+        lines = table.map((row) => row.join(" "));
+        const rep = parseMfReport(table);
         if (!rep.found) {
           throw new Error("Could not find Scheme/Fund name, Date and Units columns. Please download the mutual fund transaction report (Excel) from Groww or your app.");
         }
         if (rep.txns.length === 0) throw new Error("No transactions found in this file.");
         r = await withIsins(rep);
       }
+      const client = source === "report" ? findClient(lines).id : null;
+      const who = { pans: findPans(lines), client: client ? [client] : [] };
+      setOwner(who);
+      const uid = await userId();
+      if (!(await mayBeSaved(db(), uid, "pan", { ids: who.pans }))) return setConflict("pan");
+      const part = (t: { date: string; side: string }, qty: number, price: number) => ({ date: t.date, segment: "MF", side: t.side, qty, price });
+      const overlap = tradeOverlap(
+        r.txns.map((t) => part(t, t.units, t.nav)),
+        (await listTrades()).filter((t) => t.broker === "cas").map((t) => part({ date: t.trade_date, side: t.side }, t.qty, t.price)),
+      );
+      if (!(await mayBeSaved(db(), uid, "mf", { ids: who.client, overlap }))) return setConflict("mf");
       const txns = await withDuplicates(r.txns);
       setResult({ ...r, txns, fresh: txns.filter((t) => !t.duplicate).length, source });
     } catch (e) {
@@ -132,6 +152,8 @@ export default function MfImportPage() {
           );
         if (error) throw new Error(error.message);
       }
+      await rememberOwner(db(), uid, "pan", { ids: owner.pans });
+      await rememberOwner(db(), uid, "mf", { ids: owner.client });
       setDone(`${rows.length} mutual fund transactions imported.`);
       setResult(null);
     } catch (e) {
@@ -196,6 +218,17 @@ export default function MfImportPage() {
           </div>
         </div>
       </Card>
+      {conflict && (
+        <OwnerConflict
+          key={conflict}
+          source={conflict}
+          onResolved={(how) => {
+            setConflict(null);
+            if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
+            else void read();
+          }}
+        />
+      )}
       {result && (
         <Card
           title={`${result.txns.length} transactions in ${result.schemes.length} schemes`}

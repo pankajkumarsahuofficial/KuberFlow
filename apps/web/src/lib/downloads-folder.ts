@@ -57,6 +57,12 @@ export function markSeen(f: File) {
   localStorage.setItem(SEEN, JSON.stringify(s));
 }
 
+/** Forgets the connected folder and which files were seen (a different person signed in on this browser). */
+export async function forgetFolder() {
+  localStorage.removeItem(SEEN);
+  if (typeof indexedDB !== "undefined") await kv("put", undefined).catch(() => undefined);
+}
+
 /** Report files (PDF / Excel / CSV) added to the folder in the last `days` days and not imported yet, newest first. */
 export async function newDownloads(days = 3): Promise<File[]> {
   const dir = await kv<Dir>("get");
