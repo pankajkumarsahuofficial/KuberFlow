@@ -10,6 +10,7 @@ describe("classOfHolding", () => {
     expect(classOfHolding("HDFC Liquid Fund Direct Growth", "MF")).toBe("debt_mf");
     expect(classOfHolding("ICICI Prudential Balanced Advantage Fund", "MF")).toBe("hybrid_mf");
     expect(classOfHolding("Nippon India ETF Liquid BeES", "EQ")).toBe("debt_mf");
+    expect(classOfHolding("HIMRPL-11%-17-3-29-PVT", "EQ", "INE0P6G07194")).toBe("bonds");
     expect(classOfAsset("ppf")).toBe("retirement");
   });
 });

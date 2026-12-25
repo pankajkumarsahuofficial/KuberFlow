@@ -30,6 +30,9 @@ const GOLD = /\bgold|silver|goldbees|silverbees|\bsgb\b/i;
 const DEBT_ETF =
   /liquid ?bees|liquid etf|bharat bond|gilt etf|g-?sec etf|bond etf|nifty 1d rate|money market etf|liquidcase|liquid ?iete/i;
 const BOND = /\bbond|\bncd\b|debenture|\bt-?bill|g-?sec|treasury|\bsdl\b/i;
+// Indian company ISINs carry the security type in characters 8-9: 01 is a share, 07 a debenture, 08 a bond.
+// Broker names such as "12CCIL30D" or "HIMRPL-11%-17-3-29-PVT" don't say that they are bonds.
+const BOND_ISIN = /^INE[0-9A-Z]{4}0[78]/;
 const HYBRID =
   /hybrid|balanced|multi ?asset|asset allocation|equity savings|arbitrage|dynamic asset|retirement fund|children/i;
 
@@ -50,7 +53,7 @@ export function classOfHolding(
     return "equity_mf";
   }
   if (DEBT_ETF.test(name)) return "debt_mf";
-  if (BOND.test(name) || /^IN[0-9]/.test(isin)) return "bonds"; // government securities have ISINs like IN0020...
+  if (BOND.test(name) || BOND_ISIN.test(isin) || /^IN[0-9]/.test(isin)) return "bonds"; // government securities have ISINs like IN0020...
   return "stocks";
 }
 
