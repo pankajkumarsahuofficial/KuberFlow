@@ -1,5 +1,5 @@
 // Adds tax files to one person's folder in the private "tax-records" bucket, using a sync key instead of a login.
-// Deploy with "Verify JWT" off: the x-sync-key header is the check (see migration 0020).
+// Callers send the publishable key (for "Verify JWT") and the x-sync-key header, which is the real check (see migration 0020).
 // A key can list file names and add files. Only the all-years workbook can be replaced; no file can be opened or deleted.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
