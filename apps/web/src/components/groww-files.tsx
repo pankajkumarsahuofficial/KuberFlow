@@ -2,7 +2,7 @@
 
 import { parseDividendReport, parseMfReport, parseTradebook } from "@kuberflow/core";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
 import { ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { mayBeSaved } from "@/lib/data-owner";
@@ -10,6 +10,8 @@ import { db, userId } from "@/lib/db";
 import { looksGroww, readHoldings, reportOwner, saveHoldings } from "@/lib/holdings-import";
 import { getQueue, setQueue, type ImportKind } from "@/lib/pending-file";
 import { readTable } from "@/lib/read-table";
+import { useCanUseRecords } from "@/lib/support";
+import { latestGrowwHoldings, openRecord, type RecordFile } from "@/lib/tax-records";
 
 const REPORTS_URL = "https://groww.in/user/profile/report";
 const ACCEPT = [".xlsx", ".xls", ".csv"];
@@ -38,6 +40,26 @@ export default function GrowwFiles() {
   /** Files not saved yet because the first of them looks like another person's. */
   const [held, setHeld] = useState<File[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const canUseRecords = useCanUseRecords();
+  /** Newest Groww holdings statements already kept on the user's own Tax records page. */
+  const [stored, setStored] = useState<RecordFile[]>([]);
+
+  useEffect(() => {
+    if (!canUseRecords) return;
+    // The card works without these files, so a failure here only hides the button.
+    latestGrowwHoldings().then(setStored, () => setStored([]));
+  }, [canUseRecords]);
+
+  async function importStored() {
+    setBusy(true);
+    setError(null);
+    try {
+      await importFiles(await Promise.all(stored.map(openRecord)));
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
 
   async function importFiles(files: File[]) {
     if (!files.length) return;
@@ -103,6 +125,21 @@ export default function GrowwFiles() {
         void importFiles([...e.dataTransfer.files]);
       }}
     >
+      {stored.length > 0 && (
+        <div className="mb-3 border-b border-black/10 pb-3 dark:border-white/10">
+          <p className="font-medium">Ready to import from your Tax records</p>
+          <ul className="opacity-70">
+            {stored.map((f) => (
+              <li key={f.name} className="break-words">
+                {f.name}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={`${btnCls} mt-1`} onClick={() => void importStored()} disabled={busy}>
+            {busy ? "Saving…" : "Import these holdings"}
+          </button>
+        </div>
+      )}
       <ol className="flex flex-col gap-3">
         <li>
           <p className="font-medium">1. Log in on Groww and download two files</p>
