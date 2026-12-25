@@ -19,7 +19,7 @@ interface Broker {
   /** Rows in broker_credentials that mean "set up". */
   keys: string[];
   setup: React.ReactNode;
-  /** needs: broker_credentials row needed first; "" = always; "!x" = only when x is NOT saved. */
+  /** needs: broker_credentials row needed first; "" = always. */
   actions: { label: string; href: string; note: string; needs: string }[];
   file: string;
 }
@@ -43,8 +43,7 @@ const BROKERS: Broker[] = [
       </div>
     ),
     actions: [
-      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/analytics-sync", note: "Uses your saved Analytics Token. No login.", needs: "upstox_analytics" },
-      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "No token saved: log in on Upstox's own page; you come straight back.", needs: "!upstox_analytics" },
+      { label: "Fetch Upstox holdings & trades", href: "/api/upstox/connect", note: "Log in on Upstox's own page; you come straight back. No fixed IP needed.", needs: "" },
     ],
     file: "Reports > Trade > Tradebook in the Upstox app or website.",
   },
@@ -78,14 +77,13 @@ const BROKERS: Broker[] = [
 ];
 
 /** Whether an action's requirement is met. */
-const can = (needs: string, saved: Set<string>) => (!needs ? true : needs.startsWith("!") ? !saved.has(needs.slice(1)) : saved.has(needs));
+const can = (needs: string, saved: Set<string>) => !needs || saved.has(needs);
 
 function resultMessage(id: Id, q: URLSearchParams): string | null {
   const st = q.get(id);
   if (!st || st === "other-owner") return null;
   const reason = q.get("reason") ?? "unknown error";
   if (st === "not-configured") return "Save your API key in step 1 first.";
-  if (st === "no-token") return "Save your Upstox Analytics Token in step 1 first.";
   if (st === "cancelled") return "Login was cancelled or expired. Please try again.";
   if (st === "error")
     return id === "groww"
@@ -193,8 +191,13 @@ export default function BrokersPage() {
                   )}
                 </div>
                 {b.actions.length > 0 && usable.length === 0 && <p className="opacity-70">Finish step 1 to see the fetch button.</p>}
-                {b.id === "upstox" && saved.has("upstox_analytics") && <UpstoxDeviceFetch onOtherOwner={() => setConflict("upstox")} />}
                 {usable.length > 0 && <p className="mt-1 text-xs opacity-60">{usable.map((a) => a.note).join(" ")} Running it again is safe: nothing is added twice.</p>}
+                {b.id === "upstox" && saved.has("upstox_analytics") && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs underline">Fetch without login, using the Analytics Token (needs a fixed IP)</summary>
+                    <UpstoxDeviceFetch onOtherOwner={() => setConflict("upstox")} />
+                  </details>
+                )}
               </li>
               <li>
                 <p className="font-medium">3. Import a file (older trades)</p>

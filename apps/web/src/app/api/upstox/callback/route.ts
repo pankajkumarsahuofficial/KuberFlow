@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 import { OtherOwnerError } from "@/lib/data-owner";
-import { importUpstox } from "@/lib/upstox-import";
+import { importUpstox, why } from "@/lib/upstox-import";
 
 export const maxDuration = 60;
 
@@ -44,13 +44,20 @@ export async function GET(request: NextRequest) {
     }),
     cache: "no-store",
   });
+  if (!tokenRes.ok) return back("error", { reason: `Upstox login: ${await why(tokenRes)}` });
   const token = ((await tokenRes.json().catch(() => ({}))) as { access_token?: string }).access_token;
-  if (!tokenRes.ok || !token) return back("error", { reason: `login ${tokenRes.status}` });
+  if (!token) return back("error", { reason: "Upstox login gave no access token" });
 
   try {
     const { trades: t, holdings: h } = await importUpstox(supabase, auth.user.id, token, "Upstox (connected)");
-    if ("error" in t) return back("error", { reason: t.error });
-    return back("done", { found: String(t.found), added: String(t.added), holdings: "count" in h ? String(h.count) : "failed" });
+    if ("error" in t && "error" in h) return back("error", { reason: `${h.error}; trades: ${t.error}` });
+    return back("done", {
+      found: "found" in t ? String(t.found) : "0",
+      added: "found" in t ? String(t.added) : "0",
+      ...("error" in t ? { treason: t.error } : {}),
+      holdings: "count" in h ? String(h.count) : "failed",
+      ...("error" in h ? { hreason: h.error } : {}),
+    });
   } catch (e) {
     if (e instanceof OtherOwnerError) return back("other-owner");
     return back("error", { reason: (e as Error).message });
