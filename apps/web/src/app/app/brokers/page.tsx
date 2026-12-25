@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
+import GrowwApprove from "@/components/groww-approve";
 import LoginId, { useLoginIds } from "@/components/login-id";
 import BrokerKeys from "@/components/broker-keys";
 import { Card, btnCls, ghostBtnCls } from "@/components/ui";
@@ -59,10 +60,10 @@ const BROKERS: Broker[] = [
   {
     id: "groww",
     name: "Groww",
-    gets: "Current share holdings. Mutual funds: Groww's API has none, so upload Groww's MF transactions Excel report on Mutual fund import.",
+    gets: "Share holdings with the fetch button, and mutual funds from Groww's report file.",
     keys: ["groww"],
     setup: <BrokerKeys broker="groww" bare />,
-    actions: [{ label: "Fetch Groww holdings", href: "/api/groww/sync", note: "Approve the key in the Groww app once a day when asked.", needs: "groww" }],
+    actions: [{ label: "Fetch Groww holdings", href: "/api/groww/sync", note: "Once a day Groww asks you to log in on its own page and approve; the fetch then runs by itself.", needs: "groww" }],
     file: "Groww > Profile > Reports: stock order history (trades), and Mutual Funds transactions Excel (upload on Mutual fund import).",
   },
   {
@@ -81,14 +82,12 @@ const can = (needs: string, saved: Set<string>) => !needs || saved.has(needs);
 
 function resultMessage(id: Id, q: URLSearchParams): string | null {
   const st = q.get(id);
-  if (!st || st === "other-owner") return null;
+  if (!st || st === "other-owner" || st === "approve") return null;
   const reason = q.get("reason") ?? "unknown error";
   if (st === "not-configured") return "Save your API key in step 1 first.";
   if (st === "cancelled") return "Login was cancelled or expired. Please try again.";
   if (st === "error")
-    return id === "groww"
-      ? `Fetch failed (${reason}). If Groww asked for approval, approve the key in the Groww app and try again.`
-      : `Fetch failed (${reason}). Please try again, or use the file import.`;
+    return `Fetch failed (${reason}). Please try again, or use the file import.`;
   if (id === "upstox") {
     const h = q.get("holdings");
     const held =
@@ -98,6 +97,27 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
   }
   if (id === "zerodha") return `Done. ${q.get("holdings") ?? 0} holdings updated, ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`;
   return `Done. ${q.get("holdings") ?? 0} holdings updated (see Portfolio).`;
+}
+
+/** Groww's API has no mutual funds, so they come from its report, picked up on Sync everything. */
+function GrowwFunds() {
+  return (
+    <div className="my-3">
+      <p className="font-medium">Mutual funds</p>
+      <p className="opacity-70">
+        Groww does not send these to other apps. Download <b>Mutual Funds - Order history</b> (full period, Excel) and <b>Mutual Funds - Holdings statement</b>,
+        then import both on Sync everything.
+      </p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <a href="https://groww.in/user/profile/report" target="_blank" rel="noreferrer" className={ghostBtnCls}>
+          1. Open Groww reports ↗
+        </a>
+        <Link href="/app/sync" className={ghostBtnCls}>
+          2. Import on Sync everything
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 const RESOLVED = {
@@ -110,6 +130,7 @@ export default function BrokersPage() {
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<Partial<Record<Id, string>>>({});
   const [conflict, setConflict] = useState<Id | null>(null);
+  const [approve, setApprove] = useState<string | null>(null);
   const logins = useLoginIds();
   const [open, setOpen] = useState<Id | null>(null);
 
@@ -124,7 +145,9 @@ export default function BrokersPage() {
     setMsg(m);
     const other = BROKERS.find((b) => q.get(b.id) === "other-owner")?.id ?? null;
     setConflict(other);
-    if (other || Object.keys(m).length) window.history.replaceState(null, "", window.location.pathname);
+    const needsApproval = q.get("groww") === "approve";
+    if (needsApproval) setApprove(q.get("reason") ?? "no reason given");
+    if (other || needsApproval || Object.keys(m).length) window.history.replaceState(null, "", window.location.pathname);
     void db()
       .from("broker_credentials")
       .select("broker")
@@ -163,6 +186,7 @@ export default function BrokersPage() {
                 }}
               />
             )}
+            {b.id === "groww" && approve && <GrowwApprove reason={approve} />}
             {msg[b.id] && <p className="mt-2 text-sm font-medium">{msg[b.id]}</p>}
             <ol className="mt-3 flex flex-col gap-3 text-sm">
               <li>
@@ -192,6 +216,7 @@ export default function BrokersPage() {
                 </div>
                 {b.actions.length > 0 && usable.length === 0 && <p className="opacity-70">Finish step 1 to see the fetch button.</p>}
                 {usable.length > 0 && <p className="mt-1 text-xs opacity-60">{usable.map((a) => a.note).join(" ")} Running it again is safe: nothing is added twice.</p>}
+                {b.id === "groww" && <GrowwFunds />}
                 {b.id === "upstox" && saved.has("upstox_analytics") && (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-xs underline">Fetch without login, using the Analytics Token (needs a fixed IP)</summary>

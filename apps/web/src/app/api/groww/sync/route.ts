@@ -37,7 +37,12 @@ export async function GET(request: NextRequest) {
   });
   const tokenBody = (await tokenRes.json().catch(() => ({}))) as { token?: string; payload?: { token?: string }; error?: { message?: string } };
   const token = tokenBody.payload?.token ?? tokenBody.token;
-  if (!tokenRes.ok || !token) return back("error", { reason: tokenBody.error?.message ?? `login ${tokenRes.status}` });
+  if (!tokenRes.ok || !token) {
+    const reason = tokenBody.error?.message ?? `login ${tokenRes.status}`;
+    // Groww refuses the key until it is approved for the day. Rate limits and Groww's own outages are not that.
+    const refused = tokenRes.status >= 400 && tokenRes.status < 500 && tokenRes.status !== 429;
+    return back(refused ? "approve" : "error", { reason });
+  }
 
   const r = await fetch("https://api.groww.in/v1/holdings/user", {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "X-API-VERSION": "1.0" },
