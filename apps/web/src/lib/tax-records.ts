@@ -125,7 +125,7 @@ export async function loadSummary(files: RecordFile[]): Promise<(RecordsSummary 
     if (error) fail(error.message);
     let wb;
     try {
-      wb = XLSX.read(new Uint8Array(await data.arrayBuffer()), { type: "array", sheets: ["FY_Summary", "Missing_aur_Jaanch"] });
+      wb = XLSX.read(new Uint8Array(await data.arrayBuffer()), { type: "array", sheets: ["FY_Summary", "Missing_aur_Jaanch", "Documents"] });
     } catch {
       continue; // not a readable workbook (for example password protected)
     }
@@ -133,8 +133,26 @@ export async function loadSummary(files: RecordFile[]): Promise<(RecordsSummary 
       const sheet = wb.Sheets[name];
       return sheet ? XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, raw: true, defval: null }) : [];
     };
-    const summary = parseRecordsWorkbook(rows("FY_Summary"), rows("Missing_aur_Jaanch"));
+    const summary = parseRecordsWorkbook(rows("FY_Summary"), rows("Missing_aur_Jaanch"), rows("Documents"));
     if (Object.keys(summary.figures).length) return { ...summary, source: f };
   }
   return null;
+}
+
+export interface SyncKey {
+  id: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+}
+
+/** Auto sync keys of the signed-in user (migration 0020). Empty while that migration has not run. */
+export async function listSyncKeys(): Promise<SyncKey[]> {
+  const { data, error } = await db().from("record_sync_keys").select("id,created_at,expires_at,last_used_at").order("created_at");
+  return error ? [] : (data as SyncKey[]).filter((k) => !k.expires_at || new Date(k.expires_at) > new Date());
+}
+
+export async function turnOffSync() {
+  const { error } = await db().from("record_sync_keys").delete().eq("user_id", await userId());
+  if (error) fail(error.message);
 }
