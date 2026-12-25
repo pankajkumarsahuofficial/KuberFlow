@@ -1,6 +1,6 @@
 "use client";
 
-import { broughtForwardFor, isElssName, PLAN_KEYS, type PlanFigures, type PlanKey, type OtherFund, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds } from "@kuberflow/core";
+import { broughtForwardFor, isElssName, PLAN_KEYS, type PlanFigures, type PlanKey, type OtherFund, computeFno, computeGains, fromPaise, payslipMonths, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { loadLoans } from "@/lib/loans";
 import { db, userId, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns, otherFundKinds } from "@/lib/db";
@@ -25,6 +25,8 @@ export interface TaxData {
   input: TaxInput;
   /** Payslip months found in this year. */
   months: number;
+  /** The same payslips, oldest first, in rupees. */
+  payslips: { month: string; gross: number; tds: number }[];
   salaryActual: number;
   pf: number;
   tdsPaid: number;
@@ -86,13 +88,21 @@ const optional = <T,>(r: { data: T[] | null; error: { message: string } | null }
   return r.data ?? [];
 };
 
+/** True once salary came from e-Kosh: government pay for March is paid in April and taxed in the next year. */
+async function paidNextMonth(): Promise<boolean> {
+  const { data, error } = await db().from("imports").select("id").eq("source", "portal_ekosh").limit(1);
+  if (error) throw new Error(error.message);
+  return data.length > 0;
+}
+
 const FY_RANGE = (fy: string) => [`${fy.slice(0, 4)}-04-01`, `${Number(fy.slice(0, 4)) + 1}-03-31`] as const;
 
 /** Builds this year's tax input from payslips, trades, dividends, interest entries and deductions. */
 export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxData> {
   const [from, to] = FY_RANGE(fy);
+  const [firstPay, lastPay] = payslipMonths(fy, await paidNextMonth());
   const [slips, divs, deds, trades, cats, txns, exact, loans, lossRes, f16Res, payRes] = await Promise.all([
-    db().from("payslips").select("*").gte("month", from).lte("month", to),
+    db().from("payslips").select("*").gte("month", firstPay).lte("month", lastPay).order("month"),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
     db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).not("section", "like", "PLAN%").order("created_at"),
     listTrades(),
@@ -225,6 +235,11 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       broughtForward: bf.total,
     },
     months,
+    payslips: (slips.data ?? []).map((p) => ({
+      month: String(p.month).slice(0, 7),
+      gross: fromPaise(["basic_paise", "hra_paise", "special_allowance_paise", "other_earnings_paise"].reduce((n, k) => n + Number(p[k] ?? 0), 0)),
+      tds: fromPaise(Number(p.tds_paise ?? 0)),
+    })),
     salaryActual,
     pf,
     tdsPaid: useF16 ? f16sum("tds_paise") : sum("tds_paise"),
@@ -291,7 +306,7 @@ export async function savePlan(fy: string, key: PlanKey, rupees: number | null):
 export async function lastYearSalary(fy: string): Promise<number> {
   const y = Number(fy.slice(0, 4)) - 1;
   const prev = fyOf(`${y}-06-01`);
-  const [from, to] = FY_RANGE(prev);
+  const [from, to] = payslipMonths(prev, await paidNextMonth());
   const [f, p] = await Promise.all([
     db().from("form16").select("gross_salary_paise").eq("fy", prev),
     db().from("payslips").select("basic_paise,hra_paise,special_allowance_paise,other_earnings_paise").gte("month", from).lte("month", to),

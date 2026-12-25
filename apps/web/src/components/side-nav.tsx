@@ -67,10 +67,13 @@ const ADMIN_GROUP: [string, [string, string][]] = [
   "Admin",
   [["/app/admin", "Admin CRM"]],
 ];
-/** Tax documents by year. Only shown to logins that may use it (see migration 0021). */
-const RECORDS: [string, string] = ["/app/records", "Tax records"];
+/** Tax documents by year, and what came from the government portals. Only shown to logins that may use it (see migration 0021). */
+const RECORDS: [string, string][] = [
+  ["/app/records", "Tax records"],
+  ["/app/portals", "Portal data"],
+];
 const RECORDS_GROUPS = GROUPS.map(([t, items]): [string, [string, string][]] =>
-  t === "Tax" ? [t, [items[0]!, RECORDS, ...items.slice(1)]] : [t, items],
+  t === "Tax" ? [t, [items[0]!, ...RECORDS, ...items.slice(1)]] : [t, items],
 );
 function useGroups(admin: boolean | null) {
   const groups = useCanUseRecords() ? RECORDS_GROUPS : GROUPS;
