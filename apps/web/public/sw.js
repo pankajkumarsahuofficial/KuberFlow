@@ -1,7 +1,7 @@
 /*
- * Kuberflow service worker. Two jobs only:
+ * KuberFloww service worker. Two jobs only:
  *  1. show a friendly page when the phone is offline;
- *  2. receive files shared to Kuberflow from other apps (Gmail, WhatsApp, Files) and hold them on
+ *  2. receive files shared to KuberFloww from other apps (Gmail, WhatsApp, Files) and hold them on
  *     this device until the Sync page picks them up.
  * App pages and financial data are never cached here.
  */

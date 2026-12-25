@@ -44,7 +44,7 @@ function yearList(files: RecordFile[]) {
   return [...years].sort().reverse();
 }
 
-/** Where each missing document comes from. Kuberflow only opens the site's own page and never asks for its password or OTP. */
+/** Where each missing document comes from. KuberFloww only opens the site's own page and never asks for its password or OTP. */
 const SOURCES: { id: RecordKind["source"]; name: string; how: string; href?: string }[] = [
   {
     id: "incometax",
@@ -399,7 +399,7 @@ export default function RecordsPage() {
         <Card title="Still missing: where to log in">
           <p className="text-sm opacity-80">
             Open the official site, log in there and download the file, then add it above. You can save your login ID here;
-            Kuberflow never asks for or saves these passwords or OTPs. Broker trades are synced on{" "}
+            KuberFloww never asks for or saves these passwords or OTPs. Broker trades are synced on{" "}
             <Link href="/app/sync" className="underline">
               Sync everything
             </Link>

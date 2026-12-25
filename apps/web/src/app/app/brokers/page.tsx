@@ -70,7 +70,7 @@ const BROKERS: Broker[] = [
   {
     id: "kotak",
     name: "Kotak Neo",
-    gets: "Kotak's API needs your MPIN or TOTP, which Kuberflow never asks for, so use the file import.",
+    gets: "Kotak's API needs your MPIN or TOTP, which KuberFloww never asks for, so use the file import.",
     keys: [],
     setup: null,
     actions: [],
@@ -143,7 +143,7 @@ export default function BrokersPage() {
       <h1 className="text-2xl font-semibold">Brokers</h1>
       <p className="text-sm opacity-80">
         Most brokers work the same way: <b>1.</b> set it up once, <b>2.</b> fetch your data, <b>3.</b> import a file for anything the broker
-        does not send. Your login always happens on the broker&apos;s own page. Kuberflow never asks for your broker password, PIN or TOTP, and
+        does not send. Your login always happens on the broker&apos;s own page. KuberFloww never asks for your broker password, PIN or TOTP, and
         never places orders.
       </p>
       {BROKERS.map((b) => {

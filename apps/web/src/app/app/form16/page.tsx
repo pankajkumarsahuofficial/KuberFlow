@@ -127,7 +127,7 @@ export default function Form16Page() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Form 16 import</h1>
       <p className="text-sm opacity-70">
-        Upload the Form 16 PDF from your employer. Kuberflow reads gross salary, exemptions, professional tax and TDS. Once a Form 16 is saved for a
+        Upload the Form 16 PDF from your employer. KuberFloww reads gross salary, exemptions, professional tax and TDS. Once a Form 16 is saved for a
         year, <Link href="/app/tax" className="underline">My tax</Link> and <Link href="/app/itr" className="underline">ITR</Link> use it in place of
         your payslips. If you changed jobs, add one Form 16 per employer.
       </p>

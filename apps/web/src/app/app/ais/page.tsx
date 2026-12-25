@@ -75,7 +75,7 @@ export default function AisPage() {
       <h1 className="text-2xl font-semibold">AIS check</h1>
       <p className="text-sm opacity-70">
         Your Annual Information Statement (AIS) shows what employers, banks, brokers and companies reported to the Income Tax Department. Upload
-        the AIS PDF and Kuberflow compares it with your figures, so you can fix gaps before filing your ITR.
+        the AIS PDF and KuberFloww compares it with your figures, so you can fix gaps before filing your ITR.
       </p>
       <Card title="How to get the AIS PDF">
         <ol className="list-decimal pl-5 text-sm opacity-80">
@@ -110,13 +110,13 @@ export default function AisPage() {
       </Card>
 
       {ais && (
-        <Card title={`AIS vs Kuberflow${ais.fy ? ` (FY ${ais.fy})` : ""}`}>
+        <Card title={`AIS vs KuberFloww${ais.fy ? ` (FY ${ais.fy})` : ""}`}>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs opacity-60">
                 <th className="py-1">Item</th>
                 <th className="text-right">In AIS</th>
-                <th className="text-right">In Kuberflow</th>
+                <th className="text-right">In KuberFloww</th>
                 <th />
               </tr>
             </thead>

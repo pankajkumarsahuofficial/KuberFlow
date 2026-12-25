@@ -322,7 +322,7 @@ export async function lastYearSalary(fy: string): Promise<number> {
 
 export interface PlanBase {
   data: TaxData;
-  /** Full-year figures KuberFlow works out by itself. */
+  /** Full-year figures KuberFloww works out by itself. */
   auto: TaxInput;
   plan: PlanFigures;
   /** True when `auto.salary` is last year's, because this year has no payslip or Form 16. */

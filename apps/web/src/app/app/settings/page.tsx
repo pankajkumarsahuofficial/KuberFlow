@@ -74,7 +74,7 @@ export default function SettingsPage() {
       );
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `kuberflow-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `kuberfloww-data-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {

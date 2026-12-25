@@ -3,7 +3,7 @@ import HashOpener from "@/components/hash-opener";
 import { Card } from "@/components/ui";
 import { GUIDE_GROUPS, REPORTS } from "@/lib/guide";
 
-export const metadata = { title: "Guide · Kuberflow" };
+export const metadata = { title: "Guide · KuberFloww" };
 
 const START = [
   ["Add your accounts", "Bank accounts, cash and credit cards with today's balance.", "/app/accounts"],
@@ -20,7 +20,7 @@ export default function HelpPage() {
       <HashOpener />
       <div>
         <h1 className="text-2xl font-semibold">Guide</h1>
-        <p className="text-sm opacity-70">How Kuberflow works, what each page does, and where to download each report.</p>
+        <p className="text-sm opacity-70">How KuberFloww works, what each page does, and where to download each report.</p>
         <nav className="mt-2 flex flex-wrap gap-3 text-sm">
           <a href="#start" className="underline">
             Getting started
@@ -103,7 +103,7 @@ export default function HelpPage() {
       <section id="privacy" className="scroll-mt-4">
         <Card title="Your data">
           <ul className="list-disc pl-5 text-sm">
-            <li>Kuberflow never asks for your bank, broker or income tax passwords. Broker logins happen on the broker&apos;s own page.</li>
+            <li>KuberFloww never asks for your bank, broker or income tax passwords. Broker logins happen on the broker&apos;s own page.</li>
             <li>Only you can see your data. Download or delete it any time from Settings.</li>
             <li>
               Read the full <Link href="/privacy" className="underline">privacy policy</Link>.

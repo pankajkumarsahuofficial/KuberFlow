@@ -44,7 +44,7 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
     <Wrap bare={bare} title={"Upstox Analytics Token (read-only, valid 1 year)"}>
       <p className="text-sm opacity-80">
         Only useful if your internet connection has a fixed (static) IP: Upstox refuses this token from any IP not saved in your Upstox developer app. With it
-        Kuberflow can read your holdings and trades without a login each time. It cannot place orders.
+        KuberFloww can read your holdings and trades without a login each time. It cannot place orders.
       </p>
       <ol className="mt-2 list-decimal pl-5 text-sm opacity-80">
         <li>

@@ -129,7 +129,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "rebalance",
         href: "/app/rebalance",
         title: "Rebalance plan",
-        what: "A checklist of rebalancing tips (for example from PowerUp Money) that you carry out yourself in Groww. Kuberflow never places orders.",
+        what: "A checklist of rebalancing tips (for example from PowerUp Money) that you carry out yourself in Groww. KuberFloww never places orders.",
         steps: [
           "Add each tip: Buy, Sell, Switch, Start SIP or Stop SIP, with the fund and amount. Or upload many at once.",
           "Tap Copy fund name, open Groww, search the fund and place the order there.",
@@ -241,7 +241,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "support",
         href: "/app/support",
         title: "Help & feedback",
-        what: "Raise a complaint or share feedback with the Kuberflow team, follow the replies, and rate the help you got. Only you and the support team see it.",
+        what: "Raise a complaint or share feedback with the KuberFloww team, follow the replies, and rate the help you got. Only you and the support team see it.",
         steps: [
           "Pick Complaint or Feedback, choose a topic, write what happened and tap Send. You get a ticket number.",
           "Open the ticket under My tickets to read replies and answer them.",

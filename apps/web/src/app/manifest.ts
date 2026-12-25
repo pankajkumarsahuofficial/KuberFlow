@@ -5,8 +5,8 @@ const shortcutIcon = [{ src: "/icon-192.png", sizes: "192x192", type: "image/png
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/app",
-    name: "Kuberflow",
-    short_name: "Kuberflow",
+    name: "KuberFloww",
+    short_name: "KuberFloww",
     description: "Salary, expenses, portfolio and trading tax, all in one place.",
     lang: "en-IN",
     start_url: "/app",

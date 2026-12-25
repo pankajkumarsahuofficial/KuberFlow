@@ -149,7 +149,7 @@ export function OwnerConflict({ source, onResolved }: { source: string; onResolv
           )}
           {asking === "mine" && (
             <div className="mt-2 rounded-lg border border-amber-600/60 p-3">
-              <p>Kuberflow could not read a name to check this. Are both accounts in your own name? If not, two people&apos;s figures will be mixed in your tax.</p>
+              <p>KuberFloww could not read a name to check this. Are both accounts in your own name? If not, two people&apos;s figures will be mixed in your tax.</p>
               <div className="mt-2 flex gap-2">
                 <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => void act("mine")}>
                   Yes, both are in my name

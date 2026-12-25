@@ -3,7 +3,7 @@
 /**
  * Device lock helpers. Both the PIN and the fingerprint/face unlock live only on this device,
  * per signed-in account. Fingerprint/face uses the phone's own screen lock through WebAuthn
- * (the same system as passkeys); Kuberflow never sees the fingerprint or face data.
+ * (the same system as passkeys); KuberFloww never sees the fingerprint or face data.
  */
 export const pinKey = (userId: string) => `kuberflow.pin.${userId}`;
 export const bioKey = (userId: string) => `kuberflow.bio.${userId}`;
@@ -52,8 +52,8 @@ export async function enableBiometric(userId: string, email: string): Promise<vo
   const cred = (await navigator.credentials.create({
     publicKey: {
       challenge: random(32),
-      rp: { name: "Kuberflow", id: window.location.hostname },
-      user: { id: new TextEncoder().encode(userId), name: email || "Kuberflow user", displayName: email || "Kuberflow user" },
+      rp: { name: "KuberFloww", id: window.location.hostname },
+      user: { id: new TextEncoder().encode(userId), name: email || "KuberFloww user", displayName: email || "KuberFloww user" },
       pubKeyCredParams: [
         { type: "public-key", alg: -7 },
         { type: "public-key", alg: -257 },

@@ -1,9 +1,9 @@
-# Kuberflow
+# KuberFloww
 
 Personal finance + trading tax app for salaried investors and traders in India.
 Web app (installable on phone as a PWA) and an Android app that shows it full screen. iPhone app comes later.
 
-Plan: Kuberflow product plan doc (project thread). Current phase: **Phase 0, setup**.
+Plan: KuberFloww product plan doc (project thread). Current phase: **Phase 0, setup**.
 
 ## What is in here
 

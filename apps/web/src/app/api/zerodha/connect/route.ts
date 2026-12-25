@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ZERODHA_STATE_COOKIE, zerodhaConfig } from "@/lib/zerodha";
 
-/** Sends the user to Zerodha's own Kite login page. Kuberflow never sees the Zerodha password, PIN or TOTP. */
+/** Sends the user to Zerodha's own Kite login page. KuberFloww never sees the Zerodha password, PIN or TOTP. */
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const supabase = await createClient();

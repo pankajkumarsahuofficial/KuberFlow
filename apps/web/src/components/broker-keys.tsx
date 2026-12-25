@@ -14,7 +14,7 @@ const BROKERS: Record<
     name: "Upstox",
     appsUrl: "https://account.upstox.com/developer/apps",
     appsLabel: "account.upstox.com/developer/apps",
-    steps: ["Create a new app (any name, for example Kuberflow). It is free."],
+    steps: ["Create a new app (any name, for example KuberFloww). It is free."],
     note: "Upstox lets a personal app fetch only its owner's account, so each person saves their own.",
     redirect: true,
     action: "Connect Upstox",

@@ -138,7 +138,7 @@ export default function HarvestPanel({
             <b>
               {incomplete.length} of your holdings {incomplete.length > 1 ? "are" : "is"} left out below
             </b>
-            , because their full purchase history is not in KuberFlow. Without the oldest purchases a profit can look like a loss. Tap to see them.
+            , because their full purchase history is not in KuberFloww. Without the oldest purchases a profit can look like a loss. Tap to see them.
           </summary>
           <ul className="mt-2 flex flex-col gap-1">
             {incomplete.map((h) => (

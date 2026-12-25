@@ -12,7 +12,7 @@ export default function Home() {
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <img src="/icon.svg" alt="" className="h-10 w-10" />
-          <span className="text-xl font-semibold">Kuberflow</span>
+          <span className="text-xl font-semibold">KuberFloww</span>
         </div>
         <h1 className="text-4xl font-semibold leading-tight">
           Salary, portfolio and trading tax, all in one place.
@@ -39,7 +39,7 @@ export default function Home() {
         ))}
       </section>
       <p className="text-xs opacity-60">
-        Kuberflow is a tracking and calculation tool only. It does not give investment or tax advice. Please
+        KuberFloww is a tracking and calculation tool only. It does not give investment or tax advice. Please
         confirm with a CA before filing your return.
       </p>
       <footer className="mt-10 text-center text-xs opacity-60">

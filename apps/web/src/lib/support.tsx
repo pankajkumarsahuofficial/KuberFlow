@@ -156,7 +156,7 @@ export function Thread({
               {m.internal
                 ? "Internal note"
                 : m.from_admin
-                  ? "Kuberflow support"
+                  ? "KuberFloww support"
                   : "Customer"}{" "}
               · {when(m.created_at)}
             </div>

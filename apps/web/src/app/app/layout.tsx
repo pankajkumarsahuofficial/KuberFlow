@@ -38,7 +38,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <header className="print:hidden flex items-center justify-between gap-4 border-b border-black/10 px-4 py-3 dark:border-white/10">
           <Link href="/app" className="flex items-center gap-2 font-semibold">
             <img src="/icon.svg" alt="" className="h-7 w-7" />
-            Kuberflow
+            KuberFloww
           </Link>
           <div className="flex items-center gap-4">
             <Suspense fallback={null}>

@@ -19,7 +19,7 @@ async function bhavFile(): Promise<{ text: string; file: string }> {
     const res = await fetch(`https://nsearchives.nseindia.com/products/content/${file}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; Kuberflow/1.0)", Accept: "text/csv,*/*" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; KuberFloww/1.0)", Accept: "text/csv,*/*" },
     });
     lastStatus = res.status;
     if (!res.ok) continue;

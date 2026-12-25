@@ -224,7 +224,7 @@ export default function AssetsPage() {
           </div>
         </form>
         <p className="mt-2 text-xs opacity-60">
-          For an FD, add the rate and start date and leave Current value empty: Kuberflow estimates the interest (compounded every quarter). For
+          For an FD, add the rate and start date and leave Current value empty: KuberFloww estimates the interest (compounded every quarter). For
           gold and silver, enter grams and today&apos;s price per gram. For an SGB or listed bond, add its NSE symbol and the price comes from the
           latest NSE close (2.5% SGB interest is paid to your bank, so add it as income). For PPF, EPF, NPS and property, update the value now
           and then; put a home loan on the Loans page so net worth subtracts it.

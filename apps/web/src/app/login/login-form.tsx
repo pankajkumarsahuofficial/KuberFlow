@@ -101,7 +101,7 @@ export default function LoginForm() {
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
         <span>
-          I understand that Kuberflow will keep my financial data only for tracking and tax calculation. I can
+          I understand that KuberFloww will keep my financial data only for tracking and tax calculation. I can
           download or delete my data at any time.
         </span>
       </label>

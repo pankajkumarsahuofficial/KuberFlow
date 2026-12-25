@@ -121,7 +121,7 @@ export default function FullHistory({ trades, onAdded }: { trades: TradeRec[]; o
       {found.length > 0 && (
         <>
           <p className="mb-2 text-sm opacity-80">
-            The order histories on the Tax records page show these trades, but they are not saved in Kuberflow. Each fund below was checked: with these added, its units equal the
+            The order histories on the Tax records page show these trades, but they are not saved in KuberFloww. Each fund below was checked: with these added, its units equal the
             units on your MF Central statement.
           </p>
           <details>
