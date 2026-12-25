@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { fyOf, today } from "@/lib/db";
-import { useIsAdmin } from "@/lib/support";
+import { useCanUseRecords } from "@/lib/support";
 import {
   deleteRecord,
   expandPicked,
@@ -106,7 +106,7 @@ function FileRow({ f, onDelete, busy }: { f: RecordFile; onDelete: (f: RecordFil
 }
 
 export default function RecordsPage() {
-  const admin = useIsAdmin();
+  const allowed = useCanUseRecords();
   const [files, setFiles] = useState<RecordFile[] | null>(null);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof loadSummary>>>(null);
   const [syncKeys, setSyncKeys] = useState<SyncKey[]>([]);
@@ -123,11 +123,11 @@ export default function RecordsPage() {
   }, []);
 
   useEffect(() => {
-    if (!admin) return;
+    if (!allowed) return;
     void (async () => {
       await load();
     })().catch((e) => setError((e as Error).message));
-  }, [admin, load]);
+  }, [allowed, load]);
 
   async function save(items: { fy: string; file: PickedFile }[]) {
     const failed: string[] = [];
@@ -187,8 +187,8 @@ export default function RecordsPage() {
     });
   };
 
-  if (admin === null) return <p className="text-sm opacity-60">Loading…</p>;
-  if (!admin) return <p className="text-sm opacity-80">Tax records is not available for this login yet.</p>;
+  if (allowed === null) return <p className="text-sm opacity-60">Loading…</p>;
+  if (!allowed) return <p className="text-sm opacity-80">Tax records is not available for this login yet.</p>;
 
   const busy = progress !== null;
   const years = yearList(files ?? []);
