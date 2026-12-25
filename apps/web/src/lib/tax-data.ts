@@ -1,9 +1,9 @@
 "use client";
 
-import { broughtForwardFor, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds } from "@kuberflow/core";
+import { broughtForwardFor, isElssName, PLAN_KEYS, type PlanFigures, type PlanKey, type OtherFund, computeFno, computeGains, fromPaise, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds } from "@kuberflow/core";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { loadLoans } from "@/lib/loans";
-import { db, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns, otherFundKinds } from "@/lib/db";
+import { db, userId, fyOf, isDebtMf, isEquityLike, listCategories, listTrades, listTxns, otherFundKinds } from "@/lib/db";
 
 export const SECTIONS = [
   ["80C", "80C (PPF, ELSS, LIC, tuition fee, home loan principal)"],
@@ -31,8 +31,11 @@ export interface TaxData {
   dividends: number;
   interest: number;
   deductions: Deduction[];
-  /** Open equity lots (all years), keyed by ISIN or symbol, for harvesting. */
+  /** Open lots (all years) of everything but debt funds, keyed by ISIN or symbol, for harvesting. */
   lots: OpenLot[];
+  /** Holding keys of gold, silver and overseas funds and bonds, which have their own holding period and rates. */
+  kindOf: (key: string) => OtherFund | null;
+  isElss: (key: string) => boolean;
   names: Map<string, string>;
   /** This year's equity sales, for Schedule CG / 112A. */
   realised: RealisedGain[];
@@ -91,7 +94,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const [slips, divs, deds, trades, cats, txns, exact, loans, lossRes, f16Res, payRes] = await Promise.all([
     db().from("payslips").select("*").gte("month", from).lte("month", to),
     db().from("dividends").select("symbol,pay_date,gross_paise,tds_paise").order("pay_date").gte("pay_date", from).lte("pay_date", to),
-    db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).order("created_at"),
+    db().from("tax_deductions").select("id,section,description,amount_paise").eq("tax_year", fy).not("section", "like", "PLAN%").order("created_at"),
     listTrades(),
     listCategories(),
     listTxns(from, to),
@@ -145,6 +148,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
       if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
       return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
     });
+  const elss = new Set(trades.filter((t) => t.segment === "MF" && isElssName(t.symbol)).map((t) => t.isin || t.symbol));
   const gains = computeGains(eq);
   const otherKind = otherFundKinds(trades);
   const split = splitOtherFunds(gains.realised, otherKind);
@@ -227,7 +231,9 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     dividends,
     interest,
     deductions: dl,
-    lots: gains.open.filter((l) => !otherKind(l.symbol)),
+    lots: gains.open,
+    kindOf: otherKind,
+    isElss: (k) => elss.has(k),
     names,
     realised: fyReal,
     otherRealised: otherReal,
@@ -246,6 +252,76 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     receipts,
     exemptAllowances: useF16 ? f16sum("exempt_allowances_paise") : 0,
     professionalTax: deductions.professionalTax ?? 0,
-    unmatched: gains.unmatchedSells.filter((u) => fyOf(u.date) === fy).length,
+    unmatched: gains.unmatchedSells.filter((u) => u.qty > 0.001 && fyOf(u.date) === fy).length,
+  };
+}
+
+/** Full-year estimates typed on the Tax plan page. Kept with the year's deductions, as rows of their own. */
+export async function loadPlan(fy: string): Promise<PlanFigures> {
+  const { data, error } = await db().from("tax_deductions").select("section,amount_paise").eq("tax_year", fy).like("section", "PLAN%").order("created_at");
+  if (error) throw new Error(error.message);
+  const out: PlanFigures = {};
+  for (const r of data ?? []) {
+    const k = PLAN_KEYS.find((x) => `PLAN:${x}` === r.section);
+    if (k) out[k] = fromPaise(Number(r.amount_paise));
+  }
+  return out;
+}
+
+/** Saves one estimate; null goes back to the automatic figure. The new row is written before the old one is removed. */
+export async function savePlan(fy: string, key: PlanKey, rupees: number | null): Promise<void> {
+  const section = `PLAN:${key}`;
+  let keep: string | null = null;
+  if (rupees !== null) {
+    const { data, error } = await db()
+      .from("tax_deductions")
+      .insert({ user_id: await userId(), tax_year: fy, section, description: "Tax plan estimate", amount_paise: Math.round(rupees * 100) })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    keep = data.id as string;
+  }
+  let q = db().from("tax_deductions").delete().eq("tax_year", fy).eq("section", section);
+  if (keep) q = q.neq("id", keep);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
+}
+
+/** Last year's gross salary (Form 16, else payslips), used only while this year has no salary at all. */
+export async function lastYearSalary(fy: string): Promise<number> {
+  const y = Number(fy.slice(0, 4)) - 1;
+  const prev = fyOf(`${y}-06-01`);
+  const [from, to] = FY_RANGE(prev);
+  const [f, p] = await Promise.all([
+    db().from("form16").select("gross_salary_paise").eq("fy", prev),
+    db().from("payslips").select("basic_paise,hra_paise,special_allowance_paise,other_earnings_paise").gte("month", from).lte("month", to),
+  ]);
+  const f16 = optional(f as { data: { gross_salary_paise: number }[] | null; error: { message: string } | null });
+  if (f16.length) return fromPaise(f16.reduce((n, r) => n + Number(r.gross_salary_paise), 0));
+  if (p.error) throw new Error(p.error.message);
+  return fromPaise((p.data ?? []).reduce((n, r) => n + Object.values(r).reduce((a: number, v) => a + Number(v ?? 0), 0), 0));
+}
+
+export interface PlanBase {
+  data: TaxData;
+  /** Full-year figures KuberFlow works out by itself. */
+  auto: TaxInput;
+  plan: PlanFigures;
+  /** True when `auto.salary` is last year's, because this year has no payslip or Form 16. */
+  salaryFromLastYear: boolean;
+  /** TDS found so far: salary and dividends. */
+  tds: number;
+}
+
+/** Everything the Tax plan and Save tax pages start from. */
+export async function loadPlanBase(fy: string): Promise<PlanBase> {
+  const [data, plan] = await Promise.all([loadTaxData(fy, true), loadPlan(fy)]);
+  const last = data.salarySource === "none" ? await lastYearSalary(fy) : 0;
+  return {
+    data,
+    plan,
+    auto: { ...data.input, salary: last > 0 ? last : data.input.salary },
+    salaryFromLastYear: last > 0,
+    tds: Math.round(data.tdsPaid + data.dividendRows.reduce((n, d) => n + d.tds, 0)),
   };
 }

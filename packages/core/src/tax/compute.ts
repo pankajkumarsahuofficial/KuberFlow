@@ -32,6 +32,8 @@ export interface TaxInput {
   stcgOther?: number;
   /** Net long-term gain on gold, silver and overseas funds (section 112): 12.5%, no exemption. */
   ltcgOther?: number;
+  /** Employer's NPS contribution, already inside gross salary. Deducted in both regimes (80CCD(2), now section 124). */
+  employerNps?: number;
   /** Old regime only. Ignored under the new regime. */
   deductions?: OldRegimeDeductions;
   /** Unabsorbed losses from earlier years (positive numbers), as shown in last year's ITR Schedule CFL. */
@@ -68,6 +70,8 @@ export interface TaxResult {
   ltcgTaxable: number;
   ltcgOtherTaxable: number;
   totalIncome: number;
+  /** Income tested against the 87A limit: all gains count, also the tax-free part of the long-term gain. */
+  rebateIncome: number;
   slabTax: number;
   stcgTax: number;
   ltcgTax: number;
@@ -105,8 +109,7 @@ function surchargeRate(totalIncome: number, bands: Array<[number, number]>): num
 
 /**
  * v1 tax engine: resident individual below 60.
- * Not handled yet: surcharge marginal relief,
- * 80CCD(2) employer NPS.
+ * Not handled yet: surcharge marginal relief.
  */
 export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   const rules = RULES[regime];
@@ -198,6 +201,7 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   carryForward.ltcl += left - used.ltcl;
   carryForward.capital = carryForward.stcl + carryForward.ltcl;
 
+  salary = pos(salary - pos(input.employerNps ?? 0));
   let slabIncome = salary + pos(other) + fno + intraday + stOther + pos(input.housePropertyIncome ?? 0);
 
   // 5. Old regime Chapter VI-A deductions (not against special-rate gains).
@@ -233,22 +237,22 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   const ltcgTax = ltcgTaxable * EQUITY_GAINS.ltcgRate;
   const ltOtherTax = ltOtherTaxable * OTHER_LTCG_RATE;
 
-  // 8. Section 87A rebate.
-  //    New regime: only against slab-rate tax, with marginal relief just above 12L.
+  // 8. Section 87A rebate (section 156 of the 2025 Act). The limit is tested on the whole total income: gains
+  //    count, and so does the first 1.25 lakh of long-term gain (it is taxed at nil, not left out of income).
+  //    New regime: only against slab-rate tax. Just above 12L the whole tax cannot exceed the income above 12L,
+  //    but this relief too is limited to the slab-rate tax.
   //    Old regime: against slab tax, STCG tax and section 112 LTCG tax, not 112A.
   let rebate = 0;
+  const rebateIncome = slabIncome + stcg + ltcg + ltOther;
   if (regime === "new") {
-    const incomeForRebate = slabIncome + stcgTaxable + ltcgTaxable + ltOtherTaxable;
-    if (incomeForRebate <= rules.rebateIncomeLimit) {
+    if (rebateIncome <= rules.rebateIncomeLimit) {
       rebate = Math.min(sTax, rules.rebateMax);
     } else {
-      const excess = incomeForRebate - rules.rebateIncomeLimit;
-      if (sTax > excess) {
-        rebate = sTax - excess;
-        notes.push("87A marginal relief applied");
-      }
+      const excess = rebateIncome - rules.rebateIncomeLimit;
+      rebate = Math.min(sTax, pos(sTax + stcgTax + ltcgTax + ltOtherTax - excess));
+      if (rebate > 0) notes.push("87A marginal relief applied");
     }
-  } else if (slabIncome + stcgTaxable + ltcgTaxable + ltOtherTaxable <= rules.rebateIncomeLimit) {
+  } else if (rebateIncome <= rules.rebateIncomeLimit) {
     rebate = Math.min(sTax + stcgTax + ltOtherTax, rules.rebateMax);
   }
 
@@ -270,6 +274,7 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
     ltcgTaxable: round(ltcgTaxable),
     ltcgOtherTaxable: round(ltOtherTaxable),
     totalIncome: round(totalIncome),
+    rebateIncome: round(rebateIncome),
     slabTax: round(sTax),
     stcgTax: round(stcgTax),
     ltcgTax: round(ltcgTax),

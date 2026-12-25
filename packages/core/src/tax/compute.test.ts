@@ -42,6 +42,29 @@ describe("new regime, tax year 2026-27", () => {
   });
 });
 
+describe("87A limit counts capital gains", () => {
+  it("the tax-free part of LTCG still counts towards 12 lakh", () => {
+    // 11.25L slab + 1L LTCG (nil tax) = 12.25L. Slab tax 52,500, relief limits it to the 25,000 above 12L.
+    const r = computeTax({ salary: 1_200_000, ltcgEquity: 100_000 }, "new");
+    expect(r.rebateIncome).toBe(1_225_000);
+    expect(r.totalTax).toBe(26_000);
+    // 74,999 of gain fits under 12L and stays tax free.
+    expect(computeTax({ salary: 1_200_000, ltcgEquity: 75_000 }, "new").totalTax).toBe(0);
+  });
+
+  it("marginal relief looks at the whole tax and is limited to slab tax", () => {
+    // Taxmann problem 228-P2: 6.6L at slab rates (13,000) + 6.5L STCG (1,30,000); 1.1L above the limit.
+    const r = computeTax({ salary: 735_000, stcgEquity: 650_000 }, "new");
+    expect(r.rebateIncome).toBe(1_310_000);
+    expect(r.rebate).toBe(13_000);
+  });
+
+  it("employer NPS is deducted in both regimes", () => {
+    expect(computeTax({ salary: 1_400_000, employerNps: 125_000 }, "new").totalTax).toBe(0);
+    expect(computeTax({ salary: 1_000_000, employerNps: 100_000 }, "old").slabIncome).toBe(850_000);
+  });
+});
+
 describe("old regime", () => {
   it("salary 10L with 80C and 80D", () => {
     const r = computeTax({ salary: 1_000_000, deductions: { sec80C: 200_000, sec80D: 25_000 } }, "old");

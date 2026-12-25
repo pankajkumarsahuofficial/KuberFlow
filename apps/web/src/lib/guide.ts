@@ -163,6 +163,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         steps: ["Upload the PDF from your employer, check the figures and save. Add one per employer if you changed jobs."],
       },
       {
+        id: "tax-plan",
+        href: "/app/tax-plan",
+        title: "Tax plan",
+        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, and which holdings to sell to save tax.",
+        steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves."],
+      },
+      {
         id: "tax",
         href: "/app/tax",
         title: "My tax",
@@ -180,7 +187,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "harvest",
         href: "/app/harvest",
         title: "Save tax",
-        what: "Tax loss harvesting: which shares in loss to sell before 31 March to cut tax, and which long-term gains to book within the ₹1.25 lakh tax-free limit.",
+        what: "Tax loss harvesting: which holdings in loss to sell before 31 March to cut tax, and which long-term gains to book without tax. The same list is on Tax plan.",
         steps: ["Check prices (filled in automatically), then see the suggestions and the tax saved."],
       },
       {
