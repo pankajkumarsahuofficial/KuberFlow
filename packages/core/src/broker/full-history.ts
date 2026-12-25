@@ -128,8 +128,10 @@ export function parseStockOrders(rows: string[][], held: { isin: string; qty: nu
   const h = rows.findIndex((r) => r.some((c) => /^isin$/i.test(c.trim())) && r.some((c) => /^execution date/i.test(c.trim())));
   if (h < 0) return [];
   const at = (re: RegExp) => rows[h]!.findIndex((c) => re.test(c.trim()));
-  const c = { symbol: at(/^symbol$/i), isin: at(/^isin$/i), type: at(/^type$/i), qty: at(/^quantity$/i), value: at(/^value$/i), date: at(/^execution date/i), status: at(/^order status$/i) };
+  const c = { name: at(/^stock name$/i), symbol: at(/^symbol$/i), isin: at(/^isin$/i), type: at(/^type$/i), qty: at(/^quantity$/i), value: at(/^value$/i), date: at(/^execution date/i), status: at(/^order status$/i) };
   if (Object.values(c).some((i) => i < 0)) return [];
+  // Unlisted bonds have only a scrip code such as 978169.0 for a symbol.
+  const nameOf = (r: string[]) => [r[c.symbol], r[c.name]].map((x) => (x ?? "").trim()).find((x) => x && !/^[\d.]+$/.test(x));
   return rows.slice(h + 1).flatMap((r) => {
     const qty = Number((r[c.qty] ?? "").replace(/,/g, ""));
     const date = parseIndianDate((r[c.date] ?? "").trim().slice(0, 10));
@@ -138,7 +140,7 @@ export function parseStockOrders(rows: string[][], held: { isin: string; qty: nu
     const own = side === "BUY" ? held.find((x) => x.isin === isin && Math.abs(x.qty - qty) < 1e-6) : undefined;
     const value = Number((r[c.value] ?? "").replace(/,/g, "")) || (own ? own.price * qty : 0);
     if (!/^executed$/i.test((r[c.status] ?? "").trim()) || !date || !(qty > 0) || !(value > 0) || (side !== "BUY" && side !== "SELL") || !/^IN(E|F|[0-7])[A-Z0-9]{9}$/.test(isin)) return [];
-    return [{ segment: "EQ" as const, symbol: (r[c.symbol] ?? "").trim() || isin, isin, date, side, qty, price: r4(value / qty) }];
+    return [{ segment: "EQ" as const, symbol: nameOf(r) ?? isin, isin, date, side, qty, price: r4(value / qty) }];
   });
 }
 
