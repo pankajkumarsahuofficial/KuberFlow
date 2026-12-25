@@ -156,8 +156,8 @@ export function incomeHeads(data: TaxData, regime: Regime): Head[] {
         },
         ...(data.otherRealised.length
           ? [
-              { label: "Short term, gold, silver and overseas funds (slab rate)", value: i.stcgOther ?? 0 },
-              { label: "Long term, gold, silver and overseas funds (sec 112, 12.5%)", value: i.ltcgOther ?? 0 },
+              { label: "Short term, gold, silver, overseas funds and bonds (slab rate)", value: i.stcgOther ?? 0 },
+              { label: "Long term, gold, silver, overseas funds and bonds (sec 112, 12.5%)", value: i.ltcgOther ?? 0 },
             ]
           : []),
         ...(data.debtMfGain

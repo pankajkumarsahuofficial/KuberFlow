@@ -5,11 +5,13 @@ import {
   isJunkFile,
   isUpstoxPnlFile,
   newestGrowwHoldings,
+  parseSoldLots,
   parseRecordsWorkbook,
   readPnlTrades,
   recordFileName,
   type PnlRow,
   type RecordsSummary,
+  type SoldLot,
 } from "@kuberflow/core";
 import { db, userId } from "@/lib/db";
 
@@ -173,6 +175,26 @@ export async function loadUpstoxPnl(files: RecordFile[]): Promise<{ fy: string; 
       return { fy: f.fy, rows: sheet ? readPnlTrades(XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null })) : [] };
     }),
   );
+}
+
+const GAINS_FILE = /^(groww_stocks?_capital_gains?|stocks_capital_gains_report|upstox_tax_report)_.*\.xlsx$/i;
+
+/** Sold lots from the brokers' yearly gains reports among the stored files, one entry per lot. */
+export async function loadSoldLots(): Promise<{ broker: "groww" | "upstox"; file: string; table: string[][]; lots: SoldLot[] }[]> {
+  const files = (await listRecords()).filter((f) => GAINS_FILE.test(f.name));
+  if (!files.length) return [];
+  const XLSX = await import("@e965/xlsx");
+  const out = await Promise.all(
+    files.map(async (f) => {
+      const wb = XLSX.read(new Uint8Array(await (await openRecord(f)).arrayBuffer()), { type: "array" });
+      const rows = (name: string) => XLSX.utils.sheet_to_json<(string | number | null)[]>(wb.Sheets[name]!, { header: 1, raw: true, defval: null });
+      const upstox = /^upstox/i.test(f.name);
+      const sheet = upstox && wb.Sheets.Equities ? "Equities" : wb.SheetNames[0]!;
+      const table = wb.SheetNames.flatMap((n) => rows(n).slice(0, 15)).map((r) => r.map((c) => String(c ?? "")));
+      return { broker: upstox ? ("upstox" as const) : ("groww" as const), file: f.name, table, lots: parseSoldLots(rows(sheet)) };
+    }),
+  );
+  return out.filter((r) => r.lots.length);
 }
 
 export interface SyncKey {
