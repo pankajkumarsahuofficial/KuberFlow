@@ -25,6 +25,7 @@ export * from "./broker/upstox-pnl";
 export * from "./tax/advance";
 export * from "./broker/dedupe";
 export * from "./broker/missing-buys";
+export * from "./broker/full-history";
 export * from "./broker/depository-cas";
 export * from "./broker/kite";
 export * from "./bulk";

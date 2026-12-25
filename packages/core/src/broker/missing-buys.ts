@@ -104,5 +104,7 @@ export function missingSales(lots: SoldLot[], saved: { isin: string | null; date
   if (!sells.length) return [];
   const first = sells.reduce((d, t) => (t.date < d ? t.date : d), sells[0]!.date);
   const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) <= 5 * DAY;
-  return lots.filter((l) => l.sellDate >= first && !sells.some((t) => (!t.isin || t.isin === l.isin) && near(t.date, l.sellDate)));
+  // A split gives a share a new ISIN (INE596I01012 became INE596I01020), so only the company and share type are compared.
+  const share = (isin: string) => (/^INE/.test(isin) ? isin.slice(0, 9) : isin);
+  return lots.filter((l) => l.sellDate >= first && !sells.some((t) => (!t.isin || share(t.isin) === share(l.isin)) && near(t.date, l.sellDate)));
 }

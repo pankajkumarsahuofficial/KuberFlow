@@ -75,6 +75,7 @@ async function importUpstoxTrades(
     const { data, error } = await supabase
       .from("trades")
       .select("segment,broker,broker_trade_id,trade_date,symbol,isin,side,qty,price")
+      .order("id")
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     saved.push(...(data ?? []));

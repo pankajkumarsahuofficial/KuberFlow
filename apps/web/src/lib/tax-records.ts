@@ -197,6 +197,24 @@ export async function loadSoldLots(): Promise<{ broker: "groww" | "upstox"; file
   return out.filter((r) => r.lots.length);
 }
 
+const HISTORY_FILE = /^(groww_mf_order_history|mutual_funds_order_history|(groww_)?stocks_order_history|mfcentral_cas)_.*\.xlsx$/i;
+
+/** Full order histories among the stored files, every sheet as text rows. */
+export async function loadHistories(): Promise<{ file: string; sheets: string[][][] }[]> {
+  const files = (await listRecords()).filter((f) => HISTORY_FILE.test(f.name));
+  if (!files.length) return [];
+  const XLSX = await import("@e965/xlsx");
+  return Promise.all(
+    files.map(async (f) => {
+      const wb = XLSX.read(new Uint8Array(await (await openRecord(f)).arrayBuffer()), { type: "array" });
+      const sheets = wb.SheetNames.map((n) =>
+        XLSX.utils.sheet_to_json<(string | number | null)[]>(wb.Sheets[n]!, { header: 1, raw: true, defval: null }).map((r) => r.map((c) => String(c ?? ""))),
+      );
+      return { file: f.name, sheets };
+    }),
+  );
+}
+
 export interface SyncKey {
   id: string;
   created_at: string;
