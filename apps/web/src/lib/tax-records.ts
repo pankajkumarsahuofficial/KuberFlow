@@ -1,6 +1,6 @@
 "use client";
 
-import { ALL_YEARS, isJunkFile, parseRecordsWorkbook, recordFileName, type RecordsSummary } from "@kuberflow/core";
+import { ALL_YEARS, isJunkFile, newestGrowwHoldings, parseRecordsWorkbook, recordFileName, type RecordsSummary } from "@kuberflow/core";
 import { db, userId } from "@/lib/db";
 
 /** Private Supabase Storage bucket (migration 0019). Files: <user id>/<FY or all-years>/<file name>. */
@@ -106,6 +106,16 @@ export async function deleteAllRecords() {
     const { error } = await store().remove(paths.slice(i, i + 100));
     if (error) fail(error.message);
   }
+}
+
+/** The newest Groww shares and mutual fund holdings statements among the signed-in user's stored files. */
+export const latestGrowwHoldings = async () => newestGrowwHoldings(await listRecords());
+
+/** Reads one of the signed-in user's stored files. */
+export async function openRecord(f: Pick<RecordFile, "fy" | "name">): Promise<File> {
+  const { data, error } = await store().download(`${await userId()}/${f.fy}/${f.name}`);
+  if (error) fail(error.message);
+  return new File([data], f.name);
 }
 
 /** Link that opens (or downloads) a file; the server checks the login each time. */
