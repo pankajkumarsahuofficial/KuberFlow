@@ -3,6 +3,7 @@
 import { computeFno, computeGains, formatINR, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import RepeatTrades from "@/components/repeat-trades";
 import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
@@ -180,6 +181,8 @@ export default function PortfolioPage() {
       </div>
 
       <AssetMixCard fromTrades={tradeHoldings} />
+
+      <RepeatTrades trades={trades!} onRemoved={() => void listTrades().then(setTrades, (e) => setError((e as Error).message))} />
 
       {trades!.length === 0 && (
         <Card>
