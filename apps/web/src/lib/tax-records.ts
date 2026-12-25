@@ -1,6 +1,6 @@
 "use client";
 
-import { ALL_YEARS, isJunkFile, parseRecordsWorkbook, recordFileName, type RecordsSummary } from "@kuberflow/core";
+import { ALL_YEARS, isJunkFile, isUpstoxPnlFile, parseRecordsWorkbook, readPnlTrades, recordFileName, type PnlRow, type RecordsSummary } from "@kuberflow/core";
 import { db, userId } from "@/lib/db";
 
 /** Private Supabase Storage bucket (migration 0019). Files: <user id>/<FY or all-years>/<file name>. */
@@ -137,6 +137,22 @@ export async function loadSummary(files: RecordFile[]): Promise<(RecordsSummary 
     if (Object.keys(summary.figures).length) return { ...summary, source: f };
   }
   return null;
+}
+
+/** Trades in the Upstox tax P&L files that the Upstox login saved here, newest year first. */
+export async function loadUpstoxPnl(files: RecordFile[]): Promise<{ fy: string; rows: PnlRow[] }[]> {
+  const mine = files.filter((f) => isUpstoxPnlFile(f.name)).sort((a, b) => b.fy.localeCompare(a.fy));
+  if (!mine.length) return [];
+  const uid = await userId();
+  const XLSX = await import("@e965/xlsx");
+  return Promise.all(
+    mine.map(async (f) => {
+      const { data, error } = await store().download(`${uid}/${f.fy}/${f.name}`);
+      if (error) fail(error.message);
+      const sheet = XLSX.read(new Uint8Array(await data.arrayBuffer()), { type: "array" }).Sheets.Trades;
+      return { fy: f.fy, rows: sheet ? readPnlTrades(XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null })) : [] };
+    }),
+  );
 }
 
 export interface SyncKey {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
 import LoginId, { useLoginIds } from "@/components/login-id";
+import UpstoxPnl from "@/components/upstox-pnl";
 import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, fyOf, today, userId } from "@/lib/db";
@@ -57,7 +58,7 @@ const SOURCES: { id: RecordKind["source"]; name: string; how: string; href?: str
     how: "Employee Corner → Yearly Salary / Deduction report → pick the year → save.",
     href: "https://ekoshonline.cg.gov.in/employeecorner/Reports/RptYearlySalDeduction.aspx",
   },
-  { id: "upstox", name: "Upstox", how: "Reports → Tax P&L → pick the year → download.", href: "https://login.upstox.com/" },
+  { id: "upstox", name: "Upstox", how: "Log in on Upstox's own page and approve. The tax P&L of every year Upstox has is then saved here by itself.", href: "/api/upstox/connect" },
   { id: "groww", name: "Groww", how: "Reports → capital gains and P&L → pick the year → download.", href: "https://groww.in/user/profile/report" },
   {
     id: "axisdirect",
@@ -429,6 +430,8 @@ export default function RecordsPage() {
           </ul>
         </Card>
       )}
+
+      {files && <UpstoxPnl files={files} />}
 
       {files &&
         years.map((fy) => {
