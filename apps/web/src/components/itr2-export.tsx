@@ -206,7 +206,7 @@ export function Itr2Export(p: Itr2ExportProps) {
     const i = d.input;
     if (d.otherRealised.length > 0)
       return setError(
-        "You sold gold, silver or overseas funds this year. This file cannot carry those gains yet, so please fill Schedule CG on the income tax website using the figures on this page.",
+        "You sold gold, silver or overseas funds, or bonds, this year. This file cannot carry those gains yet, so please fill Schedule CG on the income tax website using the figures on this page.",
       );
     const stcgRows = d.realised.filter((g) => g.bucket === "STCG");
     const sale = stcgRows.reduce((n, g) => n + g.sellValue, 0);

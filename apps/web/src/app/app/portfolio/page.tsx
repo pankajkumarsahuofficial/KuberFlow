@@ -3,6 +3,7 @@
 import { computeFno, computeGains, formatINR, splitOtherFunds, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import MissingBuys from "@/components/missing-buys";
 import RepeatTrades from "@/components/repeat-trades";
 import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
@@ -147,6 +148,7 @@ export default function PortfolioPage() {
 
   if (error) return <ErrorNote error={error} />;
   if (!view) return <p className="text-sm opacity-60">Loading...</p>;
+  const reload = () => void listTrades().then(setTrades, (e) => setError((e as Error).message));
   const name = (k: string) => view.names.get(k) ?? k;
   const charges = chargesFor(trades!, fy, exactSaved);
   const invested = view.holdings.reduce((n, [, h]) => n + h.cost, 0);
@@ -185,7 +187,8 @@ export default function PortfolioPage() {
 
       <AssetMixCard fromTrades={tradeHoldings} />
 
-      <RepeatTrades trades={trades!} onRemoved={() => void listTrades().then(setTrades, (e) => setError((e as Error).message))} />
+      <RepeatTrades trades={trades!} onRemoved={reload} />
+      <MissingBuys trades={trades!} unmatched={view.unmatched} onAdded={reload} />
 
       {trades!.length === 0 && (
         <Card>
@@ -221,11 +224,11 @@ export default function PortfolioPage() {
         {view.other.length > 0 && (
           <>
             <Card>
-              <p className="text-xs opacity-60">Gold, silver, overseas funds: short term (slab rate)</p>
+              <p className="text-xs opacity-60">Gold, silver, overseas funds and bonds: short term (slab rate)</p>
               <p className={`text-xl font-semibold tabular-nums ${tone(view.otherSt)}`}>{rs(view.otherSt)}</p>
             </Card>
             <Card>
-              <p className="text-xs opacity-60">Gold, silver, overseas funds: long term (12.5%)</p>
+              <p className="text-xs opacity-60">Gold, silver, overseas funds and bonds: long term (12.5%)</p>
               <p className={`text-xl font-semibold tabular-nums ${tone(view.otherLt)}`}>{rs(view.otherLt)}</p>
             </Card>
           </>
@@ -239,7 +242,7 @@ export default function PortfolioPage() {
       </div>
       <p className="text-xs opacity-60">
         P&amp;L above is before charges (see the Charges card below). LTCG on shares and equity funds is tax-free up to ₹1.25 lakh a year.
-        {view.other.length > 0 && " Gold, silver and overseas funds become long term after 24 months (ETFs 12) and do not get this exemption. They are recognised by name."} These numbers are for information only;
+        {view.other.length > 0 && " Gold, silver and overseas funds become long term after 24 months (ETFs and listed bonds 12) and do not get this exemption. Funds are recognised by name."} These numbers are for information only;
         please match them with your broker’s P&amp;L report before filing.
       </p>
 

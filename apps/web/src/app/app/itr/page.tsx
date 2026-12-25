@@ -280,7 +280,7 @@ export default function ItrPage() {
         </Card>
 
         {data.otherRealised.length > 0 && (
-          <Card title="Schedule CG: Gold, silver and overseas funds">
+          <Card title="Schedule CG: Gold, silver, overseas funds and bonds">
             <Row label="Short term (slab rate)" value={i.stcgOther ?? 0} />
             <Row label="Long term, sec 112 (12.5%, no exemption)" value={i.ltcgOther ?? 0} />
           </Card>

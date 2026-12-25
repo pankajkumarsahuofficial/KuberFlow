@@ -21,7 +21,13 @@ describe("otherFund", () => {
       expect(otherFund(n, "MF"), n).toBeNull();
     expect(otherFund("GOLDIAM", "EQ", "INE025B01025")).toBeNull();
     expect(otherFund("SKYGOLD", "EQ")).toBeNull();
-    expect(otherFund("2.50%GOLDBONDS2028SR-IV", "EQ", "IN0020200146")).toBeNull();
+  });
+  it("knows listed bonds, with or without an ISIN", () => {
+    expect(otherFund("2.50%GOLDBONDS2028SR-IV", "EQ", "IN0020200146")).toBe("bond");
+    expect(otherFund("SGBFEB32IV", "EQ")).toBe("bond");
+    expect(otherFund("HIMRPL-11%-17-3-29-PVT", "EQ", "INE0P6G07194")).toBe("bond");
+    expect(otherFund("INFY", "EQ", "INE009A01021")).toBeNull();
+    expect(otherFund("PARTLYPAID", "EQ", "IN9397D01014")).toBeNull();
   });
   it("knows exchange-traded ones", () => {
     expect(otherFund("GOLDBEES", "EQ", "INF204KB17I5")).toBe("etf");
