@@ -70,7 +70,7 @@ export default function LossesPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Past losses (carry forward)</h1>
       <p className="text-sm opacity-70">
-        Enter losses from earlier years that you reported in your ITR (Schedule CFL of that year&apos;s return). Kuberflow sets them off against
+        Enter losses from earlier years that you reported in your ITR (Schedule CFL of that year&apos;s return). KuberFloww sets them off against
         this year&apos;s gains in <Link href="/app/tax" className="underline">My tax</Link> and the{" "}
         <Link href="/app/itr" className="underline">ITR</Link> page. Enter only what is still left after earlier years&apos; set-off.
       </p>

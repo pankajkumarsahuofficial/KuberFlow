@@ -68,7 +68,7 @@ export function transactionsBulk(accounts: Account[]): BulkConfig {
   const byName = new Map(accounts.map((a) => [a.name, a.id]));
   return {
     title: "Bulk upload income and expenses",
-    fileName: "kuberflow-transactions",
+    fileName: "kuberfloww-transactions",
     columns: [
       { key: "date", label: "Date", type: "date", required: true, example: "13-12-2026" },
       { key: "account", label: "Account", type: "choice", choices: accounts.map((a) => a.name), required: true, example: accounts[0]?.name ?? "Cash" },
@@ -107,7 +107,7 @@ export function transactionsBulk(accounts: Account[]): BulkConfig {
 export function accountsBulk(): BulkConfig {
   return {
     title: "Bulk upload accounts",
-    fileName: "kuberflow-accounts",
+    fileName: "kuberfloww-accounts",
     columns: [
       { key: "name", label: "Name", type: "text", required: true, example: "SBI savings" },
       { key: "kind", label: "Type", type: "choice", choices: KIND_LABELS.map(([, l]) => l), required: true, example: "Bank" },
@@ -128,7 +128,7 @@ export function accountsBulk(): BulkConfig {
 export function budgetsBulk(): BulkConfig {
   return {
     title: "Bulk upload categories and monthly budgets",
-    fileName: "kuberflow-budgets",
+    fileName: "kuberfloww-budgets",
     columns: [
       { key: "name", label: "Category", type: "text", required: true, example: "Groceries" },
       { key: "kind", label: "Type", type: "choice", choices: ["Expense", "Income"], example: "Expense" },
@@ -157,7 +157,7 @@ export function recurringBulk(accounts: Account[]): BulkConfig {
   const FREQ = ["Daily", "Weekly", "Monthly", "Yearly"];
   return {
     title: "Bulk upload recurring entries",
-    fileName: "kuberflow-recurring",
+    fileName: "kuberfloww-recurring",
     columns: [
       { key: "kind", label: "Type", type: "choice", choices: ["Expense", "Income"], required: true, example: "Expense" },
       { key: "amount", label: "Amount (₹)", type: "number", required: true, example: "799" },
@@ -208,7 +208,7 @@ export function salaryBulk(): BulkConfig {
   const ex = ["40000", "16000", "20000", "0", "4800", "200", "3500"];
   return {
     title: "Bulk upload payslips",
-    fileName: "kuberflow-payslips",
+    fileName: "kuberfloww-payslips",
     columns: [
       { key: "month", label: "Month", type: "month", required: true, example: "04-2026" },
       ...SALARY_COLS.map(([k, l], i) => ({ key: k, label: l, type: "number" as const, allowZero: true, example: ex[i]! })),
@@ -234,7 +234,7 @@ export function salaryBulk(): BulkConfig {
 export function dividendsBulk(): BulkConfig {
   return {
     title: "Bulk upload dividends",
-    fileName: "kuberflow-dividends",
+    fileName: "kuberfloww-dividends",
     columns: [
       { key: "symbol", label: "Company or symbol", type: "text", required: true, example: "INFY" },
       { key: "date", label: "Paid on", type: "date", required: true, example: "25-10-2026" },
@@ -259,7 +259,7 @@ export function dividendsBulk(): BulkConfig {
 export function goalsBulk(): BulkConfig {
   return {
     title: "Bulk upload goals",
-    fileName: "kuberflow-goals",
+    fileName: "kuberfloww-goals",
     columns: [
       { key: "name", label: "Goal", type: "text", required: true, example: "Emergency fund" },
       { key: "target", label: "Target amount (₹)", type: "number", required: true, example: "300000" },
@@ -281,7 +281,7 @@ export function goalsBulk(): BulkConfig {
 export function loansBulk(): BulkConfig {
   return {
     title: "Bulk upload loans",
-    fileName: "kuberflow-loans",
+    fileName: "kuberfloww-loans",
     columns: [
       { key: "name", label: "Loan name", type: "text", required: true, example: "SBI home loan" },
       { key: "kind", label: "Type", type: "choice", choices: LOAN_KINDS.map(([, l]) => l), required: true, example: "Home loan" },
@@ -315,7 +315,7 @@ export function loansBulk(): BulkConfig {
 export function lossesBulk(): BulkConfig {
   return {
     title: "Bulk upload earlier years' losses",
-    fileName: "kuberflow-losses",
+    fileName: "kuberfloww-losses",
     columns: [
       { key: "fy", label: "Financial year", type: "choice", choices: fyChoices(), required: true, example: fyChoices()[1]! },
       { key: "kind", label: "Loss type", type: "choice", choices: LOSS_KINDS.map(([, l]) => l), required: true, example: LOSS_KINDS[0]![1] },
@@ -338,7 +338,7 @@ export function lossesBulk(): BulkConfig {
 export function deductionsBulk(): BulkConfig {
   return {
     title: "Bulk upload deductions (80C, 80D and others)",
-    fileName: "kuberflow-deductions",
+    fileName: "kuberfloww-deductions",
     columns: [
       { key: "fy", label: "Financial year", type: "choice", choices: fyChoices(), required: true, example: fyChoices()[0]! },
       { key: "section", label: "Section", type: "choice", choices: SECTIONS.map(([k]) => k), required: true, example: "80C" },
@@ -365,7 +365,7 @@ export function deductionsBulk(): BulkConfig {
 export function taxPaymentsBulk(): BulkConfig {
   return {
     title: "Bulk upload advance / self-assessment tax paid",
-    fileName: "kuberflow-tax-paid",
+    fileName: "kuberfloww-tax-paid",
     columns: [
       { key: "date", label: "Paid on", type: "date", required: true, example: "15-09-2026" },
       { key: "amount", label: "Amount (₹)", type: "number", required: true, example: "12000" },
@@ -414,7 +414,7 @@ export function tradesBulk(): BulkConfig {
     tradeFingerprint({ date: String(r.date), symbol: String(r.symbol).trim(), isin: s(r.isin)?.trim() || null, side: r.side === "Sell" ? "SELL" : "BUY", qty: n(r.qty), price: n(r.price) });
   return {
     title: "Bulk upload trades or holdings",
-    fileName: "kuberflow-trades",
+    fileName: "kuberfloww-trades",
     columns: [
       { key: "date", label: "Date", type: "date", required: true, example: "15-06-2025" },
       { key: "broker", label: "Broker", type: "choice", choices: BROKER_CHOICES.map(([, l]) => l), required: true, example: "Zerodha" },
@@ -466,7 +466,7 @@ export const REBALANCE_ACTIONS: [string, string][] = [
 export function rebalanceBulk(): BulkConfig {
   return {
     title: "Bulk upload rebalancing tips",
-    fileName: "kuberflow-rebalance",
+    fileName: "kuberfloww-rebalance",
     columns: [
       { key: "date", label: "Tip date", type: "date", required: true, example: "13-12-2026" },
       { key: "action", label: "Action", type: "choice", choices: REBALANCE_ACTIONS.map(([, l]) => l), required: true, example: "Switch" },
@@ -477,7 +477,7 @@ export function rebalanceBulk(): BulkConfig {
       { key: "source", label: "Source", type: "text", example: "PowerUp Money" },
       { key: "note", label: "Note", type: "text", example: "" },
     ],
-    note: "Copy each tip from PowerUp Money into a row. Kuberflow does not place orders; you do each step in Groww and tick it off here.",
+    note: "Copy each tip from PowerUp Money into a row. KuberFloww does not place orders; you do each step in Groww and tick it off here.",
     keyOf: (r) => bulkKey(r.date, fromLabel(REBALANCE_ACTIONS, r.action), r.fund, r.to_fund, r.amount, r.units),
     existingKeys: async () =>
       (await all<{ plan_date: string; action: string; fund: string; to_fund: string | null; amount_paise: number | null; units: number | null }>(
@@ -523,7 +523,7 @@ export const FREQUENCIES: [string, string][] = [
 export function assetsBulk(): BulkConfig {
   return {
     title: "Bulk upload FDs, PPF, gold, silver, property and other investments",
-    fileName: "kuberflow-investments",
+    fileName: "kuberfloww-investments",
     columns: [
       { key: "kind", label: "Type", type: "choice", choices: ASSET_KINDS.map(([, l]) => l), required: true, example: "Fixed deposit" },
       { key: "name", label: "Name", type: "text", required: true, example: "SBI FD 2026" },
@@ -538,7 +538,7 @@ export function assetsBulk(): BulkConfig {
       { key: "maturity", label: "Maturity date", type: "date", example: "01-04-2027" },
       { key: "note", label: "Note", type: "text", example: "" },
     ],
-    note: "Leave Current value empty for an FD with a rate and start date; Kuberflow estimates the interest. For gold, silver, SGB and bonds fill Quantity and Price per gram or unit (and NSE symbol for SGB/bonds to get the price automatically).",
+    note: "Leave Current value empty for an FD with a rate and start date; KuberFloww estimates the interest. For gold, silver, SGB and bonds fill Quantity and Price per gram or unit (and NSE symbol for SGB/bonds to get the price automatically).",
     keyOf: (r) => bulkKey(fromLabel(ASSET_KINDS, r.kind), r.name),
     existingKeys: async () => (await all<{ kind: string; name: string }>("assets", "kind,name")).map((a) => bulkKey(a.kind, a.name)),
     save: async (rows) => {
@@ -568,7 +568,7 @@ export function assetsBulk(): BulkConfig {
 export function insuranceBulk(): BulkConfig {
   return {
     title: "Bulk upload insurance policies",
-    fileName: "kuberflow-insurance",
+    fileName: "kuberfloww-insurance",
     columns: [
       { key: "kind", label: "Type", type: "choice", choices: POLICY_KINDS.map(([, l]) => l), required: true, example: "Health" },
       { key: "insurer", label: "Insurer", type: "text", required: true, example: "Star Health" },

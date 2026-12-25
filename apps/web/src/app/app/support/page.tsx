@@ -80,7 +80,7 @@ export default function SupportPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Help &amp; feedback</h1>
       <p className="text-sm opacity-70">
-        Tell us about a problem or share an idea. Only you and the Kuberflow
+        Tell us about a problem or share an idea. Only you and the KuberFloww
         support team can see what you write here.
       </p>
       <ErrorNote error={error} />

@@ -152,7 +152,7 @@ export default function TradeImportPage() {
       <h1 className="text-2xl font-semibold">Trades import</h1>
       <Card title="Fetch automatically from your broker">
         <p className="text-sm opacity-80">
-          Upstox, Zerodha and Groww can send your data straight to Kuberflow. Set it up once on the{" "}
+          Upstox, Zerodha and Groww can send your data straight to KuberFloww. Set it up once on the{" "}
           <Link href="/app/brokers" className="underline">
             Brokers
           </Link>{" "}

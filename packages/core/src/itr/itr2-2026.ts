@@ -4,7 +4,7 @@ import type { TaxResult } from "../tax/compute";
 /**
  * ITR-2 for AY 2026-27 (FY 2025-26), in the official e-filing JSON schema (ITR-2_2026_Main V1.2).
  * Fills the data parts (personal info, salary, capital gains, other sources, deductions, taxes paid, bank)
- * and the computed parts from Kuberflow's tax engine. The official Offline Utility recomputes and checks
+ * and the computed parts from KuberFloww's tax engine. The official Offline Utility recomputes and checks
  * everything when the file is opened there.
  */
 export interface ItrPerson {

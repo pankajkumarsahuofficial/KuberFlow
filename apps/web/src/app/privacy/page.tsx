@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Privacy policy · Kuberflow" };
+export const metadata = { title: "Privacy policy · KuberFloww" };
 
 export default function PrivacyPage() {
   return (
@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       <h1 className="text-2xl font-semibold">Privacy policy</h1>
       <p className="opacity-60">Last updated: 14 December 2026</p>
       <p>
-        Kuberflow is a personal finance and tax tracking app for individuals in India. This page explains what data we keep, why, and the
+        KuberFloww is a personal finance and tax tracking app for individuals in India. This page explains what data we keep, why, and the
         choices you have, in line with the Digital Personal Data Protection Act, 2023.
       </p>
       <h2 className="text-lg font-semibold">What we store</h2>
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       </ul>
       <h2 className="text-lg font-semibold">Broker connections</h2>
       <p>
-        Broker access is read-only. Kuberflow reads your trade history to calculate profit, loss and tax. It cannot place orders, move money or
+        Broker access is read-only. KuberFloww reads your trade history to calculate profit, loss and tax. It cannot place orders, move money or
         change anything in your broker account.
       </p>
       <h2 className="text-lg font-semibold">How data is used and shared</h2>

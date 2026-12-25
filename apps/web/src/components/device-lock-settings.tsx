@@ -38,7 +38,7 @@ export default function DeviceLockSettings() {
   return (
     <Card title="App lock (PIN, fingerprint, face)">
       <p className="mb-2 text-sm opacity-80">
-        The PIN and fingerprint/face unlock work only on this phone or computer. Kuberflow never sees your fingerprint or face; your device
+        The PIN and fingerprint/face unlock work only on this phone or computer. KuberFloww never sees your fingerprint or face; your device
         checks it.
       </p>
       <div className="flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ export default function DeviceLockSettings() {
         )}
       </div>
       {!can && !on && (
-        <p className="mt-2 text-xs opacity-60">This device or browser has no fingerprint, face or screen-lock check that Kuberflow can use.</p>
+        <p className="mt-2 text-xs opacity-60">This device or browser has no fingerprint, face or screen-lock check that KuberFloww can use.</p>
       )}
       {msg && <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">{msg}</p>}
       <ErrorNote error={error} />

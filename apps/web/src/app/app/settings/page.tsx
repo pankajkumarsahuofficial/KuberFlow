@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AndroidAppButton, AndroidAppHelp } from "@/components/android-app";
 import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import { deleteAllRecords } from "@/lib/tax-records";
@@ -74,7 +75,7 @@ export default function SettingsPage() {
       );
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `kuberflow-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `kuberfloww-data-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {
@@ -118,6 +119,14 @@ export default function SettingsPage() {
         </p>
       </Card>
       <ErrorNote error={error} />
+      <div className="app:hidden">
+        <Card title="Android app">
+          <div className="flex flex-col items-start gap-2">
+            <AndroidAppButton />
+            <AndroidAppHelp />
+          </div>
+        </Card>
+      </div>
       <DeviceLockSettings />
       <EmailRemindersSetting />
       <ShareWithSupportSetting />

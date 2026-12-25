@@ -260,7 +260,7 @@ export default function TaxPlanPage() {
             auto={auto.otherIncome ?? 0}
             typed={plan.otherIncome}
             onSave={(v) => save("otherIncome", v)}
-            hint="Found in KuberFlow so far. Add what is still to come, such as FD interest."
+            hint="Found in KuberFloww so far. Add what is still to come, such as FD interest."
           />
           <Figure
             label="TDS for the full year (₹)"

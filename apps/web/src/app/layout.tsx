@@ -7,10 +7,10 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Kuberflow", template: "%s · Kuberflow" },
+  title: { default: "KuberFloww", template: "%s · KuberFloww" },
   description: "Salary, expenses, portfolio and trading tax, all in one place.",
-  applicationName: "Kuberflow",
-  appleWebApp: { capable: true, title: "Kuberflow", statusBarStyle: "default" },
+  applicationName: "KuberFloww",
+  appleWebApp: { capable: true, title: "KuberFloww", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#047857" };

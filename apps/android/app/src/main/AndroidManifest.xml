@@ -64,7 +64,7 @@
                     android:scheme="https" />
             </intent-filter>
 
-            <!-- "Share to Kuberflow" for statements from Gmail, WhatsApp, Files and broker apps. -->
+            <!-- "Share to KuberFloww" for statements from Gmail, WhatsApp, Files and broker apps. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

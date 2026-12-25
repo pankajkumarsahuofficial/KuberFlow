@@ -75,7 +75,7 @@ export default function AdminPage() {
   if (!admin)
     return (
       <Card title="Admins only">
-        <p className="text-sm">This area is for the Kuberflow support team.</p>
+        <p className="text-sm">This area is for the KuberFloww support team.</p>
       </Card>
     );
 

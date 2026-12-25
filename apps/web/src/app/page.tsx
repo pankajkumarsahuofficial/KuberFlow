@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AndroidAppButton, AndroidAppHelp } from "@/components/android-app";
 
 const features = [
   ["Salary + expenses", "Payslip breakup, budgets, bank CSV import, recurring entries"],
@@ -12,7 +13,7 @@ export default function Home() {
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <img src="/icon.svg" alt="" className="h-10 w-10" />
-          <span className="text-xl font-semibold">Kuberflow</span>
+          <span className="text-xl font-semibold">KuberFloww</span>
         </div>
         <h1 className="text-4xl font-semibold leading-tight">
           Salary, portfolio and trading tax, all in one place.
@@ -28,7 +29,9 @@ export default function Home() {
           <Link href="/tax" className="rounded-lg border border-emerald-700 px-5 py-3 font-medium text-emerald-700 dark:text-emerald-400">
             Try the tax calculator
           </Link>
+          <AndroidAppButton />
         </div>
+        <AndroidAppHelp />
       </header>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map(([title, body]) => (
@@ -39,7 +42,7 @@ export default function Home() {
         ))}
       </section>
       <p className="text-xs opacity-60">
-        Kuberflow is a tracking and calculation tool only. It does not give investment or tax advice. Please
+        KuberFloww is a tracking and calculation tool only. It does not give investment or tax advice. Please
         confirm with a CA before filing your return.
       </p>
       <footer className="mt-10 text-center text-xs opacity-60">

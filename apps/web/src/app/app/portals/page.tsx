@@ -142,7 +142,7 @@ export default function PortalsPage() {
                 <tr>
                   <th className="py-1">Item</th>
                   <th className="text-right">In AIS</th>
-                  <th className="text-right">In KuberFlow</th>
+                  <th className="text-right">In KuberFloww</th>
                   <th />
                 </tr>
               </thead>

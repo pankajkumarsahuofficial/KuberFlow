@@ -42,7 +42,7 @@ export default function ShareWithSupportSetting() {
   return (
     <Card title="Share with support">
       <p className="text-sm opacity-80">
-        When this is on, the Kuberflow support team can see a short summary of
+        When this is on, the KuberFloww support team can see a short summary of
         your data (number of trades, holdings value, Form 16 years, tax paid
         this year and when you last imported files) to help with your
         complaints. They never see transactions, bank details or passwords. It

@@ -167,11 +167,11 @@ export default function ItrPage() {
         </div>
       </div>
       <h1 className="hidden text-xl font-semibold print:block">
-        Kuberflow ITR summary, FY {fy}
+        KuberFloww ITR summary, FY {fy}
       </h1>
 
       <p className="rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10 print:hidden">
-        Kuberflow prepares your ITR: which form to use, what goes in each
+        KuberFloww prepares your ITR: which form to use, what goes in each
         schedule, and the 112A CSV. You file the return yourself on{" "}
         <a
           href="https://www.incometax.gov.in"

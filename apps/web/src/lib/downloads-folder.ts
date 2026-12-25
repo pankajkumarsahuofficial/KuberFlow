@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Remembers a folder the user picked (usually Downloads) so Kuberflow can find newly downloaded
+ * Remembers a folder the user picked (usually Downloads) so KuberFloww can find newly downloaded
  * reports there. Uses the browser's File System Access API (Chrome / Edge on a computer). The folder
  * handle stays in this browser (IndexedDB); files are read here and never uploaded.
  */
@@ -68,7 +68,7 @@ export async function newDownloads(days = 3): Promise<File[]> {
   const dir = await kv<Dir>("get");
   if (!dir) throw new Error("Pick your Downloads folder first.");
   if ((await dir.queryPermission({ mode: "read" })) !== "granted" && (await dir.requestPermission({ mode: "read" })) !== "granted") {
-    throw new Error("Please allow Kuberflow to read the folder.");
+    throw new Error("Please allow KuberFloww to read the folder.");
   }
   const since = Date.now() - days * 86_400_000;
   const s = seen();

@@ -165,7 +165,7 @@ const SOURCES: Source[] = [
   {
     name: "Kotak Neo",
     till: ["trades:kotak"],
-    what: "Trades (Kotak's API needs MPIN, which Kuberflow never asks for)",
+    what: "Trades (Kotak's API needs MPIN, which KuberFloww never asks for)",
     open: { label: "Open Kotak Neo", href: "https://neo.kotaksecurities.com/" },
     steps: "Reports → Trade book → pick dates → Download (Excel or CSV).",
     marks: ["kotak_tradebook"],
@@ -255,7 +255,7 @@ async function detect(file: File, password: string): Promise<ImportKind> {
     if (parseSalaryTable(linesToTable(lines)).found) return "salary";
     if (parseBankPdfLines(lines).rows.length >= 2) return "bank";
     throw new Error(
-      "This PDF is not one Kuberflow can read. Supported PDFs: mutual fund CAS, NSDL/CDSL statement, AIS, Form 16, bank statement.",
+      "This PDF is not one KuberFloww can read. Supported PDFs: mutual fund CAS, NSDL/CDSL statement, AIS, Form 16, bank statement.",
     );
   }
   const table = await readTable(file, password);
@@ -437,7 +437,7 @@ export default function SyncPage() {
     router.push(PAGE[it.kind]);
   }
 
-  // Files shared to Kuberflow from another app (Gmail, WhatsApp, Files) join the list like picked files.
+  // Files shared to KuberFloww from another app (Gmail, WhatsApp, Files) join the list like picked files.
   useEffect(() => {
     void takeSharedFiles().then((files) => {
       if (files.length) void addFiles(files);
@@ -464,17 +464,17 @@ export default function SyncPage() {
         <p className="text-sm opacity-70">
           One place for all your data. Use <b>Fetch</b> where it is shown (no
           file needed). For the rest, click <b>Open</b>, download the report on
-          that site, and drop the file in the box below: Kuberflow works out
+          that site, and drop the file in the box below: KuberFloww works out
           what it is and imports it. Anything already imported is skipped.
         </p>
       </div>
 
       {canFolder && (
-        <Card title="Fastest: let Kuberflow pick up your downloads">
+        <Card title="Fastest: let KuberFloww pick up your downloads">
           <p className="text-sm opacity-80">
             Connect your Downloads folder once. Then: click <b>Open</b> on a
             source below, download the report there, come back and press{" "}
-            <b>Import new downloads</b>. Kuberflow finds the new file and
+            <b>Import new downloads</b>. KuberFloww finds the new file and
             imports it. Files are read in this browser only; nothing is
             uploaded.
           </p>

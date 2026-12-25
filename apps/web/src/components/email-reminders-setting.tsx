@@ -30,7 +30,7 @@ export default function EmailRemindersSetting() {
   return (
     <Card title="Email reminders">
       <p className="text-sm opacity-80">
-        At 8 AM, if something is due in the next 3 days (insurance premium, FD maturity, recurring payment, advance tax or ITR date), Kuberflow
+        At 8 AM, if something is due in the next 3 days (insurance premium, FD maturity, recurring payment, advance tax or ITR date), KuberFloww
         emails you a short list. Nothing is sent on days with nothing due.
       </p>
       {on !== null && (

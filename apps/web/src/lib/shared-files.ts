@@ -4,7 +4,7 @@
 const SHARED = "kf-shared";
 const MAX_AGE_MS = 15 * 60 * 1000;
 
-/** Files another app shared to Kuberflow. Each one is handed out once and then removed from the device. */
+/** Files another app shared to KuberFloww. Each one is handed out once and then removed from the device. */
 export async function takeSharedFiles(): Promise<File[]> {
   if (typeof caches === "undefined" || !(await caches.has(SHARED))) return [];
   const cache = await caches.open(SHARED);

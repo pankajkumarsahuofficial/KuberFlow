@@ -93,7 +93,7 @@ export default function RebalancePage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Rebalance plan</h1>
       <p className="text-sm opacity-80">
-        Keep the rebalancing tips you get (for example from PowerUp Money) as a checklist. Do each step in Groww, then tick it here. Kuberflow
+        Keep the rebalancing tips you get (for example from PowerUp Money) as a checklist. Do each step in Groww, then tick it here. KuberFloww
         does not place orders or move money. After you finish, import your latest mutual fund statement on{" "}
         <Link href="/app/portfolio/mf-import" className="underline">
           Import mutual funds

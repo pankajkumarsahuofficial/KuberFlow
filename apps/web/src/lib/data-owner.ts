@@ -62,7 +62,7 @@ function isOther(k: Known, source: string, inc: Incoming): boolean {
   const mine = k.rows.filter((r) => r.source === source);
   if (inc.ids.some((i) => mine.some((r) => r.owner_id === i))) return false;
   if (nameClash(k, source, inc.name)) return true;
-  // A second account in the same name is fine. Two bank accounts still belong in two Kuberflow accounts, so those are compared further.
+  // A second account in the same name is fine. Two bank accounts still belong in two KuberFloww accounts, so those are compared further.
   if (inc.name && !source.startsWith("bank:") && mine.some((r) => r.owner_name)) return false;
   const ids = mine.map((r) => r.owner_id);
   if (source === "pan" && k.pan) ids.push(k.pan);

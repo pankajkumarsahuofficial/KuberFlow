@@ -22,7 +22,7 @@ import type { TaxData } from "@/lib/tax-data";
 const OLD_KEY = "kuberflow.itr.details";
 const keyFor = (userId: string) => `${OLD_KEY}.${userId}`;
 
-/** Details the ITR needs that Kuberflow does not otherwise keep. Saved on this device only (no bank details). */
+/** Details the ITR needs that KuberFloww does not otherwise keep. Saved on this device only (no bank details). */
 interface Saved {
   fatherName: string;
   flat: string;
@@ -91,7 +91,7 @@ interface Profile {
 }
 
 export interface Itr2ExportProps {
-  /** The form Kuberflow recommends; the user can pick another. */
+  /** The form KuberFloww recommends; the user can pick another. */
   form: ItrFormName;
   fy: string;
   data: TaxData;
@@ -334,7 +334,7 @@ export function Itr2Export(p: Itr2ExportProps) {
             : buildItr2_2026(input);
     if (form !== p.form)
       warnings.unshift(
-        `Kuberflow suggests ${p.form} for this data. Make sure ${form} fits this person before filing.`,
+        `KuberFloww suggests ${p.form} for this data. Make sure ${form} fits this person before filing.`,
       );
     setWarnings(warnings);
     const blob = new Blob([JSON.stringify(json, null, 2)], {
@@ -385,7 +385,7 @@ export function Itr2Export(p: Itr2ExportProps) {
         </select>
       </label>
       <p className="text-sm opacity-80">
-        Kuberflow fills the official {form} JSON for AY{" "}
+        KuberFloww fills the official {form} JSON for AY{" "}
         {Number(p.fy.slice(0, 4)) + 1}-
         {String(Number(p.fy.slice(0, 4)) + 2).slice(2)} from your imported data,
         in the Income Tax Department&apos;s published format. Open it in the

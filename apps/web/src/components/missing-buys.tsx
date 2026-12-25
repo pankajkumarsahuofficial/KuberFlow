@@ -106,7 +106,7 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
   return (
     <Card title={`Missing trades found: ${found.length}`}>
       <p className="mb-2 text-sm opacity-80">
-        These trades are not saved in Kuberflow, but your brokers&apos; gains reports on the Tax records page show them. Until they are added, the profit on these sales is left
+        These trades are not saved in KuberFloww, but your brokers&apos; gains reports on the Tax records page show them. Until they are added, the profit on these sales is left
         out.
       </p>
       <div className="overflow-x-auto">

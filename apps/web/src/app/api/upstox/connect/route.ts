@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 
-/** Sends the user to Upstox's own login page. Kuberflow never sees the Upstox password or PIN. */
+/** Sends the user to Upstox's own login page. KuberFloww never sees the Upstox password or PIN. */
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const back = new URL("/app/brokers", origin);

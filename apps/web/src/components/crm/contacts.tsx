@@ -535,7 +535,7 @@ function ContactProfile({
 
   async function print(i: Invoice) {
     const { data } = await db().auth.getUser();
-    printInvoice(i, c, { name: "Kuberflow", email: data.user?.email ?? "" });
+    printInvoice(i, c, { name: "KuberFloww", email: data.user?.email ?? "" });
   }
 
   return (

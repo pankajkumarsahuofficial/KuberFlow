@@ -1,11 +1,11 @@
-# Kuberflow for Android
+# KuberFloww for Android
 
 A small Android app that opens the live web app (`https://kuberflow.vercel.app`) full screen, as a
 [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity). Login, data and every page
 are the same as on the web, and a web deploy updates the app without a new APK.
 
-It adds: home screen icon with shortcuts, "Share to Kuberflow" for PDF/Excel/CSV statements, and opening
-Kuberflow links in the app.
+It adds: home screen icon with shortcuts, "Share to KuberFloww" for PDF/Excel/CSV statements, and opening
+KuberFloww links in the app.
 
 ## Build
 
@@ -22,6 +22,8 @@ Before giving out an APK, run the launch test (it opens the app from its icon wi
 ```bash
 ./gradlew testDebugUnitTest
 ```
+
+Copy the signed release APK to `apps/web/public/KuberFloww.apk`: the website's "Download the Android app" button serves it.
 
 Raise `versionCode` in `app/build.gradle` for every APK given to users.
 

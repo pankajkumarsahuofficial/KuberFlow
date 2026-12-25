@@ -9,7 +9,7 @@ export const maxDuration = 30;
 /**
  * Reads the user's Groww holdings with their own Groww Trade API key and secret (saved in Settings,
  * secret in Supabase Vault). Groww asks the user to approve the key once a day in the Groww app;
- * Kuberflow never sees the Groww password, PIN or TOTP. The access token is used once and not saved.
+ * KuberFloww never sees the Groww password, PIN or TOTP. The access token is used once and not saved.
  */
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;

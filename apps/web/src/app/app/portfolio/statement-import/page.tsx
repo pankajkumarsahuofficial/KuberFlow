@@ -102,7 +102,7 @@ export default function StatementImportPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Import NSDL / CDSL statement</h1>
       <p className="text-sm opacity-70">
-        The depository statement (CAS) lists every share, bond and mutual fund you hold across all brokers on one date. Kuberflow uses it to
+        The depository statement (CAS) lists every share, bond and mutual fund you hold across all brokers on one date. KuberFloww uses it to
         show your full holdings and to spot anything missing from your trade imports. For tax (buy dates and gains), still import broker
         tradebooks and the CAMS mutual fund CAS.
       </p>
