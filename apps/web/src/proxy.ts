@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/supabase/env";
+import { isTemporaryAuthError } from "@/lib/supabase/temporary";
 
 /** Refreshes the Supabase session cookie and keeps /app/* behind login. */
 export async function proxy(request: NextRequest) {
@@ -21,13 +22,20 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
 
-  if (!signedIn && request.nextUrl.pathname.startsWith("/app")) {
+  // A network or server problem is not a logout. The page opens and its data stays behind row level security.
+  if (!signedIn && !isTemporaryAuthError(error) && request.nextUrl.pathname.startsWith("/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
+  }
+  // Someone still logged in never needs the login form.
+  if (signedIn && request.nextUrl.pathname === "/login") {
+    const redirect = NextResponse.redirect(new URL("/app", request.url));
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
   }
   return response;
 }

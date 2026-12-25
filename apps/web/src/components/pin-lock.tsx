@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { claimDevice } from "@/lib/device-owner";
 import { createClient } from "@/lib/supabase/client";
-import { biometricEnabled, biometricUnlock, pinKey } from "@/lib/device-lock";
+import { isTemporaryAuthError } from "@/lib/supabase/temporary";
+import { biometricEnabled, biometricUnlock, forgetUnlocks, isUnlocked, pinKey, rememberUnlock } from "@/lib/device-lock";
 
 /**
  * App lock with a 4-6 digit PIN, kept on this device only (salted SHA-256 in localStorage).
@@ -12,7 +13,6 @@ import { biometricEnabled, biometricUnlock, pinKey } from "@/lib/device-lock";
  * Each signed-in account on the device has its own PIN.
  */
 const OLD_KEY = "kuberflow.pin";
-const LOCK_AFTER_MS = 5 * 60 * 1000;
 const MAX_TRIES = 5;
 
 async function hash(pin: string, salt: string) {
@@ -32,79 +32,79 @@ const subscribe = (cb: () => void) => {
 export default function PinLock({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    void createClient()
-      .auth.getUser()
-      .then(async ({ data }) => {
-        if (!data.user) return router.replace("/login");
-        await claimDevice(data.user.id);
-        // A PIN saved before PINs were kept per account belongs to whoever set it; ask for a fresh one.
-        localStorage.removeItem(OLD_KEY);
-        setUser({ id: data.user.id, email: data.user.email ?? data.user.phone ?? "" });
-      });
+    let stopped = false;
+    let retry: number | undefined;
+    async function load() {
+      const auth = createClient().auth;
+      const { data, error } = await auth.getUser();
+      let found = data.user;
+      // A network or server problem is not a logout: use the login saved on this device, or try again.
+      if (!found && isTemporaryAuthError(error)) {
+        found = (await auth.getSession()).data.session?.user ?? null;
+        if (!found) {
+          if (stopped) return;
+          setOffline(true);
+          retry = window.setTimeout(() => void load(), 5000);
+          return;
+        }
+      }
+      if (stopped) return;
+      if (!found) {
+        // Clear what is left of the ended login, or /login would send us straight back here.
+        await auth.signOut({ scope: "local" });
+        return router.replace("/login");
+      }
+      await claimDevice(found.id);
+      // A PIN saved before PINs were kept per account belongs to whoever set it; ask for a fresh one.
+      localStorage.removeItem(OLD_KEY);
+      setOffline(false);
+      setUser({ id: found.id, email: found.email || found.phone || "" });
+    }
+    void load();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+    };
   }, [router]);
   const KEY = user ? pinKey(user.id) : "";
   const raw = useSyncExternalStore(subscribe, () => (KEY ? localStorage.getItem(KEY) : SSR), () => SSR);
   const [justSet, setStored] = useState<Stored | null>(null);
   const stored: Stored | null | undefined =
     justSet ?? (raw === SSR ? undefined : raw ? (JSON.parse(raw) as Stored) : null);
-  /** null until we know whether this tab was unlocked recently. */
+  /** null until we know whether this device was unlocked today. */
   const [locked, setLocked] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
   const [confirm, setConfirm] = useState("");
   const [tries, setTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const lock = useCallback(() => setLocked(true), []);
-  const activeKey = user ? `kuberflow.unlocked.${user.id}` : "";
+  /** One unlock lasts the day, across refreshes, tabs and app restarts (see nextLockTime). */
+  const unlockForToday = useCallback(() => {
+    if (user) rememberUnlock(user.id);
+    setLocked(false);
+  }, [user]);
 
-  // A page refresh keeps the app unlocked: the last activity time lives in this tab's
-  // sessionStorage, which the browser clears when the tab is closed.
   useEffect(() => {
-    if (!activeKey) return;
-    const last = Number(sessionStorage.getItem(activeKey) ?? 0);
+    if (!user) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- decided once the signed-in user is known
-    setLocked(!(last && Date.now() - last < LOCK_AFTER_MS));
-  }, [activeKey]);
+    setLocked(!isUnlocked(user.id));
+  }, [user]);
 
-  // While unlocked, note activity and lock after LOCK_AFTER_MS without any.
+  // While unlocked, lock again once the day is over. Timers pause in the background, so also check on return.
   useEffect(() => {
-    if (!activeKey || locked !== false) return;
-    let last = Date.now();
-    sessionStorage.setItem(activeKey, String(last));
-    const onActive = () => {
-      const now = Date.now();
-      if (now - last > 15_000) {
-        last = now;
-        sessionStorage.setItem(activeKey, String(now));
-      }
+    if (!user || locked !== false) return;
+    const check = () => {
+      if (!isUnlocked(user.id)) setLocked(true);
     };
-    const idle = window.setInterval(() => {
-      if (Date.now() - last > LOCK_AFTER_MS) {
-        sessionStorage.removeItem(activeKey);
-        lock();
-      }
-    }, 30_000);
-    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
-    events.forEach((e) => window.addEventListener(e, onActive, { passive: true }));
+    const timer = window.setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      window.clearInterval(idle);
-      events.forEach((e) => window.removeEventListener(e, onActive));
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
     };
-  }, [activeKey, locked, lock]);
-
-  useEffect(() => {
-    let hiddenAt = 0;
-    const onVisibility = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) {
-        if (activeKey) sessionStorage.removeItem(activeKey);
-        lock();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [lock, activeKey]);
+  }, [user, locked]);
 
   async function setNewPin(e: React.FormEvent) {
     e.preventDefault();
@@ -114,7 +114,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     const value = { salt, hash: await hash(pin, salt), len: pin.length };
     localStorage.setItem(KEY, JSON.stringify(value));
     setStored(value);
-    setLocked(false);
+    unlockForToday();
     setPin("");
     setConfirm("");
     setError(null);
@@ -124,7 +124,7 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   async function check(value: string, submitted: boolean) {
     if (!stored || tries >= MAX_TRIES) return;
     if ((await hash(value, stored.salt)) === stored.hash) {
-      setLocked(false);
+      unlockForToday();
       setTries(0);
       setError(null);
       setPin("");
@@ -158,11 +158,11 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   const tryBio = useCallback(async () => {
     if (!user) return;
     if (await biometricUnlock(user.id)) {
-      setLocked(false);
+      unlockForToday();
       setTries(0);
       setError(null);
     }
-  }, [user]);
+  }, [user, unlockForToday]);
 
   // Ask for fingerprint / face as soon as the lock screen shows.
   useEffect(() => {
@@ -173,12 +173,23 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   async function logOut(forgot: boolean) {
     if (forgot && KEY) localStorage.removeItem(KEY);
     if (forgot && user) localStorage.removeItem(`kuberflow.bio.${user.id}`);
-    if (activeKey) sessionStorage.removeItem(activeKey);
-    await createClient().auth.signOut();
+    forgetUnlocks();
+    // Only this device: the default would also log out the person's other devices.
+    await createClient().auth.signOut({ scope: "local" });
     router.replace("/login");
     router.refresh();
   }
 
+  if (!user && offline)
+    return (
+      <div className="flex flex-col items-center gap-3 p-8 text-sm">
+        <p className="opacity-70">Connection problem. Trying again…</p>
+        {/* A reload skips the minute the login library waits after a failed refresh. */}
+        <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white" onClick={() => window.location.reload()}>
+          Try again now
+        </button>
+      </div>
+    );
   if (stored === undefined || !user || (stored && locked === null)) return null;
   if (stored && !locked) return <>{children}</>;
 
