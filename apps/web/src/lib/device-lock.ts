@@ -8,6 +8,33 @@
 export const pinKey = (userId: string) => `kuberflow.pin.${userId}`;
 export const bioKey = (userId: string) => `kuberflow.bio.${userId}`;
 
+const UNLOCK_PREFIX = "kuberflow.unlocked.";
+const LOCK_HOUR = 4;
+
+/** One unlock lasts for the day: the app locks again at the next 4 AM on this device's clock. */
+export function nextLockTime(now: Date): number {
+  const at = new Date(now);
+  at.setHours(LOCK_HOUR, 0, 0, 0);
+  if (at <= now) at.setDate(at.getDate() + 1);
+  return at.getTime();
+}
+
+/** Remembered across tabs and app restarts, so closing the app does not ask for the PIN again. */
+export const rememberUnlock = (userId: string) =>
+  localStorage.setItem(UNLOCK_PREFIX + userId, String(nextLockTime(new Date())));
+
+export function isUnlocked(userId: string): boolean {
+  const until = Number(localStorage.getItem(UNLOCK_PREFIX + userId) ?? 0);
+  const now = new Date();
+  // The upper limit ignores a value saved while the device clock was wrong.
+  return until > now.getTime() && until <= nextLockTime(now);
+}
+
+/** On logout: the next login on this device starts locked. */
+export function forgetUnlocks() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith(UNLOCK_PREFIX)) localStorage.removeItem(k);
+}
+
 const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));

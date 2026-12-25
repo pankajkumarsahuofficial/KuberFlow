@@ -9,12 +9,16 @@ import PortalAutoImport from "@/components/portal-auto-import";
 import QueueBanner from "@/components/queue-banner";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
+import { isTemporaryAuthError } from "@/lib/supabase/temporary";
 import { redirect } from "next/navigation";
 
 async function UserEmail() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/login");
+  const { data, error } = await supabase.auth.getClaims();
+  if (!data?.claims) {
+    if (isTemporaryAuthError(error)) return null;
+    redirect("/login");
+  }
   const email = String(data.claims.email ?? "");
   return (
     <Link href="/app/profile" className="flex items-center gap-2 text-sm opacity-80 hover:opacity-100" title="Your profile">

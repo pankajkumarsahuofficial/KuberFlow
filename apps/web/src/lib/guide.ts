@@ -235,7 +235,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/settings",
         title: "Settings",
         what: "App PIN lock, download all your data, clear data that is not yours, and delete your account.",
-        steps: ["Set a PIN so the app locks when you leave it.", "Download your data any time as a backup.", "If someone else's broker account or statement was added by mistake, clear just that part under Clear saved data.", "One login keeps one person's data. Another person's file or broker account is not saved until the old data is cleared."],
+        steps: ["Set a PIN to lock the app. You enter it once a day; the app locks again at 4 AM or when you log out.", "Download your data any time as a backup.", "If someone else's broker account or statement was added by mistake, clear just that part under Clear saved data.", "One login keeps one person's data. Another person's file or broker account is not saved until the old data is cleared."],
       },
       {
         id: "support",
