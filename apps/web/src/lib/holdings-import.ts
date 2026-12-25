@@ -19,8 +19,11 @@ export interface Holdings {
   unmatched: number;
 }
 
+/** Groww's own file names do not say Groww: "Stocks_Holdings_Statement_<client code>_<date>.xlsx", "Mutual_Funds_<client code>_<from>_<to>.xlsx". */
+const GROWW_FILE = /groww|^(stocks_holdings_statement|mutual_funds)_\d{6,}_/i;
+
 export const looksGroww = (fileName: string, table: string[][]) =>
-  /groww/i.test(fileName) || table.slice(0, 10).some((r) => r.some((c) => /groww/i.test(c)));
+  GROWW_FILE.test(fileName) || table.slice(0, 10).some((r) => r.some((c) => /groww/i.test(c)));
 
 export function reportOwner(table: string[][], groww: boolean): ReportOwner {
   const lines = table.map((r) => r.join(" "));
