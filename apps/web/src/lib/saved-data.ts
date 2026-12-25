@@ -1,7 +1,7 @@
 "use client";
 
 import { db, userId } from "@/lib/db";
-import { notSetUp, type OwnerRow } from "@/lib/data-owner";
+import { notSetUp, readConflict, type Conflict, type OwnerRow } from "@/lib/data-owner";
 
 /** Scopes clear_my_data (migration 0022) understands, besides "bank:<account id>" and "all". */
 export const SOURCE_NAME: Record<string, string> = {
@@ -79,8 +79,11 @@ export async function clearSaved(scope: string) {
   if (error) throw new Error(error.message);
 }
 
-/** "Both are mine": accept the waiting account next to the saved one. */
+export const loadConflict = async (source: string): Promise<Conflict> => readConflict(db(), await userId(), source);
+
+/** "It is my own second account". Refused when the name or PAN shows another person. */
 export async function acceptPending(source: string) {
+  if ((await loadConflict(source)).certain) throw new Error("This is another person's data. Clear the saved data first, or use a separate login for them.");
   const { error } = await db().from("data_owners").update({ status: "ok" }).eq("source", source).eq("status", "pending");
   if (error) throw new Error(error.message);
 }

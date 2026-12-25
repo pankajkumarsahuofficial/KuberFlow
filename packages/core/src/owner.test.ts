@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNVERIFIED, compareOwner, findBankAccount, findClient, findPans, markBankDuplicates, tradeOverlap } from "./owner";
+import { UNVERIFIED, compareOwner, findBankAccount, findClientId, findHolder, findPans, markBankDuplicates, sameName, tradeOverlap } from "./owner";
 
 describe("compareOwner", () => {
   it("accepts the account already saved, whatever the overlap", () => {
@@ -36,15 +36,38 @@ describe("ids in documents", () => {
     expect(findPans(["PAN of employer AAACS1234K", "PAN of employee abcpk1234f", "ABCPK1234F"])).toEqual(["ABC•••••4F"]);
   });
   it("reads a broker client id, not a column heading", () => {
-    expect(findClient(["Name ASHA RAO", "Client ID AB1234"])).toEqual({ id: "AB1234", name: "ASHA RAO" });
-    expect(findClient(["Unique Client Code: 9876543210"]).id).toBe("9876543210");
-    expect(findClient(["Client ID Symbol Date"]).id).toBeNull();
+    expect(findClientId(["Name ASHA RAO", "Client ID AB1234"])).toBe("AB1234");
+    expect(findClientId(["Unique Client Code: 9876543210"])).toBe("9876543210");
+    expect(findClientId(["Client ID Symbol Date"])).toBeNull();
   });
   it("reads the last digits of a bank account number", () => {
     expect(findBankAccount(["Account Number : _00000012345678901 Branch"])).toBe("••8901");
     expect(findBankAccount(["A/c No. XXXXXX4321"])).toBe("••4321");
     expect(findBankAccount(["Account No 12345678901 01/04/2026"])).toBe("••8901");
     expect(findBankAccount(["Account statement from 01-04-2026"])).toBeNull();
+  });
+});
+
+describe("names", () => {
+  it("treats different ways of writing one name as the same person", () => {
+    for (const [a, b] of [
+      ["ASHA RAO", "Rao Asha"],
+      ["Mr. ARUN KUMAR RAO", "ARUN RAO"],
+      ["A K RAO", "ARUN KUMAR RAO"],
+      ["AK Rao", "ARUN KUMAR RAO"],
+      ["CHITRANJAN RAO", "CHITTRANJAN RAO"],
+    ])
+      expect(sameName(a!, b!), `${a} / ${b}`).toBe(true);
+  });
+  it("does not take a family member for the same person", () => {
+    expect(sameName("ASHA RAO", "ARUN RAO")).toBe(false);
+    expect(sameName("ARUN KUMAR RAO", "SUNITA RAO")).toBe(false);
+    expect(sameName("ASHA RAO", "RAVI KUMAR")).toBe(false);
+  });
+  it("finds the holder's name, not a heading", () => {
+    expect(findHolder(["Account Name : Mr. ASHA RAO Branch : RAIPUR"])).toBe("Mr. ASHA RAO");
+    expect(findHolder(["Name ASHA RAO"])).toBe("ASHA RAO");
+    expect(findHolder(["Name Symbol ISIN", "Name of Branch RAIPUR", "Scheme Name HDFC FLEXI CAP"])).toBeNull();
   });
 });
 

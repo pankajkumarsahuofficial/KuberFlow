@@ -1,6 +1,6 @@
 "use client";
 
-import { bulkKey, findClient, parseDividendReport, parseHoldingsStatement, skipExisting, type DividendRow, type StatementRow } from "@kuberflow/core";
+import { bulkKey, findClientId, findHolder, parseDividendReport, parseHoldingsStatement, skipExisting, type DividendRow, type StatementRow } from "@kuberflow/core";
 import Link from "next/link";
 import { useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
@@ -25,8 +25,8 @@ export default function ReportImportPage() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** Groww client id printed in the report; other brokers' reports are not told apart here. */
-  const [owner, setOwner] = useState<{ ids: string[]; name: string | null }>({ ids: [], name: null });
+  /** Whose report this is. For brokers other than Groww only the name is compared. */
+  const [owner, setOwner] = useState<{ source: "groww" | "person"; ids: string[]; name: string | null }>({ source: "person", ids: [], name: null });
   const [conflict, setConflict] = useState(false);
 
   usePendingFile("holdings", (f) => void read(f));
@@ -48,10 +48,11 @@ export default function ReportImportPage() {
     try {
       const table = await readTable(f);
       const groww = /groww/i.test(f.name) || table.slice(0, 10).some((r) => r.some((c) => /groww/i.test(c)));
-      const c = groww ? findClient(table.map((r) => r.join(" "))) : { id: null, name: null };
-      const who = { ids: c.id ? [c.id] : [], name: c.name };
+      const lines = table.map((r) => r.join(" "));
+      const client = groww ? findClientId(lines) : null;
+      const who = { source: groww ? ("groww" as const) : ("person" as const), ids: client ? [client] : [], name: findHolder(lines) };
       setOwner(who);
-      if (groww && !(await mayBeSaved(db(), await userId(), "groww", who))) return setConflict(true);
+      if (!(await mayBeSaved(db(), await userId(), who.source, who))) return setConflict(true);
       const h = parseHoldingsStatement(table);
       if (h.found) {
         let rows = h.rows;
@@ -123,7 +124,7 @@ export default function ReportImportPage() {
         await db().from("imports").insert({ user_id: uid, source: "dividend_report", file_name: file?.name ?? "", rows_imported: fresh.length, rows_skipped: parsed.rows.length - fresh.length });
         setDone(`${fresh.length} dividends added${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} already here` : ""}.`);
       }
-      await rememberOwner(db(), uid, "groww", owner);
+      await rememberOwner(db(), uid, owner.source, owner);
       setParsed(null);
     } catch (e) {
       setError((e as Error).message);
@@ -157,7 +158,7 @@ export default function ReportImportPage() {
       )}
       {conflict && (
         <OwnerConflict
-          source="groww"
+          source={owner.source}
           onResolved={(how) => {
             setConflict(false);
             if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");

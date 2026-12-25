@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ghostBtnCls, inputCls } from "@/components/ui";
-import type { OwnerRow } from "@/lib/data-owner";
-import { SOURCE_NAME, acceptPending, clearSaved, describeSaved, dropPending, listOwners, listSaved, type SavedSource } from "@/lib/saved-data";
+import type { Conflict, OwnerRow } from "@/lib/data-owner";
+import { SOURCE_NAME, acceptPending, clearSaved, describeSaved, dropPending, listSaved, loadConflict, type SavedSource } from "@/lib/saved-data";
 
 const dangerCls = "rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
-const ownerText = (o: OwnerRow) => (o.owner_id === "unverified" ? "account number not shown" : `${o.owner_id}${o.owner_name ? ` (${o.owner_name})` : ""}`);
+const ownerText = (o: OwnerRow) => {
+  const id = o.owner_id === "unverified" || o.owner_id.startsWith("name:") ? "" : o.owner_id;
+  return id && o.owner_name ? `${id} (${o.owner_name})` : id || o.owner_name || "account number not shown";
+};
 
 /** Deleting cannot be undone, so it needs the word CLEAR typed first. */
 function ConfirmClear({ scope, label, onDone, onCancel }: { scope: string; label: string; onDone: () => void; onCancel: () => void }) {
@@ -51,33 +54,33 @@ function ConfirmClear({ scope, label, onDone, onCancel }: { scope: string; label
   );
 }
 
-const WHAT: Record<string, string> = { pan: "This document has a different person's PAN", mf: "These mutual fund transactions look like someone else's" };
+const PERSON_WHAT = "This file belongs to another person";
 
-/** Asks what to do when a new file or broker account looks like another person's. Nothing has been saved at this point. */
-export function OwnerConflict({ source, onResolved }: { source: string; onResolved: (how: "skip" | "both" | "cleared") => void }) {
+/**
+ * Shown when a new file or broker account looks like another person's. One login holds one person's
+ * data: nothing has been saved, and nothing can be until the other person's data is cleared.
+ */
+export function OwnerConflict({ source, onResolved }: { source: string; onResolved: (how: "skip" | "mine" | "cleared") => void }) {
   const bank = source.startsWith("bank:");
-  // A different PAN means a different person, so the clean start is everything, not one source.
-  const scope = source === "pan" ? "all" : source;
-  const [owners, setOwners] = useState<OwnerRow[]>([]);
+  const [info, setInfo] = useState<Conflict | null>(null);
   const [saved, setSaved] = useState("");
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"clear" | "mine" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void Promise.all([listOwners(), describeSaved(scope)])
-      .then(([o, s]) => {
-        setOwners(o.filter((r) => r.source === source));
-        setSaved(s);
-      })
-      .catch((e) => setError((e as Error).message));
-  }, [source, scope]);
+    void (async () => {
+      const c = await loadConflict(source);
+      setSaved(await describeSaved(c.scope));
+      setInfo(c);
+    })().catch((e) => setError((e as Error).message));
+  }, [source]);
 
-  async function act(how: "skip" | "both") {
+  async function act(how: "skip" | "mine") {
     setBusy(true);
     setError(null);
     try {
-      await (how === "both" ? acceptPending(source) : dropPending(source));
+      await (how === "mine" ? acceptPending(source) : dropPending(source));
       onResolved(how);
     } catch (e) {
       setError((e as Error).message);
@@ -86,40 +89,78 @@ export function OwnerConflict({ source, onResolved }: { source: string; onResolv
     }
   }
 
-  const old = owners.filter((o) => o.status === "ok").map(ownerText);
-  const now = owners.find((o) => o.status === "pending");
+  const thing = bank ? "bank account" : `${SOURCE_NAME[source] ?? "broker"} account`;
+  const old = info ? [...new Set(info.saved.map(ownerText))] : [];
   return (
     <section role="alert" className="mt-3 rounded-xl border border-amber-600/60 bg-amber-500/10 p-4 text-sm">
-      <h2 className="font-semibold">
-        {WHAT[source] ?? (bank ? "This statement is from a different bank account" : `This ${SOURCE_NAME[source] ?? "broker"} account looks like someone else's`)}
-      </h2>
-      <ul className="mt-2 list-disc pl-5">
-        <li>
-          Already saved: {old.length ? old.join(", ") : "account number not recorded"}
-          {saved && ` · ${saved}`}
-        </li>
-        {now && <li>New: {ownerText(now)}</li>}
-      </ul>
-      <p className="mt-2">Nothing has been added or deleted. What should Kuberflow do?</p>
-      {bank && <p className="mt-1 opacity-80">If this is another bank account of yours, choose that account above instead, or add it on the Accounts page.</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => void act("skip")}>
-          Don&apos;t add the new data
-        </button>
-        <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => void act("both")}>
-          Both are mine, keep both
-        </button>
-        <button type="button" className={`${ghostBtnCls} text-red-700 dark:text-red-400`} disabled={busy} onClick={() => setAsking(true)}>
-          Clear the old data, use the new
-        </button>
-      </div>
-      {asking && (
-        <ConfirmClear
-          scope={scope}
-          label={scope === "all" ? `everything saved in this login${saved ? ` (${saved}, and all other entries)` : ""}, except Tax Records files` : saved || "the saved data"}
-          onDone={() => onResolved("cleared")}
-          onCancel={() => setAsking(false)}
-        />
+      {!info && !error && <p>Checking whose data this is…</p>}
+      {info && (
+        <>
+          <h2 className="font-semibold">
+            {!info.certain
+              ? `This is a different ${thing} from the one already saved`
+              : source === "pan" || source === "person" || source === "mf" || bank
+                ? PERSON_WHAT
+                : `This ${thing} belongs to another person`}
+          </h2>
+          <ul className="mt-2 list-disc pl-5">
+            <li>
+              Already saved: {old.length ? old.join(", ") : "account number not recorded"}
+              {saved && ` · ${saved}`}
+            </li>
+            {info.pending && <li>New: {ownerText(info.pending)}</li>}
+          </ul>
+          <p className="mt-2">
+            <b>Not saved.</b>{" "}
+            {info.certain
+              ? "One login keeps only one person's data. Clear the saved data first, or use a separate login for the other person."
+              : "One login keeps only one person's data. If this is another person's, clear the saved data first or use a separate login for them."}
+          </p>
+          {bank && !info.certain && <p className="mt-1 opacity-80">If this is another bank account of yours, choose that account above, or add it on the Accounts page.</p>}
+          {info.certain && info.saved.some((r) => r.source === "profile") && (
+            <p className="mt-1 opacity-80">
+              The name on your{" "}
+              <Link href="/app/profile" className="underline">
+                Profile
+              </Link>{" "}
+              is compared too. If it is wrong, correct it there.
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => void act("skip")}>
+              Don&apos;t add the new data
+            </button>
+            <button type="button" className={`${ghostBtnCls} text-red-700 dark:text-red-400`} disabled={busy} onClick={() => setAsking("clear")}>
+              Clear the saved data first
+            </button>
+            {!info.certain && (
+              <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => setAsking("mine")}>
+                It is my own second account
+              </button>
+            )}
+          </div>
+          {asking === "clear" && (
+            <ConfirmClear
+              scope={info.scope}
+              label={info.scope === "all" ? `everything saved in this login${saved ? ` (${saved}, and all other entries)` : ""}, except Tax Records files` : saved || "the saved data"}
+              onDone={() => onResolved("cleared")}
+              onCancel={() => setAsking(null)}
+            />
+          )}
+          {asking === "mine" && (
+            <div className="mt-2 rounded-lg border border-amber-600/60 p-3">
+              <p>Kuberflow could not read a name to check this. Are both accounts in your own name? If not, two people&apos;s figures will be mixed in your tax.</p>
+              <div className="mt-2 flex gap-2">
+                <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => void act("mine")}>
+                  Yes, both are in my name
+                </button>
+                <button type="button" className={ghostBtnCls} disabled={busy} onClick={() => setAsking(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
       <ErrorNote error={error} />
     </section>
