@@ -120,8 +120,11 @@ export function missingFundTrades(
   return { add, skipped };
 }
 
-/** Executed orders from Groww's stock order history. Rights entitlements and rows without a value are left out. */
-export function parseStockOrders(rows: string[][]): HistoryTrade[] {
+/**
+ * Executed orders from Groww's stock order history. Rights entitlements are left out, and so are rows without a
+ * value unless `held` (Groww's own holdings, at buy price) has exactly that quantity of it.
+ */
+export function parseStockOrders(rows: string[][], held: { isin: string; qty: number; price: number }[] = []): HistoryTrade[] {
   const h = rows.findIndex((r) => r.some((c) => /^isin$/i.test(c.trim())) && r.some((c) => /^execution date/i.test(c.trim())));
   if (h < 0) return [];
   const at = (re: RegExp) => rows[h]!.findIndex((c) => re.test(c.trim()));
@@ -129,10 +132,11 @@ export function parseStockOrders(rows: string[][]): HistoryTrade[] {
   if (Object.values(c).some((i) => i < 0)) return [];
   return rows.slice(h + 1).flatMap((r) => {
     const qty = Number((r[c.qty] ?? "").replace(/,/g, ""));
-    const value = Number((r[c.value] ?? "").replace(/,/g, ""));
     const date = parseIndianDate((r[c.date] ?? "").trim().slice(0, 10));
     const side = (r[c.type] ?? "").trim().toUpperCase();
     const isin = (r[c.isin] ?? "").trim().toUpperCase();
+    const own = side === "BUY" ? held.find((x) => x.isin === isin && Math.abs(x.qty - qty) < 1e-6) : undefined;
+    const value = Number((r[c.value] ?? "").replace(/,/g, "")) || (own ? own.price * qty : 0);
     if (!/^executed$/i.test((r[c.status] ?? "").trim()) || !date || !(qty > 0) || !(value > 0) || (side !== "BUY" && side !== "SELL") || !/^IN(E|F|[0-7])[A-Z0-9]{9}$/.test(isin)) return [];
     return [{ segment: "EQ" as const, symbol: (r[c.symbol] ?? "").trim() || isin, isin, date, side, qty, price: r4(value / qty) }];
   });

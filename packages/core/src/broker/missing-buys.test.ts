@@ -22,6 +22,11 @@ describe("parseSoldLots", () => {
   });
 });
 
+it("keeps bonus shares, which cost nothing", () => {
+  const row = (rate: number | string) => ["Test Ltd", "1", "TEST", A, "EQ", 10, "10-11-2022", rate, 0, "19-08-2024", 193];
+  expect(parseSoldLots([upstox[0]!, row(0), row("")]).map((l) => l.buyPrice)).toEqual([0]);
+});
+
 describe("missingBuys", () => {
   const lots = parseSoldLots(upstox);
   const saved = [

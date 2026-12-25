@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import FullHistory from "@/components/full-history";
 import MissingBuys from "@/components/missing-buys";
+import SplitFixes from "@/components/split-fixes";
 import RepeatTrades from "@/components/repeat-trades";
 import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
@@ -193,6 +194,7 @@ export default function PortfolioPage() {
 
       <RepeatTrades trades={trades!} onRemoved={reload} />
       <FullHistory trades={trades!} onAdded={reload} />
+      <SplitFixes trades={trades!} unmatched={view.unmatched} onFixed={reload} />
       <MissingBuys trades={trades!} unmatched={view.unmatched} onAdded={reload} />
 
       {trades!.length === 0 && (

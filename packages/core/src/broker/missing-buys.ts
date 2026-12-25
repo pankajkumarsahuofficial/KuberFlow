@@ -22,7 +22,7 @@ function day(c: Cell): string | null {
   return parseIndianDate(text(c));
 }
 
-/** Reads the lots from Groww's stock capital gains report or the Equities sheet of Upstox's tax report. */
+/** Reads the lots (bonus shares have a buy price of 0) from Groww's stock capital gains report or the Equities sheet of Upstox's tax report. */
 export function parseSoldLots(table: Cell[][]): SoldLot[] {
   const out: SoldLot[] = [];
   let col: Record<"name" | "isin" | "qty" | "buyDate" | "buyPrice" | "sellDate" | "sellPrice", number> | null = null;
@@ -52,7 +52,7 @@ export function parseSoldLots(table: Cell[][]): SoldLot[] {
       sellDate: day(row[col.sellDate]) ?? "",
       sellPrice: Number(row[col.sellPrice]),
     };
-    if (/^IN[A-Z0-9]{10}$/.test(lot.isin) && lot.qty > 0 && lot.buyPrice > 0 && lot.sellPrice > 0 && lot.buyDate && lot.sellDate) out.push(lot);
+    if (/^IN[A-Z0-9]{10}$/.test(lot.isin) && lot.qty > 0 && text(row[col.buyPrice]) && lot.buyPrice >= 0 && lot.sellPrice > 0 && lot.buyDate && lot.sellDate) out.push(lot);
   }
   return out;
 }
@@ -92,6 +92,9 @@ export function missingBuys(
   return out;
 }
 
+/** A split gives a share a new ISIN (INE596I01012 became INE596I01020); the company and share type stay the same. */
+export const shareKey = (isin: string) => (/^INE/.test(isin) ? isin.slice(0, 9) : isin);
+
 const DAY = 86_400_000;
 
 /**
@@ -104,7 +107,5 @@ export function missingSales(lots: SoldLot[], saved: { isin: string | null; date
   if (!sells.length) return [];
   const first = sells.reduce((d, t) => (t.date < d ? t.date : d), sells[0]!.date);
   const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) <= 5 * DAY;
-  // A split gives a share a new ISIN (INE596I01012 became INE596I01020), so only the company and share type are compared.
-  const share = (isin: string) => (/^INE/.test(isin) ? isin.slice(0, 9) : isin);
-  return lots.filter((l) => l.sellDate >= first && !sells.some((t) => (!t.isin || share(t.isin) === share(l.isin)) && near(t.date, l.sellDate)));
+  return lots.filter((l) => l.sellDate >= first && !sells.some((t) => (!t.isin || shareKey(t.isin) === shareKey(l.isin)) && near(t.date, l.sellDate)));
 }
