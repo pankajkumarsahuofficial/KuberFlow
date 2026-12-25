@@ -4,6 +4,9 @@ import { findClientId, findHolder, parseHoldingsStatement, type StatementRow } f
 import { rememberOwner } from "@/lib/data-owner";
 import { db, today, userId } from "@/lib/db";
 
+/** Window event: holdings were saved in the background, so open pages should read them again. */
+export const HOLDINGS_CHANGED = "kuberflow:holdings-changed";
+
 /** Whose report this is. For brokers other than Groww only the name is compared. */
 export interface ReportOwner {
   source: "groww" | "person";

@@ -4,6 +4,7 @@ import PageHelp from "@/components/page-help";
 import PinLock from "@/components/pin-lock";
 import ThemeToggle from "@/components/theme-toggle";
 import SideNav, { BottomNav, TopNav } from "@/components/side-nav";
+import GrowwAutoImport from "@/components/groww-auto-import";
 import QueueBanner from "@/components/queue-banner";
 import SignOutButton from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/server";
@@ -48,6 +49,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <Suspense fallback={null}>
           <TopNav />
           <QueueBanner />
+          <GrowwAutoImport />
         </Suspense>
         <div className="flex flex-1 flex-col md:flex-row">
           <Suspense fallback={null}>
