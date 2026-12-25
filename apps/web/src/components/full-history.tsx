@@ -27,14 +27,22 @@ function withIds(rows: HistoryTrade[]) {
 export default function FullHistory({ trades, onAdded }: { trades: TradeRec[]; onAdded: () => void }) {
   const allowed = useCanUseRecords();
   const [files, setFiles] = useState<Awaited<ReturnType<typeof loadHistories>>>([]);
+  const [held, setHeld] = useState<{ isin: string; qty: number; price: number }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
     let live = true;
-    loadHistories().then(
-      (f) => live && setFiles(f),
+    // Groww's own holdings carry the buy price, which its order history leaves at 0 for some bonds.
+    const holdings = db().from("statement_holdings").select("isin,qty,price,as_on").eq("source", "groww").order("as_on", { ascending: false });
+    Promise.all([loadHistories(), holdings]).then(
+      ([f, h]) => {
+        if (!live) return;
+        const rows = h.data ?? [];
+        setHeld(rows.filter((r) => r.as_on === rows[0]!.as_on).map((r) => ({ isin: r.isin ?? "", qty: Number(r.qty), price: Number(r.price) })));
+        setFiles(f);
+      },
       (e) => live && setError((e as Error).message),
     );
     return () => {
@@ -57,7 +65,7 @@ export default function FullHistory({ trades, onAdded }: { trades: TradeRec[]; o
     } else if (/stocks_order/i.test(f.file)) {
       // The same order in two downloads counts once; equal orders inside one file all count.
       const mine = new Map<string, HistoryTrade[]>();
-      for (const t of f.sheets.flatMap(parseStockOrders)) {
+      for (const t of f.sheets.flatMap((s) => parseStockOrders(s, held))) {
         const k = [t.isin, t.date, t.side, t.qty, t.price].join("|");
         mine.set(k, [...(mine.get(k) ?? []), t]);
       }
