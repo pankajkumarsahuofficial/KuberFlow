@@ -1,6 +1,7 @@
 import { mapKiteHoldings, mapKiteTrades, mapMfHoldings, markDuplicates, type BrokerMfHolding, type KiteHolding, type KiteTrade } from "@kuberflow/core";
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { createClient } from "@/lib/supabase/server";
 import { ZERODHA_STATE_COOKIE, zerodhaConfig } from "@/lib/zerodha";
 
@@ -44,7 +45,8 @@ export async function GET(request: NextRequest) {
     }),
     cache: "no-store",
   });
-  const token = ((await tokenRes.json().catch(() => ({}))) as { data?: { access_token?: string } }).data?.access_token;
+  const session = ((await tokenRes.json().catch(() => ({}))) as { data?: { access_token?: string; user_id?: string; user_name?: string } }).data;
+  const token = session?.access_token;
   if (!tokenRes.ok || !token) return back("error", { reason: `login ${tokenRes.status}` });
 
   const kite = async <T,>(path: string): Promise<T[]> => {
@@ -70,6 +72,13 @@ export async function GET(request: NextRequest) {
     method: "DELETE",
     headers: { "X-Kite-Version": "3" },
   }).catch(() => undefined);
+
+  const owner = { ids: session.user_id ? [session.user_id.toUpperCase()] : [], name: session.user_name ?? null };
+  try {
+    if (!(await mayBeSaved(supabase, auth.user.id, "zerodha", owner))) return back("other-owner");
+  } catch (e) {
+    return back("error", { reason: (e as Error).message });
+  }
 
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
@@ -139,6 +148,7 @@ export async function GET(request: NextRequest) {
       added = ins.data?.length ?? 0;
     }
   }
+  await rememberOwner(supabase, auth.user.id, "zerodha", owner).catch(() => undefined);
   await supabase.from("audit_log").insert({ user_id: auth.user.id, action: "zerodha_import" });
   return back("done", { holdings: String(holdings.length), found: String(mapped.rows.length), added: String(added) });
 }

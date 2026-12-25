@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { importUpstoxHoldings, importUpstoxTrades } from "@/lib/upstox-import";
+import { OtherOwnerError } from "@/lib/data-owner";
+import { importUpstox } from "@/lib/upstox-import";
 
 export const maxDuration = 60;
 
@@ -18,12 +19,17 @@ export async function GET(request: NextRequest) {
   if (!auth.user) return NextResponse.redirect(new URL("/login", origin));
   const token = await supabase.rpc("get_broker_secret", { p_broker: "upstox_analytics" });
   if (token.error || typeof token.data !== "string" || !token.data) return back("no-token");
-  const h = await importUpstoxHoldings(supabase, auth.user.id, token.data);
   try {
-    const r = await importUpstoxTrades(supabase, auth.user.id, token.data, "Upstox (analytics token)");
-    return back("done", { found: String(r.found), added: String(r.added), holdings: "count" in h ? String(h.count) : "failed", hreason: "error" in h ? h.error : "" });
+    const { trades: t, holdings: h } = await importUpstox(supabase, auth.user.id, token.data, "Upstox (analytics token)");
+    if ("error" in t && "error" in h) return back("error", { reason: `${h.error}; trades: ${t.error}` });
+    return back("done", {
+      found: "found" in t ? String(t.found) : "0",
+      added: "found" in t ? String(t.added) : "0",
+      ...("error" in t ? { treason: t.error } : {}),
+      holdings: "count" in h ? String(h.count) : "failed",
+      hreason: "error" in h ? h.error : "",
+    });
   } catch (e) {
-    if ("count" in h) return back("done", { found: "0", added: "0", holdings: String(h.count), treason: (e as Error).message });
-    return back("error", { reason: `${h.error}; trades: ${(e as Error).message}` });
+    return e instanceof OtherOwnerError ? back("other-owner") : back("error", { reason: (e as Error).message });
   }
 }

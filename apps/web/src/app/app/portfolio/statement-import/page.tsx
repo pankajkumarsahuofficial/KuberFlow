@@ -1,10 +1,12 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { parseDepositoryCas, toPaise, type DepositoryCas } from "@kuberflow/core";
+import { findPans, parseDepositoryCas, toPaise, type DepositoryCas } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 
@@ -28,19 +30,27 @@ export default function StatementImportPage() {
   }, [auto, file]);
   const [cas, setCas] = useState<DepositoryCas | null>(null);
   const [asOn, setAsOn] = useState("");
+  const [pans, setPans] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function read(e: React.FormEvent) {
-    e.preventDefault();
+  async function read(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!file) return;
+    setConflict(false);
+    setCas(null);
     setBusy(true);
     setError(null);
     setDone(null);
     try {
-      const r = parseDepositoryCas(await pdfLines(file, password.trim()));
+      const lines = await pdfLines(file, password.trim());
+      const r = parseDepositoryCas(lines);
       if (r.holdings.length === 0) throw new Error("No holdings found. Please make sure this is the NSDL or CDSL consolidated account statement (CAS).");
+      const ids = findPans(lines);
+      setPans(ids);
+      if (!(await mayBeSaved(db(), await userId(), "pan", { ids }))) return setConflict(true);
       setCas(r);
       setAsOn(r.asOn ?? "");
     } catch (err) {
@@ -76,6 +86,7 @@ export default function StatementImportPage() {
           { onConflict: "user_id,source,as_on,isin" },
         );
       if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? "This feature is being set up. Please try again in a few minutes." : error.message);
+      await rememberOwner(db(), uid, "pan", { ids: pans });
       setDone(`${cas.holdings.length} holdings saved for ${asOn}.`);
       setCas(null);
     } catch (err) {
@@ -144,6 +155,16 @@ export default function StatementImportPage() {
         <p className="mt-2 text-xs opacity-60">The PDF and password stay in your browser. Only the holdings you save are stored.</p>
       </Card>
 
+      {conflict && (
+        <OwnerConflict
+          source="pan"
+          onResolved={(how) => {
+            setConflict(false);
+            if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
+            else void read();
+          }}
+        />
+      )}
       {cas && (
         <Card title={`${cas.holdings.length} holdings, ${inr(total)}`}>
           <div className="mb-3 grid gap-3 sm:grid-cols-3">

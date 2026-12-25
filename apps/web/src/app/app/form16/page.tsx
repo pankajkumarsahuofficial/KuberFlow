@@ -1,10 +1,12 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { fromPaise, parseForm16Lines, toPaise } from "@kuberflow/core";
+import { findPans, fromPaise, parseForm16Lines, toPaise } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 import type { Form16Row } from "@/lib/tax-data";
@@ -40,6 +42,8 @@ export default function Form16Page() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [pans, setPans] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
 
   const load = useCallback(async () => {
     const { data, error } = await db().from("form16").select("*").order("fy", { ascending: false });
@@ -54,9 +58,12 @@ export default function Form16Page() {
     void load();
   }, [load]);
 
-  async function read(e: React.FormEvent) {
-    e.preventDefault();
+  async function read(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!file) return;
+    setConflict(false);
+    setForm(null);
+    setPans([]);
     setBusy(true);
     setError(null);
     setSaved(false);
@@ -66,6 +73,9 @@ export default function Form16Page() {
         setError("This PDF has no readable text (it looks like a scanned copy). Please download Form 16 from TRACES or your payroll portal as a normal PDF, or type the figures in below.");
         return;
       }
+      const ids = findPans(lines);
+      setPans(ids);
+      if (!(await mayBeSaved(db(), await userId(), "pan", { ids }))) return setConflict(true);
       const d = parseForm16Lines(lines);
       const s = (n: number | null) => (n === null ? "" : String(n));
       setForm({ fy: d.fy ?? fyOf(today()), employer: d.employer ?? "", tan: d.tan ?? "", gross: s(d.grossSalary), exempt: s(d.exemptAllowances), pt: s(d.professionalTax), tds: s(d.tds) });
@@ -100,6 +110,7 @@ export default function Form16Page() {
         { onConflict: "user_id,fy,employer" },
       );
     if (error) return setError(error.message);
+    await rememberOwner(db(), await userId(), "pan", { ids: pans }).catch((err) => setError((err as Error).message));
     setSaved(true);
     setForm(null);
     setFile(null);
@@ -136,13 +147,23 @@ export default function Form16Page() {
             <button className={btnCls} disabled={!file || busy}>
               {busy ? "Reading..." : "Read Form 16"}
             </button>
-            <button type="button" className={ghostBtnCls} onClick={() => setForm({ ...blank, fy: fyOf(today()) })}>
+            <button type="button" className={ghostBtnCls} onClick={() => { setPans([]); setForm({ ...blank, fy: fyOf(today()) }); }}>
               Type it in
             </button>
           </div>
         </form>
       </Card>
 
+      {conflict && (
+        <OwnerConflict
+          source="pan"
+          onResolved={(how) => {
+            setConflict(false);
+            void load();
+            if (how !== "skip") void read();
+          }}
+        />
+      )}
       {form && (
         <Card title="2. Check and save">
           <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">

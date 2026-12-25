@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { claimDevice } from "@/lib/device-owner";
 import { createClient } from "@/lib/supabase/client";
 import { biometricEnabled, biometricUnlock, pinKey } from "@/lib/device-lock";
 
@@ -34,8 +35,9 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void createClient()
       .auth.getUser()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         if (!data.user) return router.replace("/login");
+        await claimDevice(data.user.id);
         // A PIN saved before PINs were kept per account belongs to whoever set it; ask for a fresh one.
         localStorage.removeItem(OLD_KEY);
         setUser({ id: data.user.id, email: data.user.email ?? data.user.phone ?? "" });

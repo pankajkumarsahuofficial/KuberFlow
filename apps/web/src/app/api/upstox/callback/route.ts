@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
-import { importUpstoxHoldings, importUpstoxTrades } from "@/lib/upstox-import";
+import { OtherOwnerError } from "@/lib/data-owner";
+import { importUpstox } from "@/lib/upstox-import";
 
 export const maxDuration = 60;
 
@@ -47,10 +48,11 @@ export async function GET(request: NextRequest) {
   if (!tokenRes.ok || !token) return back("error", { reason: `login ${tokenRes.status}` });
 
   try {
-    const h = await importUpstoxHoldings(supabase, auth.user.id, token);
-    const r = await importUpstoxTrades(supabase, auth.user.id, token, "Upstox (connected)");
-    return back("done", { found: String(r.found), added: String(r.added), holdings: "count" in h ? String(h.count) : "failed" });
+    const { trades: t, holdings: h } = await importUpstox(supabase, auth.user.id, token, "Upstox (connected)");
+    if ("error" in t) return back("error", { reason: t.error });
+    return back("done", { found: String(t.found), added: String(t.added), holdings: "count" in h ? String(h.count) : "failed" });
   } catch (e) {
+    if (e instanceof OtherOwnerError) return back("other-owner");
     return back("error", { reason: (e as Error).message });
   }
 }

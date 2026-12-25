@@ -1,12 +1,14 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { markDuplicates, parseTradebook, type Broker, type TradeRow } from "@kuberflow/core";
+import { findClient, markDuplicates, parseTradebook, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
 import { readTable } from "@/lib/read-table";
 import Link from "next/link";
 import { useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import BulkUpload from "@/components/bulk-upload";
 import TradeEntry from "@/components/trade-entry";
 import { tradesBulk } from "@/lib/bulk";
@@ -22,10 +24,29 @@ export default function TradeImportPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [client, setClient] = useState<{ id: string | null; name: string | null }>({ id: null, name: null });
+  /** Broker whose saved trades look like another person's, until the user decides. */
+  const [conflict, setConflict] = useState<Broker | null>(null);
+  const ownerOf = (c: typeof client) => ({ ids: c.id ? [c.id] : [], name: c.name });
+
+  /** False (and the question is shown) when these trades look like another person's. */
+  async function sameOwner(b: Broker, c: typeof client, incoming: TradeRow[], saved: Awaited<ReturnType<typeof savedTrades>>) {
+    // "Other" can be several brokers of one person, so there is nothing to compare.
+    if (b === "other") return true;
+    const ok = await mayBeSaved(db(), await userId(), b, { ...ownerOf(c), overlap: tradeOverlap(incoming, saved.filter((t) => t.broker === b)) });
+    if (!ok) {
+      setConflict(b);
+      setRows([]);
+    }
+    return ok;
+  }
+
   /** Saved trades in the shape the duplicate check needs. */
   async function savedTrades() {
     return (await listTrades()).map((t) => ({
       broker: t.broker,
+      segment: t.segment as string,
       tradeId: t.broker_trade_id,
       date: t.trade_date,
       symbol: t.symbol,
@@ -42,9 +63,12 @@ export default function TradeImportPage() {
     setError(null);
     setDone(null);
     setRows([]);
+    setConflict(null);
+    setFile(file);
     setFileName(file.name);
     try {
-      const parsed = parseTradebook(await readTable(file), file.name);
+      const table = await readTable(file);
+      const parsed = parseTradebook(table, file.name);
       if (!parsed.columns) {
         return setError(
           "Could not find Date, Symbol, Buy/Sell and Quantity columns in this file. Please download the 'Tradebook' or 'Order history' report from your broker (Excel or CSV).",
@@ -52,8 +76,11 @@ export default function TradeImportPage() {
       }
       if (parsed.broker !== "other") setBroker(parsed.broker);
       const b = parsed.broker !== "other" ? parsed.broker : broker;
+      const c = findClient(table.map((r) => r.join(" ")));
+      setClient(c);
       setSkipped(parsed.skipped);
-      setRows(markDuplicates(parsed.rows, await savedTrades(), b));
+      const saved = await savedTrades();
+      if (await sameOwner(b, c, parsed.rows, saved)) setRows(markDuplicates(parsed.rows, saved, b));
     } catch (e) {
       setError(`Could not read the file: ${(e as Error).message}`);
     }
@@ -65,7 +92,10 @@ export default function TradeImportPage() {
     try {
       const uid = await userId();
       // Check again just before saving, in case the same file was imported in another tab meanwhile.
-      const fresh = markDuplicates(rows, await savedTrades(), broker).filter((r) => !r.duplicate);
+      const saved = await savedTrades();
+      if (!(await sameOwner(broker, client, rows, saved))) return;
+      const fresh = markDuplicates(rows, saved, broker).filter((r) => !r.duplicate);
+      if (broker !== "other") await rememberOwner(db(), uid, broker, ownerOf(client));
       if (fresh.length === 0) {
         setDone("Nothing new to import: all these trades are already saved.");
         setRows([]);
@@ -182,6 +212,16 @@ export default function TradeImportPage() {
           </Field>
         </div>
       </Card>
+      {conflict && (
+        <OwnerConflict
+          source={conflict}
+          onResolved={(how) => {
+            setConflict(null);
+            if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
+            else if (file) void onFile(file);
+          }}
+        />
+      )}
       {rows.length > 0 && (
         <Card
           title={`Preview: ${rows.length} trades (Equity ${seg("EQ")}, F&O ${seg("FO")}, MF ${seg("MF")})`}

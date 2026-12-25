@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  findPans,
   formatINR,
   linesToTable,
   parseSalaryTable,
@@ -8,7 +9,9 @@ import {
   type SalaryMonth,
 } from "@kuberflow/core";
 import { useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 import { usePendingFile } from "@/lib/pending-file";
@@ -31,6 +34,8 @@ export default function SalaryStatementImport({
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pans, setPans] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
 
   usePendingFile("salary", (f, pw) => {
     if (pw) setPassword(pw);
@@ -42,6 +47,7 @@ export default function SalaryStatementImport({
     setError(null);
     setMsg(null);
     setRows([]);
+    setConflict(false);
     try {
       const table = /\.pdf$/i.test(f.name)
         ? linesToTable(await pdfLines(f, pw))
@@ -52,6 +58,9 @@ export default function SalaryStatementImport({
           "Could not find a month-wise salary table in this file. It needs a Month column and columns like Basic, Gross, Income Tax or Net. If it is a scanned PDF, please download the Excel version instead.",
         );
       }
+      const ids = findPans(table.map((row) => row.join(" ")));
+      setPans(ids);
+      if (!(await mayBeSaved(db(), await userId(), "pan", { ids }))) return setConflict(true);
       const have = new Set(existing.map((m) => m.slice(0, 7)));
       setUsed(r.used);
       setRows(
@@ -109,6 +118,7 @@ export default function SalaryStatementImport({
           file_name: file?.name ?? "salary",
           rows_imported: pick.length,
         });
+      await rememberOwner(db(), uid, "pan", { ids: pans });
       setMsg(`Saved ${pick.length} months of salary.`);
       setRows([]);
       onDone();
@@ -164,6 +174,17 @@ export default function SalaryStatementImport({
           </Field>
         </div>
         <ErrorNote error={error} />
+        {conflict && (
+          <OwnerConflict
+            source="pan"
+            onResolved={(how) => {
+              setConflict(false);
+              if (how === "cleared") onDone();
+              if (how === "skip") setMsg("Nothing was added. The saved data is unchanged.");
+              else if (file) void read(file);
+            }}
+          />
+        )}
         {msg && <p className="rounded-lg bg-emerald-600/10 p-2">{msg}</p>}
         {rows.length > 0 && (
           <>

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db } from "@/lib/db";
 import { deleteAllRecords } from "@/lib/tax-records";
+import { ClearDataCard } from "@/components/clear-data";
 import DeviceLockSettings from "@/components/device-lock-settings";
 import EmailRemindersSetting from "@/components/email-reminders-setting";
 import ShareWithSupportSetting from "@/components/share-with-support-setting";
@@ -33,6 +34,8 @@ const TABLES = [
   "assets",
   "insurance_policies",
   "imports",
+  "data_owners",
+  "login_ids",
 ];
 
 export default function SettingsPage() {
@@ -127,6 +130,7 @@ export default function SettingsPage() {
           {busy ? "Preparing..." : "Data download"}
         </button>
       </Card>
+      <ClearDataCard />
       <Card title="Delete account">
         <p className="mb-2 text-sm opacity-80">
           This permanently deletes your account and all your data. It cannot be

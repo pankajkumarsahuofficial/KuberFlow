@@ -1,9 +1,11 @@
 "use client";
 
-import { bulkKey, parseDividendReport, parseHoldingsStatement, skipExisting, type DividendRow, type StatementRow } from "@kuberflow/core";
+import { bulkKey, findClient, parseDividendReport, parseHoldingsStatement, skipExisting, type DividendRow, type StatementRow } from "@kuberflow/core";
 import Link from "next/link";
 import { useState } from "react";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, today, userId } from "@/lib/db";
 import { usePendingFile } from "@/lib/pending-file";
 import { readTable } from "@/lib/read-table";
@@ -23,6 +25,10 @@ export default function ReportImportPage() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Groww client id printed in the report; other brokers' reports are not told apart here. */
+  const [owner, setOwner] = useState<{ ids: string[]; name: string | null }>({ ids: [], name: null });
+  const [conflict, setConflict] = useState(false);
+
   usePendingFile("holdings", (f) => void read(f));
   usePendingFile("dividends", (f) => void read(f));
 
@@ -35,12 +41,17 @@ export default function ReportImportPage() {
   async function read(f: File) {
     setFile(f);
     setParsed(null);
+    setConflict(false);
     setDone(null);
     setError(null);
     setBusy(true);
     try {
       const table = await readTable(f);
       const groww = /groww/i.test(f.name) || table.slice(0, 10).some((r) => r.some((c) => /groww/i.test(c)));
+      const c = groww ? findClient(table.map((r) => r.join(" "))) : { id: null, name: null };
+      const who = { ids: c.id ? [c.id] : [], name: c.name };
+      setOwner(who);
+      if (groww && !(await mayBeSaved(db(), await userId(), "groww", who))) return setConflict(true);
       const h = parseHoldingsStatement(table);
       if (h.found) {
         let rows = h.rows;
@@ -112,6 +123,7 @@ export default function ReportImportPage() {
         await db().from("imports").insert({ user_id: uid, source: "dividend_report", file_name: file?.name ?? "", rows_imported: fresh.length, rows_skipped: parsed.rows.length - fresh.length });
         setDone(`${fresh.length} dividends added${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} already here` : ""}.`);
       }
+      await rememberOwner(db(), uid, "groww", owner);
       setParsed(null);
     } catch (e) {
       setError((e as Error).message);
@@ -142,6 +154,16 @@ export default function ReportImportPage() {
             Open
           </Link>
         </p>
+      )}
+      {conflict && (
+        <OwnerConflict
+          source="groww"
+          onResolved={(how) => {
+            setConflict(false);
+            if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
+            else if (file) void read(file);
+          }}
+        />
       )}
       {parsed?.type === "holdings" && (
         <Card

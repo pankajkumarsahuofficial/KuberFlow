@@ -2,21 +2,24 @@
 
 import { usePendingFile } from "@/lib/pending-file";
 import {
+  findBankAccount,
   formatINR,
   guessCategory,
+  markBankDuplicates,
   parseBankPdfLines,
   parseBankTable,
   type BankRow,
 } from "@kuberflow/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pdfLines } from "@/lib/pdf";
 import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
+import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import {
   db,
   listAccounts,
   listCategories,
-  listTxns,
   userId,
   type Account,
   type Category,
@@ -27,6 +30,39 @@ type Row = BankRow & {
   duplicate: boolean;
   include: boolean;
 };
+
+interface SavedEntry {
+  date: string;
+  amountPaise: number;
+  kind: string;
+  imported: boolean;
+}
+
+/** Entries already saved in an account for the days a statement covers. */
+async function savedEntries(accountId: string, rows: BankRow[]) {
+  const dates = rows.map((r) => r.date).sort();
+  const out: SavedEntry[] = [];
+  if (!dates.length || !accountId) return out;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from("transactions")
+      .select("txn_date,amount_paise,kind,import_id")
+      .eq("account_id", accountId)
+      .gte("txn_date", dates[0]!)
+      .lte("txn_date", dates.at(-1)!)
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    for (const t of data)
+      out.push({
+        date: t.txn_date,
+        amountPaise: Number(t.amount_paise),
+        kind: t.kind,
+        imported: t.import_id !== null,
+      });
+    if (data.length < 1000) return out;
+  }
+}
 
 export default function ImportPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -39,14 +75,28 @@ export default function ImportPage() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void (async () => {
+  /** Last digits of the account number printed on the statement, when there is one. */
+  const [accountNo, setAccountNo] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [statement, setStatement] = useState<BankRow[]>([]);
+
+  /** Loaded once and shared, because a file handed over by the Sync page can arrive before the lists. */
+  const lists = useRef<Promise<{ cats: Category[]; first: string }> | null>(null);
+  const loadLists = useCallback(() => {
+    lists.current ??= (async () => {
       const [a, c] = await Promise.all([listAccounts(), listCategories()]);
+      const first = a.find((x) => x.kind === "bank")?.id ?? a[0]?.id ?? "";
       setAccounts(a);
       setCats(c);
-      setAccountId(a.find((x) => x.kind === "bank")?.id ?? a[0]?.id ?? "");
-    })().catch((e) => setError((e as Error).message));
+      setAccountId((id) => id || first);
+      return { cats: c, first };
+    })();
+    return lists.current;
   }, []);
+  useEffect(() => {
+     
+    void loadLists().catch((e) => setError((e as Error).message));
+  }, [loadLists]);
 
   const [password, setPassword] = useState("");
   const [lastFile, setLastFile] = useState<File | null>(null);
@@ -62,10 +112,16 @@ export default function ImportPage() {
     setFileName(file.name);
     // The file is read in the browser only; it is never uploaded or stored.
     let parsed;
+    let lines: string[];
     try {
-      parsed = /\.pdf$/i.test(file.name)
-        ? parseBankPdfLines(await pdfLines(file, pw))
-        : parseBankTable(await readTable(file, pw));
+      if (/\.pdf$/i.test(file.name)) {
+        lines = await pdfLines(file, pw);
+        parsed = parseBankPdfLines(lines);
+      } else {
+        const table = await readTable(file, pw);
+        lines = table.map((r) => r.join(" "));
+        parsed = parseBankTable(table);
+      }
     } catch (e) {
       setRows([]);
       const err = e as Error;
@@ -86,28 +142,53 @@ export default function ImportPage() {
           : "Could not find Date and Narration/Description columns in this file. Please download the statement from your bank in Excel or CSV format.",
       );
     }
-    const dates = parsed.rows.map((r) => r.date).sort();
-    const existing = dates.length ? await listTxns(dates[0], dates.at(-1)) : [];
-    const seen = new Set(
-      existing
-        .filter((t) => t.account_id === accountId)
-        .map((t) => `${t.txn_date}|${t.amount_paise}|${t.kind}`),
-    );
-    const byName = new Map(cats.map((c) => [`${c.kind}|${c.name}`, c.id]));
+    const no = findBankAccount(lines);
+    setAccountNo(no);
     setSkipped(parsed.skipped);
+    try {
+      const { first } = await loadLists();
+      await preview(parsed.rows, accountId || first, no);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  /** Shows the entries, with the ones this account already has unticked. */
+  async function preview(found: BankRow[], account: string, no: string | null) {
+    setConflict(false);
+    const { cats } = await loadLists();
+    const saved = await savedEntries(account, found);
+    const imported = saved.filter((s) => s.imported);
+    const ok = await mayBeSaved(db(), await userId(), `bank:${account}`, {
+      ids: no ? [no] : [],
+      overlap: {
+        saved: imported.length,
+        matched: markBankDuplicates(imported, found).filter((r) => r.duplicate).length,
+      },
+    });
+    setStatement(found);
+    if (!ok) {
+      setRows([]);
+      setConflict(true);
+      return;
+    }
+    const byName = new Map(cats.map((c) => [`${c.kind}|${c.name}`, c.id]));
     setRows(
-      parsed.rows.map((r) => {
-        const duplicate = seen.has(`${r.date}|${r.amountPaise}|${r.kind}`);
-        return {
-          ...r,
-          categoryId:
-            byName.get(`${r.kind}|${guessCategory(r.description, r.kind)}`) ??
-            "",
-          duplicate,
-          include: !duplicate,
-        };
-      }),
+      markBankDuplicates(found, saved).map((r) => ({
+        ...r,
+        categoryId:
+          byName.get(`${r.kind}|${guessCategory(r.description, r.kind)}`) ?? "",
+        include: !r.duplicate,
+      })),
     );
+  }
+
+  function chooseAccount(id: string) {
+    setAccountId(id);
+    if (statement.length && (rows.length || conflict))
+      void preview(statement, id, accountNo).catch((e) =>
+        setError((e as Error).message),
+      );
   }
 
   async function importRows() {
@@ -115,7 +196,17 @@ export default function ImportPage() {
     setError(null);
     try {
       const uid = await userId();
-      const chosen = rows.filter((r) => r.include);
+      // Check again just before saving, in case the same statement was imported in another tab meanwhile.
+      // An entry the user ticked although it looked like a repeat is kept.
+      const again = markBankDuplicates(rows, await savedEntries(accountId, rows));
+      const chosen = rows.filter(
+        (r, i) => r.include && (r.duplicate || !again[i]!.duplicate),
+      );
+      if (!chosen.length) {
+        setDone("Nothing new to import: all these entries are already saved.");
+        setRows([]);
+        return;
+      }
       const imp = await db()
         .from("imports")
         .insert({
@@ -145,6 +236,8 @@ export default function ImportPage() {
           );
         if (error) throw new Error(error.message);
       }
+      if (accountNo)
+        await rememberOwner(db(), uid, `bank:${accountId}`, { ids: [accountNo] });
       setDone(`${chosen.length} entries imported.`);
       setRows([]);
     } catch (e) {
@@ -176,7 +269,8 @@ export default function ImportPage() {
             <select
               className={inputCls}
               value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
+              onChange={(e) => chooseAccount(e.target.value)}
+              disabled={busy}
             >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -216,6 +310,22 @@ export default function ImportPage() {
           </Field>
         </div>
       </Card>
+      {conflict && (
+        <OwnerConflict
+          key={accountId}
+          source={`bank:${accountId}`}
+          onResolved={(how) => {
+            setConflict(false);
+            if (how === "skip") {
+              setStatement([]);
+              setDone("Nothing was added. The saved data is unchanged.");
+            } else
+              void preview(statement, accountId, accountNo).catch((e) =>
+                setError((e as Error).message),
+              );
+          }}
+        />
+      )}
       {rows.length > 0 && (
         <Card
           title={`Preview: ${rows.length} entries`}
