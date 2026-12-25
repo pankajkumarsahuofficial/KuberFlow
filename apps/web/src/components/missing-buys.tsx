@@ -1,6 +1,6 @@
 "use client";
 
-import { missingBuys, type SoldLot, type Trade } from "@kuberflow/core";
+import { missingBuys, missingSales, type SoldLot, type Trade } from "@kuberflow/core";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, btnCls } from "@/components/ui";
 import { mayBeSaved } from "@/lib/data-owner";
@@ -9,11 +9,11 @@ import { reportOwner, type ReportOwner } from "@/lib/holdings-import";
 import { useCanUseRecords } from "@/lib/support";
 import { loadSoldLots } from "@/lib/tax-records";
 
-type Found = SoldLot & { broker: "groww" | "upstox" };
+type Found = SoldLot & { broker: "groww" | "upstox"; side: "BUY" | "SELL" };
 
 /**
- * Purchases older than the imported trades, found in the brokers' gains reports on the Tax records page.
- * Lists them and adds them on request, so that every sale has its cost.
+ * Purchases and sales that are not saved, found in the brokers' gains reports on the Tax records page.
+ * Lists them and adds them on request, so that every sale is counted with its cost.
  */
 export default function MissingBuys({ trades, unmatched, onAdded }: { trades: TradeRec[]; unmatched: Trade[]; onAdded: () => void }) {
   const allowed = useCanUseRecords();
@@ -21,7 +21,7 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
   const [owners, setOwners] = useState<ReportOwner[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const key = unmatched.map((u) => `${u.symbol}|${u.date}|${u.qty}`).join();
+  const key = trades.length ? `${trades.length};${unmatched.map((u) => `${u.symbol}|${u.date}|${u.qty}`).join()}` : "";
 
   useEffect(() => {
     if (!allowed) return;
@@ -49,7 +49,13 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
           const mine = trades.filter((t) => t.broker === broker);
           const sold = new Set(mine.filter((t) => t.side === "SELL").map((t) => `${t.isin}|${t.trade_date}`));
           const saved = trades.map((t) => ({ isin: t.isin, date: t.trade_date, side: t.side, qty: t.qty }));
-          out.push(...missingBuys(unmatched.filter((u) => sold.has(`${u.symbol}|${u.date}`)), lots, saved).map((l) => ({ ...l, broker })));
+          const sales = missingSales(
+            lots,
+            mine.filter((t) => t.segment === "EQ").map((t) => ({ isin: t.isin, date: t.trade_date, side: t.side })),
+          );
+          const without = unmatched.filter((u) => sold.has(`${u.symbol}|${u.date}`));
+          out.push(...missingBuys(without, lots, saved, sales).map((l) => ({ ...l, broker, side: "BUY" as const })));
+          out.push(...sales.map((l) => ({ ...l, broker, side: "SELL" as const })));
         }
       }
       if (live) setFound(out);
@@ -83,24 +89,25 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
           segment: "EQ",
           symbol: l.name,
           isin: l.isin,
-          trade_date: l.buyDate,
-          side: "BUY",
+          trade_date: l.side === "BUY" ? l.buyDate : l.sellDate,
+          side: l.side,
           qty: l.qty,
-          price: l.buyPrice,
-          broker_trade_id: `gains-${l.isin}-${l.buyDate}-${l.sellDate}-${l.qty}-${l.buyPrice}`,
+          price: l.side === "BUY" ? l.buyPrice : l.sellPrice,
+          broker_trade_id: `gains-${l.side === "SELL" ? "sell-" : ""}${l.isin}-${l.buyDate}-${l.sellDate}-${l.qty}-${l.buyPrice}`,
         })),
         { onConflict: "user_id,broker,broker_trade_id", ignoreDuplicates: true },
       );
     setBusy(false);
     if (error) return setError(error.message);
+    setFound([]);
     onAdded();
   }
 
   return (
-    <Card title={`Missing purchases found: ${found.length}`}>
+    <Card title={`Missing trades found: ${found.length}`}>
       <p className="mb-2 text-sm opacity-80">
-        These shares were bought before your imported trades begin. Your brokers&apos; gains reports on the Tax records page show when and at what price. Until they are added,
-        the profit on their sale is left out.
+        These trades are not saved in Kuberflow, but your brokers&apos; gains reports on the Tax records page show them. Until they are added, the profit on these sales is left
+        out.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -108,10 +115,11 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
             <tr className="text-left opacity-70">
               <th>Share</th>
               <th>Broker</th>
+              <th>Missing</th>
               <th>Bought</th>
               <th>Sold</th>
               <th className="text-right">Qty</th>
-              <th className="text-right">Buy price ₹</th>
+              <th className="text-right">Price ₹</th>
             </tr>
           </thead>
           <tbody>
@@ -119,10 +127,11 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
               <tr key={i} className="border-t border-black/5 dark:border-white/10">
                 <td className="pr-2">{l.name}</td>
                 <td className="pr-2">{l.broker === "groww" ? "Groww" : "Upstox"}</td>
+                <td className="pr-2">{l.side === "BUY" ? "Purchase" : "Sale"}</td>
                 <td className="whitespace-nowrap pr-2">{l.buyDate}</td>
                 <td className="whitespace-nowrap pr-2">{l.sellDate}</td>
                 <td className="text-right">{l.qty}</td>
-                <td className="text-right">{l.buyPrice}</td>
+                <td className="text-right">{l.side === "BUY" ? l.buyPrice : l.sellPrice}</td>
               </tr>
             ))}
           </tbody>
@@ -130,7 +139,7 @@ export default function MissingBuys({ trades, unmatched, onAdded }: { trades: Tr
       </div>
       <ErrorNote error={error} />
       <button className={`${btnCls} mt-3`} disabled={busy} onClick={add}>
-        {busy ? "Adding..." : `Add ${found.length} purchases`}
+        {busy ? "Adding..." : `Add ${found.length} trades`}
       </button>
     </Card>
   );
