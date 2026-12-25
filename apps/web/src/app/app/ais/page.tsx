@@ -58,7 +58,7 @@ export default function AisPage() {
     }
   }
 
-  const sold = mine ? mine.realised.reduce((n, g) => n + g.sellValue, 0) : 0;
+  const sold = mine ? [...mine.realised, ...mine.otherRealised].reduce((n, g) => n + g.sellValue, 0) : 0;
   const rows: [string, number, number | null, string][] = ais
     ? [
         ["Salary", ais.totals.salary, mine ? mine.input.salary : null, "/app/form16"],

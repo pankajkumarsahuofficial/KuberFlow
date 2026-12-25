@@ -154,6 +154,12 @@ export function incomeHeads(data: TaxData, regime: Regime): Head[] {
             "Long term, listed shares and equity funds (sec 112A, 12.5% above ₹1.25 lakh)",
           value: ltcg,
         },
+        ...(data.otherRealised.length
+          ? [
+              { label: "Short term, gold, silver and overseas funds (slab rate)", value: i.stcgOther ?? 0 },
+              { label: "Long term, gold, silver and overseas funds (sec 112, 12.5%)", value: i.ltcgOther ?? 0 },
+            ]
+          : []),
         ...(data.debtMfGain
           ? [
               {
@@ -163,7 +169,7 @@ export function incomeHeads(data: TaxData, regime: Regime): Head[] {
             ]
           : []),
       ],
-      total: (i.stcgEquity ?? 0) + ltcg + Math.round(data.debtMfGain),
+      total: (i.stcgEquity ?? 0) + ltcg + (i.stcgOther ?? 0) + (i.ltcgOther ?? 0) + Math.round(data.debtMfGain),
     },
     {
       id: "other",

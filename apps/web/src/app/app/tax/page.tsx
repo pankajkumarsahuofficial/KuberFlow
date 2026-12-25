@@ -281,6 +281,12 @@ export default function MyTaxPage() {
             value={i.ltcgEquity ?? 0}
             href="/app/portfolio"
           />
+          {data.otherRealised.length > 0 && (
+            <>
+              <Line label="Gold, silver, overseas funds STCG (slab)" value={i.stcgOther ?? 0} href="/app/portfolio" />
+              <Line label="Gold, silver, overseas funds LTCG" value={i.ltcgOther ?? 0} href="/app/portfolio" />
+            </>
+          )}
           <Line label="Intraday" value={i.intradayIncome ?? 0} />
           <Line label="F&O" value={i.fnoIncome ?? 0} />
         </Card>

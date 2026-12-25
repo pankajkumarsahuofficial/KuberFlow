@@ -74,6 +74,9 @@ export const EQUITY_GAINS = {
   longTermMonths: 12,
 };
 
+/** Long-term gains outside section 112A, e.g. gold, silver and overseas funds (section 112). No exemption. */
+export const OTHER_LTCG_RATE = 0.125;
+
 export const CESS_RATE = 0.04;
 
 /** Old-regime deduction caps. */

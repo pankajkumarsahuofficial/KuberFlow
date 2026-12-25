@@ -5,6 +5,7 @@ export * from "./money";
 export * from "./recurring";
 export * from "./bank-csv";
 export * from "./gains/fno";
+export * from "./gains/other-funds";
 export * from "./broker/tradebook";
 export * from "./tax/harvest";
 export * from "./tax/itr";

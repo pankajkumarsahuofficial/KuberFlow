@@ -1,13 +1,13 @@
 "use client";
 
-import { computeFno, computeGains, formatINR, toPaise, type GainBucket } from "@kuberflow/core";
+import { computeFno, computeGains, formatINR, splitOtherFunds, toPaise, type GainBucket } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import RepeatTrades from "@/components/repeat-trades";
 import AssetMixCard from "@/components/asset-mix-card";
 import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
-import { db, fyOf, isDebtMf, isEquityLike, listTrades, today, userId, type TradeRec } from "@/lib/db";
+import { db, fyOf, isDebtMf, isEquityLike, listTrades, otherFundKinds, today, userId, type TradeRec } from "@/lib/db";
 import { HOLDINGS_CHANGED } from "@/lib/holdings-import";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 
@@ -120,7 +120,10 @@ export default function PortfolioPage() {
     for (const t of debtTrades) names.set(t.isin || t.symbol, t.symbol);
     const debt = computeGains(debtTrades.map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })));
     const debtGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
-    const realised = gains.realised.filter((g) => fyOf(g.sellDate) === fy);
+    const split = splitOtherFunds(gains.realised, otherFundKinds(trades));
+    const realised = split.equity.filter((g) => fyOf(g.sellDate) === fy);
+    const other = split.other.filter((g) => fyOf(g.sellDate) === fy);
+    const otherTotal = (b: GainBucket) => other.filter((g) => g.bucket === b).reduce((n, g) => n + g.gain, 0);
     const totals: Record<GainBucket, number> = { INTRADAY: 0, STCG: 0, LTCG: 0 };
     for (const g of realised) totals[g.bucket] += g.gain;
 
@@ -139,7 +142,7 @@ export default function PortfolioPage() {
         .map((t) => ({ symbol: t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
     );
     const years = [...new Set(trades.map((t) => fyOf(t.trade_date)).concat(fyOf(today())))].sort().reverse();
-    return { debtGain, names, totals, realised, holdings: [...holdings.entries()], fno, unmatched: gains.unmatchedSells, years };
+    return { debtGain, names, totals, realised, other, otherSt: otherTotal("STCG"), otherLt: otherTotal("LTCG"), holdings: [...holdings.entries()], fno, unmatched: gains.unmatchedSells, years };
   }, [trades, fy]);
 
   if (error) return <ErrorNote error={error} />;
@@ -215,6 +218,18 @@ export default function PortfolioPage() {
           <p className={`text-xl font-semibold tabular-nums ${tone(view.fno.pnl)}`}>{rs(view.fno.pnl)}</p>
           <p className="text-xs opacity-60">Turnover {rs(view.fno.turnover)}</p>
         </Card>
+        {view.other.length > 0 && (
+          <>
+            <Card>
+              <p className="text-xs opacity-60">Gold, silver, overseas funds: short term (slab rate)</p>
+              <p className={`text-xl font-semibold tabular-nums ${tone(view.otherSt)}`}>{rs(view.otherSt)}</p>
+            </Card>
+            <Card>
+              <p className="text-xs opacity-60">Gold, silver, overseas funds: long term (12.5%)</p>
+              <p className={`text-xl font-semibold tabular-nums ${tone(view.otherLt)}`}>{rs(view.otherLt)}</p>
+            </Card>
+          </>
+        )}
         {view.debtGain !== 0 && (
           <Card>
             <p className="text-xs opacity-60">Debt mutual funds (slab rate)</p>
@@ -223,7 +238,8 @@ export default function PortfolioPage() {
         )}
       </div>
       <p className="text-xs opacity-60">
-        P&amp;L above is before charges (see the Charges card below). LTCG up to ₹1.25 lakh a year is tax-free. These numbers are for information only;
+        P&amp;L above is before charges (see the Charges card below). LTCG on shares and equity funds is tax-free up to ₹1.25 lakh a year.
+        {view.other.length > 0 && " Gold, silver and overseas funds become long term after 24 months (ETFs 12) and do not get this exemption. They are recognised by name."} These numbers are for information only;
         please match them with your broker’s P&amp;L report before filing.
       </p>
 
@@ -355,7 +371,7 @@ export default function PortfolioPage() {
       </Card>
 
       <Card title={`Shares sold (FY ${fy})`}>
-        {view.realised.length === 0 ? (
+        {view.realised.length + view.other.length === 0 ? (
           <p className="text-sm opacity-60">No sales this year.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -371,10 +387,10 @@ export default function PortfolioPage() {
                 </tr>
               </thead>
               <tbody>
-                {view.realised.map((g, i) => (
+                {[...view.realised.map((g) => ({ ...g, slab: false })), ...view.other.map((g) => ({ ...g, slab: true }))].sort((a, b) => a.sellDate.localeCompare(b.sellDate)).map((g, i) => (
                   <tr key={i} className="border-t border-black/5 dark:border-white/10">
                     <td className="py-1">{name(g.symbol)}</td>
-                    <td className="text-xs">{g.bucket}</td>
+                    <td className="text-xs">{g.bucket}{g.slab && (g.bucket === "STCG" ? " (slab)" : " (no exemption)")}</td>
                     <td className="tabular-nums">{g.buyDate}</td>
                     <td className="tabular-nums">{g.sellDate}</td>
                     <td className="text-right tabular-nums">{g.qty}</td>
