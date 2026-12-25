@@ -23,6 +23,8 @@ Before giving out an APK, run the launch test (it opens the app from its icon wi
 ./gradlew testDebugUnitTest
 ```
 
+Copy the signed release APK to `apps/web/public/KuberFloww.apk`: the website's "Download the Android app" button serves it.
+
 Raise `versionCode` in `app/build.gradle` for every APK given to users.
 
 ## Signing key

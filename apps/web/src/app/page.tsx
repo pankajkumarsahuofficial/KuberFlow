@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AndroidAppButton, AndroidAppHelp } from "@/components/android-app";
 
 const features = [
   ["Salary + expenses", "Payslip breakup, budgets, bank CSV import, recurring entries"],
@@ -28,7 +29,9 @@ export default function Home() {
           <Link href="/tax" className="rounded-lg border border-emerald-700 px-5 py-3 font-medium text-emerald-700 dark:text-emerald-400">
             Try the tax calculator
           </Link>
+          <AndroidAppButton />
         </div>
+        <AndroidAppHelp />
       </header>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map(([title, body]) => (
