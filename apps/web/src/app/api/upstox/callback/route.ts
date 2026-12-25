@@ -3,12 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 import { OtherOwnerError } from "@/lib/data-owner";
 import { importUpstox, why } from "@/lib/upstox-import";
+import { saveUpstoxPnl } from "@/lib/upstox-pnl";
 
 export const maxDuration = 60;
 
 /**
  * Upstox sends the user back here after they log in on Upstox. We swap the one-time code for an access token,
- * read the trade history once, save the trades, and drop the token. The token is never stored.
+ * read the trade history and the yearly profit and loss reports once, save them, and drop the token. The token is never stored.
  */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
@@ -50,13 +51,18 @@ export async function GET(request: NextRequest) {
 
   try {
     const { trades: t, holdings: h } = await importUpstox(supabase, auth.user.id, token, "Upstox (connected)");
-    if ("error" in t && "error" in h) return back("error", { reason: `${h.error}; trades: ${t.error}` });
+    // Only after importUpstox has checked that this Upstox account is the login's own.
+    const pnl = await saveUpstoxPnl(supabase, auth.user.id, token).catch(() => null);
+    if ("error" in t && "error" in h && !pnl?.saved.length) return back("error", { reason: `${h.error}; trades: ${t.error}` });
     return back("done", {
       found: "found" in t ? String(t.found) : "0",
       added: "found" in t ? String(t.added) : "0",
       ...("error" in t ? { treason: t.error } : {}),
       holdings: "count" in h ? String(h.count) : "failed",
       ...("error" in h ? { hreason: h.error } : {}),
+      ...(pnl?.saved.length ? { pnl: pnl.saved.join(", ") } : {}),
+      ...(pnl?.empty.length ? { pnlnone: pnl.empty.join(", ") } : {}),
+      ...(pnl?.failed.length ? { pnlfailed: pnl.failed.join(", "), pnlreason: pnl.reason ?? "" } : {}),
     });
   } catch (e) {
     if (e instanceof OtherOwnerError) return back("other-owner");

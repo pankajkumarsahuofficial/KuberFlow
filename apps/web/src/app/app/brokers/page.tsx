@@ -94,7 +94,11 @@ function resultMessage(id: Id, q: URLSearchParams): string | null {
     const held =
       h === null ? "" : h === "failed" ? ` Holdings could not be read${q.get("hreason") ? ` (${q.get("hreason")})` : ""}.` : ` ${h} holdings updated on Portfolio.`;
     const tr = q.get("treason") ? ` Trades could not be read (${q.get("treason")}).` : "";
-    return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).${held}${tr}`;
+    const pnl =
+      (q.get("pnl") ? ` Tax P&L saved in Tax records for FY ${q.get("pnl")}.` : "") +
+      (q.get("pnlnone") ? ` Upstox shows no trades for FY ${q.get("pnlnone")}.` : "") +
+      (q.get("pnlfailed") ? ` Tax P&L could not be read for FY ${q.get("pnlfailed")} (${q.get("pnlreason")}).` : "");
+    return `Done. ${q.get("found") ?? 0} trades found, ${q.get("added") ?? 0} new added (the rest were already here).${held}${tr}${pnl}`;
   }
   if (id === "zerodha") return `Done. ${q.get("holdings") ?? 0} holdings updated, ${q.get("found") ?? 0} trades today, ${q.get("added") ?? 0} new added.`;
   return `Done. ${q.get("holdings") ?? 0} holdings updated (see Portfolio).`;
