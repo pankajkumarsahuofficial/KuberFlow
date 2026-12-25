@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.Uri;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -41,5 +42,12 @@ public class LaunchTest {
         Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
         assertNotNull("nothing was opened", opened);
         assertEquals(Uri.parse("https://kuberflow.vercel.app/app"), opened.getData());
+    }
+
+    /** The launcher enables this activity on every start; a real phone crashes if the manifest does not declare it. */
+    @Test
+    public void siteSettingsActivityIsDeclared() throws Exception {
+        var app = RuntimeEnvironment.getApplication();
+        assertNotNull(app.getPackageManager().getActivityInfo(new ComponentName(app, ManageDataLauncherActivity.class), 0));
     }
 }
