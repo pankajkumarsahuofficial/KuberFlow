@@ -66,8 +66,15 @@ const ADMIN_GROUP: [string, [string, string][]] = [
   "Admin",
   [["/app/admin", "Admin CRM"]],
 ];
-const groupsFor = (admin: boolean | null) =>
-  admin ? [...GROUPS, ADMIN_GROUP] : GROUPS;
+/** Tax documents by year. Only admin logins can use it for now (see migration 0019). */
+const RECORDS: [string, string] = ["/app/records", "Tax records"];
+const ADMIN_GROUPS: [string, [string, string][]][] = [
+  ...GROUPS.map(([t, items]): [string, [string, string][]] =>
+    t === "Tax" ? [t, [items[0]!, RECORDS, ...items.slice(1)]] : [t, items],
+  ),
+  ADMIN_GROUP,
+];
+const groupsFor = (admin: boolean | null) => (admin ? ADMIN_GROUPS : GROUPS);
 
 const isActive = (path: string, href: string) =>
   href === "/app"
