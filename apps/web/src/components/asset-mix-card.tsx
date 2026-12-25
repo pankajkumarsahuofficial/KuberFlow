@@ -75,7 +75,7 @@ export default function AssetMixCard({
         kind: r.kind,
         valuePaise: Number(r.value_paise),
       }));
-      const merged = mergeHoldings(hold);
+      const { held: merged, leftOut } = mergeHoldings(hold);
       const out = merged.map((h) => ({
         cls: classOfHolding(h.name, h.kind, h.isin),
         name: h.name,
@@ -96,7 +96,11 @@ export default function AssetMixCard({
       } else {
         const dates = [...new Set(merged.map((h) => h.asOn))].sort();
         setBasis(
-          `Shares and funds from your latest statements (${dates[0]}${dates.length > 1 ? ` to ${dates.at(-1)}` : ""}), counted once even if two statements list them.`,
+          `Shares and funds from your latest statements (${dates[0]}${dates.length > 1 ? ` to ${dates.at(-1)}` : ""}), counted once even if two statements list them.${
+            leftOut.length
+              ? ` Left out, because newer files no longer list them: ${leftOut.map((h) => `${h.name} (${formatINR(h.valuePaise)})`).join(", ")}.`
+              : ""
+          }`,
         );
       }
       for (const a of as.data ?? []) {

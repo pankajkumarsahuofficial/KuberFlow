@@ -15,16 +15,43 @@ describe("classOfHolding", () => {
 });
 
 describe("mergeHoldings", () => {
-  it("uses the newest statement per source and does not count the same shares twice", () => {
-    const rows = [
-      { source: "upstox", asOn: "2026-12-01", isin: "INE1", name: "A", kind: "EQ", valuePaise: 100 },
-      { source: "upstox", asOn: "2026-12-10", isin: "INE1", name: "A", kind: "EQ", valuePaise: 110 },
-      { source: "groww", asOn: "2026-12-10", isin: "INE2", name: "B", kind: "EQ", valuePaise: 50 },
-      { source: "groww_statement", asOn: "2026-12-10", isin: "INE2", name: "B", kind: "EQ", valuePaise: 50 },
-      { source: "nsdl", asOn: "2026-11-30", isin: "INE1", name: "A", kind: "EQ", valuePaise: 105 },
-    ];
-    const m = mergeHoldings(rows);
-    expect(m.map((r) => `${r.source}:${r.isin}:${r.valuePaise}`).sort()).toEqual(["groww:INE2:50", "nsdl:INE1:105"]);
+  const row = (source: string, asOn: string, isin: string, valuePaise: number, kind = "EQ") => ({ source, asOn, isin, name: isin, kind, valuePaise });
+  const show = (rows: ReturnType<typeof row>[]) => rows.map((r) => `${r.source}:${r.isin}:${r.valuePaise}`).sort();
+
+  it("uses the newest statement per source and one row for the same shares on the same day", () => {
+    const m = mergeHoldings([
+      row("upstox", "2026-12-01", "INE1", 100),
+      row("upstox", "2026-12-10", "INE1", 110),
+      row("groww", "2026-12-10", "INE2", 50),
+      row("groww_statement", "2026-12-10", "INE2", 50),
+    ]);
+    expect(show(m.held)).toEqual(["groww:INE2:50", "upstox:INE1:110"]);
+  });
+  it("lets the newer of a depository statement and a broker file count", () => {
+    expect(show(mergeHoldings([row("upstox", "2026-12-10", "INE1", 110), row("nsdl", "2026-11-30", "INE1", 105)]).held)).toEqual(["upstox:INE1:110"]);
+    expect(show(mergeHoldings([row("upstox", "2026-11-10", "INE1", 110), row("nsdl", "2026-11-30", "INE1", 105)]).held)).toEqual(["nsdl:INE1:105"]);
+    expect(show(mergeHoldings([row("upstox", "2026-11-30", "INE1", 110), row("nsdl", "2026-11-30", "INE1", 105)]).held)).toEqual(["nsdl:INE1:105"]);
+  });
+  it("counts the same shares at two brokers twice", () => {
+    expect(show(mergeHoldings([row("upstox", "2026-12-10", "INE1", 10), row("groww", "2026-12-10", "INE1", 20)]).held)).toEqual(["groww:INE1:20", "upstox:INE1:10"]);
+  });
+  it("leaves out what only the older statement lists once newer files cover the same accounts", () => {
+    const m = mergeHoldings([
+      row("groww_mf", "2026-12-25", "INF1", 11, "MF"),
+      row("groww_mf", "2026-12-25", "INF2", 21, "MF"),
+      row("mf_statement", "2026-12-14", "INF1", 12, "MF"),
+      row("mf_statement", "2026-12-14", "INF2", 22, "MF"),
+      row("nsdl", "2026-10-31", "INF1", 13, "MF"),
+      row("nsdl", "2026-10-31", "INF2", 23, "MF"),
+      row("nsdl", "2026-10-31", "INFSOLD", 33, "MF"),
+    ]);
+    expect(show(m.held)).toEqual(["groww_mf:INF1:11", "groww_mf:INF2:21"]);
+    expect(show(m.leftOut)).toEqual(["nsdl:INFSOLD:33"]);
+  });
+  it("keeps the older statement's other holdings when newer files cover only a small part of it", () => {
+    const m = mergeHoldings([row("upstox", "2026-12-25", "INE1", 1), ...["INE1", "INE2", "INE3"].map((i) => row("cdsl", "2026-10-31", i, 5))]);
+    expect(show(m.held)).toEqual(["cdsl:INE2:5", "cdsl:INE3:5", "upstox:INE1:1"]);
+    expect(m.leftOut).toEqual([]);
   });
 });
 

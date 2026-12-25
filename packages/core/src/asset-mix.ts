@@ -96,45 +96,57 @@ export function sourceFamily(source: string): string {
   return source;
 }
 
+const holdingKey = (r: MixHolding) => r.isin || r.name;
+
 /**
  * Merges holdings from all statements without counting the same thing twice:
  * - per family, only the newest statement date is used;
- * - an NSDL/CDSL statement already covers every demat account, so broker share rows whose ISIN
- *   it lists are dropped; a mutual fund CAS (mf_statement) likewise covers all mutual funds.
+ * - an NSDL/CDSL statement covers every demat account and a mutual fund CAS (mf_statement) covers all funds,
+ *   so what they list also stands in broker files. The newer of the two counts; on the same date, the wider one;
+ * - what only the older statement lists was probably sold since (or is spelled differently in the newer file).
+ *   It is left out when newer files list at least half of that statement's holdings of the same kind,
+ *   which shows that they describe the same accounts. These rows are returned as `leftOut`.
  */
-export function mergeHoldings(rows: MixHolding[]): MixHolding[] {
+export function mergeHoldings(rows: MixHolding[]): { held: MixHolding[]; leftOut: MixHolding[] } {
   const newest = new Map<string, string>();
   for (const r of rows) {
     const f = sourceFamily(r.source);
     if (!newest.has(f) || newest.get(f)! < r.asOn) newest.set(f, r.asOn);
   }
-  const keep = rows.filter(
-    (r) => newest.get(sourceFamily(r.source)) === r.asOn,
-  );
   // within a family, two sources on the same day (e.g. Groww API and Groww statement): one row per ISIN
   const seen = new Set<string>();
-  const dedup = keep.filter((r) => {
-    const k = `${sourceFamily(r.source)}|${r.isin || r.name}`;
-    if (seen.has(k)) return false;
+  let held = rows.filter((r) => {
+    const f = sourceFamily(r.source);
+    const k = `${f}|${holdingKey(r)}`;
+    if (newest.get(f) !== r.asOn || seen.has(k)) return false;
     seen.add(k);
     return true;
   });
-  const depIsins = new Set(
-    dedup
-      .filter((r) => sourceFamily(r.source) === "depository")
-      .map((r) => r.isin),
-  );
-  const casIsins = new Set(
-    dedup.filter((r) => r.source === "mf_statement").map((r) => r.isin),
-  );
-  return dedup.filter((r) => {
-    const fam = sourceFamily(r.source);
-    if (fam !== "depository" && r.kind !== "MF" && depIsins.has(r.isin))
-      return false;
-    if (r.source !== "mf_statement" && r.kind === "MF" && casIsins.has(r.isin))
-      return false;
-    return true;
-  });
+  const leftOut: MixHolding[] = [];
+
+  /** Settles one wide statement against the narrower ones for shares or for funds. */
+  const settle = (wide: string, mf: boolean) => {
+    const same = (r: MixHolding) => (r.kind === "MF") === mf;
+    const own = held.filter((r) => sourceFamily(r.source) === wide && same(r));
+    // The depository statement is wider than a fund CAS for shares only; for funds the CAS is the wider one.
+    const others = held.filter((r) => {
+      const f = sourceFamily(r.source);
+      return f !== wide && same(r) && !(wide === "mf_statement" && f === "depository");
+    });
+    if (!own.length || !others.length) return;
+    const date = own[0]!.asOn;
+    const newer = new Set(others.filter((r) => r.asOn > date).map(holdingKey));
+    const ownKeys = new Set(own.map(holdingKey));
+    const replaced = own.filter((r) => newer.has(holdingKey(r)));
+    const gone = replaced.length * 2 >= own.length ? own.filter((r) => !newer.has(holdingKey(r))) : [];
+    leftOut.push(...gone);
+    const drop = new Set<MixHolding>([...replaced, ...gone, ...others.filter((r) => r.asOn <= date && ownKeys.has(holdingKey(r)))]);
+    held = held.filter((r) => !drop.has(r));
+  };
+  settle("mf_statement", true);
+  settle("depository", true);
+  settle("depository", false);
+  return { held, leftOut };
 }
 
 export interface MixLine {
