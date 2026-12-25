@@ -49,8 +49,8 @@ export default function UpstoxDeviceFetch({ onOtherOwner }: { onOtherOwner: () =
         {busy ? "Fetching…" : "Fetch from this device (uses your own IP)"}
       </button>
       <p className="mt-1 text-xs opacity-60">
-        Use this if Upstox asks for a whitelisted IP: add this connection&apos;s public IP in your Upstox developer app, then fetch from here. Home Wi-Fi IPs can
-        change; if it stops working, update the IP in Upstox.
+        Upstox allows the Analytics Token only from the IP saved in your Upstox developer app. Mobile and home Wi-Fi IPs change often, and then this stops
+        working. The fetch button above, with Upstox login, does not need an IP.
       </p>
       {ip && (
         <p className="mt-1 text-xs">

@@ -29,7 +29,7 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
     setBusy(false);
     if (error) return setError(error.message);
     setToken("");
-    setMsg("Saved. Go to Portfolio > Import trades and tap Sync with analytics token.");
+    setMsg("Saved. In step 2, open Fetch without login.");
     await load();
   }
 
@@ -43,7 +43,8 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
   return (
     <Wrap bare={bare} title={"Upstox Analytics Token (read-only, valid 1 year)"}>
       <p className="text-sm opacity-80">
-        With this token Kuberflow can read your Upstox trade history without you logging in each time. It cannot place orders.
+        Only useful if your internet connection has a fixed (static) IP: Upstox refuses this token from any IP not saved in your Upstox developer app. With it
+        Kuberflow can read your holdings and trades without a login each time. It cannot place orders.
       </p>
       <ol className="mt-2 list-decimal pl-5 text-sm opacity-80">
         <li>
@@ -71,7 +72,7 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
           {saved ? "Replace" : "Save"}
         </button>
       </form>
-      <p className="mt-2 text-xs opacity-60">Stored encrypted (Supabase Vault) and used only on the server. Generate a new one when it expires after a year.</p>
+      <p className="mt-2 text-xs opacity-60">Stored encrypted (Supabase Vault) and used only when you fetch from this device. Generate a new one when it expires after a year.</p>
     </Wrap>
   );
 }

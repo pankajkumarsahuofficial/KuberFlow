@@ -102,7 +102,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "Brokers",
         what: "Connect Upstox, Zerodha and Groww the same way: set up once, fetch your data, import a file for the rest. Kotak Neo uses file import.",
         steps: [
-          "Tap Start setup on your broker and follow the short steps to save your own API key (or Upstox Analytics Token).",
+          "Tap Start setup on your broker and follow the short steps to save your own API key.",
           "Tap the fetch button. Log in on the broker's own page if asked. Running it again never adds anything twice.",
           "For older trades, use Import trades with the broker's tradebook file.",
         ],
@@ -259,7 +259,7 @@ export const REPORTS: ReportHelp[] = [
     title: "Upstox tradebook",
     usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
     steps: [
-      "Easiest: on the import page tap Connect Upstox and log in on Upstox's page. Trades for 3 years come in by themselves.",
+      "Easiest: on the Brokers page tap Fetch Upstox holdings & trades and log in on Upstox's page. No fixed IP is needed. Trades for 3 years come in by themselves.",
       "File instead: Upstox app or website > Reports > Trade > Tradebook.",
       "Pick Equity, choose the financial year and download (Excel or CSV). Repeat for F&O and for each earlier year.",
     ],

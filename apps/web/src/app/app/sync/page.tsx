@@ -74,8 +74,6 @@ interface Source {
   what: string;
   /** Pulled straight from the broker, no file needed. */
   fetch?: { label: string; href: string; needs?: string };
-  /** Used instead of `fetch` when this saved token exists (no login). */
-  tokenFetch?: { href: string; needs: string };
   /** Opens the site's own page where the report is downloaded. */
   open?: { label: string; href: string };
   /** Exactly what to click on that site. */
@@ -92,10 +90,6 @@ const SOURCES: Source[] = [
     till: ["trades:upstox", "hold:upstox"],
     what: "Shares, mutual funds and 3 years of trades",
     fetch: { label: "Fetch", href: "/api/upstox/connect" },
-    tokenFetch: {
-      href: "/api/upstox/analytics-sync",
-      needs: "upstox_analytics",
-    },
     marks: ["upstox_api", "upstox", "upstox_analytics", "upstox_tradebook"],
   },
   {
@@ -674,10 +668,6 @@ export default function SyncPage() {
             const fresh = ageDays <= 7;
             const canFetch =
               s.fetch && (!s.fetch.needs || saved.has(s.fetch.needs));
-            const fetchHref =
-              s.tokenFetch && saved.has(s.tokenFetch.needs)
-                ? s.tokenFetch.href
-                : s.fetch?.href;
             return (
               <li
                 key={s.name}
@@ -753,7 +743,7 @@ export default function SyncPage() {
                 </div>
                 <div className="flex shrink-0 gap-2">
                   {canFetch && (
-                    <a href={fetchHref} className={btnCls}>
+                    <a href={s.fetch!.href} className={btnCls}>
                       {when ? "Re-sync" : s.fetch!.label}
                     </a>
                   )}

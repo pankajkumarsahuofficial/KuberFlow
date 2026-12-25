@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { OtherOwnerError, mayBeSaved, rememberOwner } from "@/lib/data-owner";
 
 /** Upstox's own error text, e.g. "Invalid token used to access API (UDAPI100050)". */
-async function why(r: Response): Promise<string> {
+export async function why(r: Response): Promise<string> {
   try {
     const e = ((await r.json()) as { errors?: { message?: string; errorCode?: string }[] }).errors?.[0];
     return e?.message ? `${e.message}${e.errorCode ? ` (${e.errorCode})` : ""}` : `${r.status}`;
@@ -40,7 +40,7 @@ export async function importUpstox(supabase: SupabaseClient, userId: string, tok
 }
 
 /**
- * Used by the server routes and, with the user's own IP, from the browser ("Fetch from this device").
+ * Used by the login callback on the server and, with the user's own IP, from the browser ("Fetch from this device").
  * Reads up to 3 financial years of Upstox trades with an access token (from the login flow or a
  * read-only Analytics Token), skips any already saved, and saves the rest.
  */
