@@ -1,6 +1,6 @@
 "use client";
 
-import { fromPaise, isEkoshFile, isPortalAisFile, parsePortalAis, parseSalaryTable, planPortalSalary, toPaise, type PortalAis, type SalaryMonth } from "@kuberflow/core";
+import { fromPaise, isEkoshFile, isPortalAisFile, parsePortalAis, planPortalSalary, readEkoshSalary, toPaise, type PortalAis, type SalaryMonth } from "@kuberflow/core";
 import { db, userId } from "@/lib/db";
 import { readTable } from "@/lib/read-table";
 import { listRecords, openRecord, type RecordFile } from "@/lib/tax-records";
@@ -19,7 +19,7 @@ const COLUMNS = {
 } as const;
 const KEYS = Object.keys(COLUMNS) as (keyof typeof COLUMNS)[];
 
-const monthsIn = async (f: RecordFile): Promise<SalaryMonth[]> => parseSalaryTable(await readTable(await openRecord(f))).rows;
+const monthsIn = async (f: RecordFile): Promise<SalaryMonth[]> => readEkoshSalary(await readTable(await openRecord(f)));
 
 export interface SalaryImport {
   added: number;

@@ -116,7 +116,7 @@ export default function PortalsPage() {
                   <p className="mt-1 text-xs opacity-70">
                     {files ? (last ? `Last file: ${nice(last.updatedAt)} (FY ${last.fy}).` : "Nothing received yet.") : "Loading…"} Checked: {p.when}.
                   </p>
-                  {PORTALS.findIndex((q) => q.site === p.site) === i && <LoginId site={p.site} name={p.name} store={logins} />}
+                  {PORTALS.findIndex((q) => q.site === p.site) === i && <LoginId site={p.site} name={p.site === "incometax" ? "Income tax portal" : p.name} store={logins} />}
                 </div>
                 <a href={p.href} target="_blank" rel="noreferrer" className={`${ghostBtnCls} shrink-0 self-start`} aria-label={`Open ${p.name}`}>
                   Open ↗

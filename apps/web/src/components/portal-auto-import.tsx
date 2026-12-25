@@ -16,7 +16,7 @@ export default function PortalAutoImport() {
       (r) => {
         if (!r || (!r.added && !r.kept.length)) return;
         const kept = r.kept.length ? ` ${r.kept.length} saved month(s) differ from e-Kosh and were not changed: ${r.kept.sort().join(", ")}.` : "";
-        setNote({ ok: !kept, text: `${r.added} month(s) of salary added from e-Kosh.${kept}` });
+        setNote({ ok: !kept, text: `${r.added} month(s) of salary added from e-Kosh. Reload an open page to see it.${kept}` });
       },
       (e) => setNote({ ok: false, text: `The new e-Kosh salary was not imported: ${(e as Error).message}.` }),
     );

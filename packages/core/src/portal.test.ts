@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isEkoshFile, isPortalAisFile, parsePortalAis, payslipMonths, planPortalSalary } from "./portal";
+import { isEkoshFile, isPortalAisFile, parsePortalAis, payslipMonths, planPortalSalary, readEkoshSalary } from "./portal";
 import { missingRecords } from "./tax-records";
-import { parseSalaryTable, type SalaryMonth } from "./tax/salary-statement";
+import type { SalaryMonth } from "./tax/salary-statement";
 
 const month = (m: string, basic: number, tds = 0): SalaryMonth => ({ month: m, basic, hra: 0, special: 0, other: 0, pf: 0, pt: 0, tds, net: basic - tds });
 
@@ -15,14 +15,26 @@ describe("portal files", () => {
   });
 
   it("reads the e-Kosh statement with Hindi headings", () => {
-    const r = parseSalaryTable([
+    const rows = readEkoshSalary([
       ["Vetan aur katauti: FY 2025-26", ...Array(20).fill("")],
       Array(21).fill(""),
       ["Mahina", "Bill no., date", "Voucher no., date", "Basic vetan", "Grade pay", "Mahangai bhatta (DA)", "Makan bhatta (HRA)", "Nagar bhatta (CCA)", "Medical bhatta", "Anya bhatta", "Kul gross", "GPF/CPS", "GIS", "Income tax (TDS)", "Professional tax", "FBF", "Anya katauti", "Vasooli", "Sarkari makan kiraya", "Kul katauti", "Net vetan"],
       ["03/2025", "1, 07/04/2025", "38, 09/04/2025", "40000", "0", "20000", "1000", "50", "200", "100", "61350", "5000", "300", "700", "20", "0", "0", "0", "150", "6170", "55180"],
       ["Kul", "", "", "40000", "0", "20000", "1000", "50", "200", "100", "61350", "5000", "300", "700", "20", "0", "0", "0", "150", "6170", "55180"],
     ]);
-    expect(r.rows).toEqual([{ month: "2025-03", basic: 40000, hra: 1000, special: 20000, other: 350, pf: 5000, pt: 20, tds: 700, net: 55180 }]);
+    expect(rows).toEqual([{ month: "2025-03", basic: 40000, hra: 1000, special: 20000, other: 350, pf: 5000, pt: 20, tds: 700, net: 55180 }]);
+  });
+
+  it("adds arrears that are only in the yearly total to the last month", () => {
+    const rows = readEkoshSalary([
+      ["Mahina", "Basic vetan", "Kul gross", "GPF/CPS", "Income tax (TDS)", "Kul katauti", "Net vetan"],
+      ["04/2025", "1000", "1000", "100", "50", "150", "850"],
+      ["05/2025", "1000", "1000", "100", "50", "150", "850"],
+      ["DA arrear", "0", "300", "0", "20", "20", "280"],
+      ["Kul", "2000", "2300", "200", "120", "320", "1980"],
+    ]);
+    expect(rows[0]).toMatchObject({ basic: 1000, other: 0, tds: 50, net: 850 });
+    expect(rows[1]).toMatchObject({ basic: 1000, other: 300, pf: 100, tds: 70, net: 1130 });
   });
 });
 

@@ -2,7 +2,7 @@
  * Files that a portal fetch puts in Tax records: the e-Kosh salary statement and the AIS as read from the portal's screen.
  * Amounts are in rupees.
  */
-import type { SalaryMonth } from "./tax/salary-statement";
+import { parseSalaryTable, type SalaryMonth } from "./tax/salary-statement";
 
 export const isEkoshFile = (name: string) => /^ekosh_salary_statement_.*\.xlsx$/i.test(name);
 export const isPortalAisFile = (name: string) => /^AIS_from_portal_.*\.csv$/i.test(name);
@@ -11,6 +11,28 @@ export const isPortalAisFile = (name: string) => /^AIS_from_portal_.*\.csv$/i.te
 export function payslipMonths(fy: string, paidNextMonth: boolean): [string, string] {
   const y = Number(fy.slice(0, 4));
   return paidNextMonth ? [`${y}-03-01`, `${y + 1}-02-01`] : [`${y}-04-01`, `${y + 1}-03-01`];
+}
+
+const amount = (s: string | undefined) => Number(String(s ?? "").replace(/[₹,\s]/g, "")) || 0;
+
+/**
+ * Months of a fetched e-Kosh statement. Arrears are only in the yearly total ("Kul"), not in any month, so they are added to
+ * the last month: the year's income and tax then match e-Kosh.
+ */
+export function readEkoshSalary(table: string[][]): SalaryMonth[] {
+  const rows = parseSalaryTable(table).rows;
+  const last = rows.at(-1);
+  const head = table.find((r) => r.some((c) => /^kul gross$/i.test(c.trim())));
+  const total = table.find((r) => /^kul$/i.test((r[0] ?? "").trim()));
+  if (!last || !head || !total) return rows;
+  const extra = (heading: RegExp, got: (m: SalaryMonth) => number) =>
+    Math.max(0, amount(total[head.findIndex((c) => heading.test(c.trim()))]) - rows.reduce((n, m) => n + got(m), 0));
+  last.other += extra(/^kul gross$/i, (m) => m.basic + m.hra + m.special + m.other);
+  last.pf += extra(/^gpf/i, (m) => m.pf);
+  last.pt += extra(/^professional tax$/i, (m) => m.pt);
+  last.tds += extra(/^income tax/i, (m) => m.tds);
+  if (last.net !== null) last.net += extra(/^net/i, (m) => m.net ?? 0);
+  return rows;
 }
 
 const FIELDS = ["basic", "hra", "special", "other", "pf", "pt", "tds"] as const;
@@ -37,8 +59,6 @@ export interface PortalAis {
   rows: { part: string; what: string; source: string; date: string; amount: number; tds: number }[];
   salary: { total: number; tds: number; payments: number; lastDate: string };
 }
-
-const amount = (s: string | undefined) => Number(String(s ?? "").replace(/[₹,\s]/g, "")) || 0;
 
 /** Reads "Hissa,Kya,Source,Tareekh,Rakam,TDS" (part, what, reported by, date, amount, TDS). Null when the columns are not there. */
 export function parsePortalAis(table: string[][]): PortalAis | null {
