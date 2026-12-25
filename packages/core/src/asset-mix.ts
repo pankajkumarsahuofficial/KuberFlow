@@ -110,7 +110,7 @@ const holdingKey = (r: MixHolding) => r.isin || r.name;
  *   It is left out when newer files list at least half of that statement's holdings of the same kind,
  *   which shows that they describe the same accounts. These rows are returned as `leftOut`.
  */
-export function mergeHoldings(rows: MixHolding[]): { held: MixHolding[]; leftOut: MixHolding[] } {
+export function mergeHoldings<T extends MixHolding>(rows: T[]): { held: T[]; leftOut: T[] } {
   const newest = new Map<string, string>();
   for (const r of rows) {
     const f = sourceFamily(r.source);
@@ -125,7 +125,7 @@ export function mergeHoldings(rows: MixHolding[]): { held: MixHolding[]; leftOut
     seen.add(k);
     return true;
   });
-  const leftOut: MixHolding[] = [];
+  const leftOut: T[] = [];
 
   /** Settles one wide statement against the narrower ones for shares or for funds. */
   const settle = (wide: string, mf: boolean) => {
@@ -143,7 +143,7 @@ export function mergeHoldings(rows: MixHolding[]): { held: MixHolding[]; leftOut
     const replaced = own.filter((r) => newer.has(holdingKey(r)));
     const gone = replaced.length * 2 >= own.length ? own.filter((r) => !newer.has(holdingKey(r))) : [];
     leftOut.push(...gone);
-    const drop = new Set<MixHolding>([...replaced, ...gone, ...others.filter((r) => r.asOn <= date && ownKeys.has(holdingKey(r)))]);
+    const drop = new Set<T>([...replaced, ...gone, ...others.filter((r) => r.asOn <= date && ownKeys.has(holdingKey(r)))]);
     held = held.filter((r) => !drop.has(r));
   };
   settle("mf_statement", true);
