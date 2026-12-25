@@ -30,11 +30,12 @@ const BROKERS: Record<
   },
   groww: {
     name: "Groww",
-    appsUrl: "https://groww.in/trade-api",
-    appsLabel: "groww.in/trade-api",
+    appsUrl: "https://groww.in/trade-api/api-keys",
+    appsLabel: "groww.in/trade-api/api-keys",
     steps: [
-      "Open Trading APIs in your Groww profile and create an API key with the \"API key and secret\" option (not TOTP).",
-      "Each day before fetching, approve the key in the Groww app or website when Groww asks.",
+      "Groww's Trading API is a paid monthly plan; it must be active on your Groww account.",
+      "Create an API key with the \"API key and secret\" option (not TOTP).",
+      "Once a day, the fetch button sends you to Groww's page to log in and approve the key.",
     ],
     note: "Groww gives holdings only (valued at your average buy price). Import the Groww order history file for trades.",
     action: "Fetch Groww holdings",
