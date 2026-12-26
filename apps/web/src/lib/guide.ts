@@ -166,8 +166,8 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "tax-plan",
         href: "/app/tax-plan",
         title: "Tax plan",
-        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, and which holdings to sell to save tax.",
-        steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves."],
+        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, which holdings to sell to save tax, and a plan for next year.",
+        steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves.", "Before you sell or get extra income, type the amount under 'What if' to see its tax this year and next year.", "Check next year's salary under 'Next year'. The rates there are this year's until the Budget changes them."],
       },
       {
         id: "tax",
@@ -217,6 +217,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "AIS check",
         what: "Compares your Annual Information Statement with the app, so you catch missing salary, dividend, interest or share sales before filing.",
         steps: ["Upload the AIS PDF with its password and fix anything marked Differs.", "Tap Use in My tax to count interest, dividends and TDS that are only in the AIS."],
+      },
+      {
+        id: "checks",
+        href: "/app/checks",
+        title: "Double check",
+        what: "Compares every income head and every data source with a second source, such as AIS, 26AS, Form 16, bank entries and your brokers' reports. Shows what is missing, different, saved twice or old.",
+        steps: ["Choose the year and fix what is marked in red first.", "Check yourself means that KuberFloww has nothing to compare that figure with."],
       },
       {
         id: "itr",

@@ -108,8 +108,7 @@ function surchargeRate(totalIncome: number, bands: Array<[number, number]>): num
 }
 
 /**
- * v1 tax engine: resident individual below 60.
- * Not handled yet: surcharge marginal relief.
+ * Tax engine: resident individual below 60.
  */
 export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   const rules = RULES[regime];
@@ -257,12 +256,30 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   }
 
   // 9. Surcharge (capped at 15% on equity gains), then 4% cess.
-  const rate = surchargeRate(totalIncome, rules.surcharge);
+  //    The bands are tested on the whole income, also the gains that the unused basic exemption covers.
+  const rate = surchargeRate(rebateIncome, rules.surcharge);
   const gainsRate = Math.min(rate, EQUITY_GAINS.surchargeCap);
   const slabAfterRebate = pos(sTax - rebate);
   const gainsTax = stcgTax + ltcgTax + ltOtherTax - pos(rebate - sTax);
-  const surcharge = slabAfterRebate * rate + pos(gainsTax) * gainsRate;
-  if (rate > 0) notes.push("Surcharge marginal relief not applied in v1");
+  let surcharge = slabAfterRebate * rate + pos(gainsTax) * gainsRate;
+  // Marginal relief: just above a threshold, the extra tax cannot exceed the income above that threshold.
+  const threshold = rules.surcharge.filter(([t]) => rebateIncome > t).at(-1)?.[0];
+  if (threshold !== undefined) {
+    const below = surchargeRate(threshold, rules.surcharge);
+    // The income above the threshold is taken off the taxed slab income first, then off the gains.
+    let over = rebateIncome - threshold;
+    const cut = (n: number) => {
+      const c = Math.min(over, n);
+      over -= c;
+      return n - c;
+    };
+    const slabAt = slabTax(basicExemption + cut(pos(slabIncome - basicExemption)), rules.slabs);
+    const gainsAt = cut(stcgTaxable) * EQUITY_GAINS.stcgRate + cut(ltOtherTaxable) * OTHER_LTCG_RATE + cut(ltcgTaxable) * EQUITY_GAINS.ltcgRate;
+    const most = slabAt * (1 + below) + gainsAt * (1 + Math.min(below, EQUITY_GAINS.surchargeCap)) + (rebateIncome - threshold);
+    const capped = Math.min(surcharge, pos(most - slabAfterRebate - pos(gainsTax)));
+    if (capped < surcharge) notes.push("Surcharge marginal relief applied");
+    surcharge = capped;
+  }
 
   const beforeCess = slabAfterRebate + pos(gainsTax) + surcharge;
   const cess = beforeCess * CESS_RATE;
