@@ -65,7 +65,7 @@ export default function AdvanceTaxPage() {
 
   const result = compareRegimes(data.input);
   const best = result[result.better];
-  const tds = data.tdsPaid + data.dividendRows.reduce((n, d) => n + d.tds, 0);
+  const tds = data.tdsPaid + data.otherTds;
   const adv = advanceTax(
     fyStart,
     best.totalTax - tds,

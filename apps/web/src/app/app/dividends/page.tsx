@@ -6,6 +6,8 @@ import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/compone
 import { db, fyOf, today, userId } from "@/lib/db";
 import BulkUpload from "@/components/bulk-upload";
 import { dividendsBulk } from "@/lib/bulk";
+import { loadTaxData, type TaxData } from "@/lib/tax-data";
+import Link from "next/link";
 
 interface Dividend {
   id: string;
@@ -19,6 +21,8 @@ export default function DividendsPage() {
   const [list, setList] = useState<Dividend[]>([]);
   const [fy, setFy] = useState(fyOf(today()));
   const [form, setForm] = useState({ symbol: "", date: today(), gross: "", tds: "" });
+  /** What My tax counts for the year: this list, bank entries and the AIS, each payout once. */
+  const [counted, setCounted] = useState<TaxData["dividendIncome"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +36,16 @@ export default function DividendsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load().catch((e) => setError((e as Error).message));
   }, [load]);
+
+  useEffect(() => {
+    let live = true;
+    loadTaxData(fy, false)
+      .then((d) => live && setCounted(d.dividendIncome))
+      .catch((e) => live && setError((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [fy, list]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -61,8 +75,9 @@ export default function DividendsPage() {
 
   const years = [...new Set(list.map((d) => fyOf(d.pay_date)).concat(fyOf(today())))].sort().reverse();
   const shown = list.filter((d) => fyOf(d.pay_date) === fy);
-  const gross = shown.reduce((n, d) => n + d.gross_paise, 0);
-  const tds = shown.reduce((n, d) => n + d.tds_paise, 0);
+  const gross = toPaise(counted?.total ?? 0);
+  const tds = toPaise(counted?.tds ?? 0);
+  const others = counted?.rows.filter((r) => r.from !== "page") ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,7 +132,7 @@ export default function DividendsPage() {
         </form>
       </Card>
       <Card title={`FY ${fy} (${shown.length})`}>
-        {shown.length === 0 ? (
+        {shown.length === 0 && others.length > 0 ? null : shown.length === 0 ? (
           <p className="text-sm opacity-60">No dividends this year.</p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
@@ -137,6 +152,44 @@ export default function DividendsPage() {
           </ul>
         )}
       </Card>
+      {counted && (others.length > 0 || counted.repeats.length > 0) && (
+        <Card title="From bank statements and the AIS">
+          <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
+            {others.map((d, i) => (
+              <li key={i} className="flex items-center justify-between gap-2 py-2">
+                <span className="w-24 shrink-0 text-xs tabular-nums opacity-70">{d.from === "ais" ? "AIS" : d.pay_date}</span>
+                <span className="min-w-0 flex-1 break-words">{d.symbol}</span>
+                <span className="text-right tabular-nums">
+                  {formatINR(toPaise(d.gross), { decimals: true })}
+                  {d.tds > 0 && <span className="text-xs opacity-60"> (TDS {formatINR(toPaise(d.tds))})</span>}
+                </span>
+              </li>
+            ))}
+            {counted.repeats.map((r, i) => (
+              <li key={`r${i}`} className="flex items-center justify-between gap-2 py-2 opacity-60">
+                <span className="w-24 shrink-0 text-xs tabular-nums">{r.date}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  {r.note} <span className="block text-xs">Not counted again: same as {r.same} in the list above</span>
+                </span>
+                <span className="tabular-nums line-through">{formatINR(toPaise(r.amount), { decimals: true })}</span>
+              </li>
+            ))}
+          </ul>
+          {counted.unsure >= 1 && (
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              {formatINR(toPaise(counted.unsure))} in the AIS could not be matched by name with your entries, so it was taken as the same money. If it is a separate dividend, add it above
+              with the company&apos;s name.
+            </p>
+          )}
+          <p className="mt-2 text-xs opacity-60">
+            Bank entries are the ones in the Dividend category in{" "}
+            <Link href="/app/money" className="underline">
+              Money
+            </Link>
+            . An AIS line shows only what is not in your entries yet.
+          </p>
+        </Card>
+      )}
       <BulkUpload {...dividendsBulk()} onDone={() => void load()} />
     </div>
   );

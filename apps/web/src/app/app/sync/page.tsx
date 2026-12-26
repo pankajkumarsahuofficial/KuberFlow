@@ -22,7 +22,8 @@ import {
   inputCls,
 } from "@/components/ui";
 import LoginId, { useLoginIds } from "@/components/login-id";
-import { db } from "@/lib/db";
+import { SOURCES, loadDataStatus, sourceDates } from "@/lib/data-status";
+import PortalData from "@/components/portal-data";
 import type { LoginSite } from "@/lib/saved-data";
 import {
   folderSupported,
@@ -68,165 +69,6 @@ const LABEL: Record<ImportKind, string> = {
   salary: "Salary statement",
 };
 const noQueue: QueueItem[] = [];
-
-interface Source {
-  name: string;
-  what: string;
-  /** Pulled straight from the broker, no file needed. */
-  fetch?: { label: string; href: string; needs?: string };
-  /** Opens the site's own page where the report is downloaded. */
-  open?: { label: string; href: string };
-  /** Exactly what to click on that site. */
-  steps?: string;
-  /** imports.source / statement_holdings.source values that count as "synced". */
-  marks: string[];
-  /** Which data this source fills, to show "data till" (see coverage keys loaded below). */
-  till?: string[];
-}
-
-const SOURCES: Source[] = [
-  {
-    name: "Upstox",
-    till: ["trades:upstox", "hold:upstox"],
-    what: "Shares, mutual funds and 3 years of trades",
-    fetch: { label: "Fetch", href: "/api/upstox/connect" },
-    marks: ["upstox_api", "upstox", "upstox_analytics", "upstox_tradebook"],
-  },
-  {
-    name: "Zerodha",
-    till: ["trades:zerodha", "hold:zerodha"],
-    what: "Holdings and today's trades; older trades from the tradebook",
-    fetch: { label: "Fetch", href: "/api/zerodha/connect", needs: "zerodha" },
-    open: {
-      label: "Open Console tradebook",
-      href: "https://console.zerodha.com/reports/tradebook",
-    },
-    steps: "Pick the date range, click Download, choose XLSX.",
-    marks: ["zerodha", "zerodha_api", "zerodha_tradebook"],
-  },
-  {
-    name: "Groww: share holdings (API)",
-    till: ["hold:groww"],
-    what: "Current share holdings with your Groww API key",
-    fetch: { label: "Fetch", href: "/api/groww/sync", needs: "groww" },
-    marks: ["groww"],
-  },
-  ...(
-    [
-      [
-        "Groww: Mutual Funds order history",
-        "All fund buys/sells (for gains and tax)",
-        "Transactions → Mutual Funds - Order history. Pick the full period.",
-        ["mf_report"],
-      ],
-      [
-        "Groww: Stocks order history",
-        "All share trades",
-        "Transactions → Stocks - Order history. Pick the full period.",
-        ["groww_tradebook"],
-      ],
-      [
-        "Groww: Mutual Funds holdings statement",
-        "What you hold today in funds",
-        "Holdings → Mutual Funds - Holdings statement.",
-        ["groww_mf"],
-      ],
-      [
-        "Groww: Stocks holdings statement",
-        "What you hold today in shares",
-        "Holdings → Stocks - Holdings statement.",
-        ["groww_statement"],
-      ],
-      [
-        "Groww: Dividend report",
-        "Dividends received (for tax)",
-        "Profit & Loss → Dividend report. Set From to 1 Apr of the year.",
-        ["dividend_report"],
-      ],
-    ] as [string, string, string, string[]][]
-  ).map(([name, what, steps, marks]) => ({
-    name,
-    what,
-    till:
-      marks[0] === "mf_report"
-        ? ["trades:cas"]
-        : marks[0] === "groww_tradebook"
-          ? ["trades:groww"]
-          : marks[0] === "dividend_report"
-            ? ["dividends"]
-            : marks.map((m) => `hold:${m}`),
-    open: {
-      label: "Open Groww reports",
-      href: "https://groww.in/user/profile/report",
-    },
-    steps: `${steps} Click Download (Excel).`,
-    marks,
-  })),
-  {
-    name: "Kotak Neo",
-    till: ["trades:kotak"],
-    what: "Trades (Kotak's API needs MPIN, which KuberFloww never asks for)",
-    open: { label: "Open Kotak Neo", href: "https://neo.kotaksecurities.com/" },
-    steps: "Reports → Trade book → pick dates → Download (Excel or CSV).",
-    marks: ["kotak_tradebook"],
-  },
-  {
-    name: "All mutual funds (CAS)",
-    till: ["trades:cas"],
-    what: "Every fund from every app, in one statement",
-    open: { label: "Open MF Central", href: "https://www.mfcentral.com/" },
-    steps:
-      "Log in → Reports → CAS → Detailed, full period. The PDF comes by email; its password is the one you set.",
-    marks: ["cas_pdf"],
-  },
-  {
-    name: "Demat statement (NSDL/CDSL)",
-    till: ["hold:nsdl", "hold:cdsl", "hold:depository"],
-    what: "All shares and funds held in demat",
-    open: { label: "Open NSDL CAS", href: "https://nsdlcas.nsdl.com/" },
-    steps:
-      "Monthly CAS comes by email; or request it here. Password is usually your PAN + date of birth.",
-    marks: ["nsdl", "cdsl", "depository"],
-  },
-  {
-    name: "Income tax AIS",
-    what: "Checks your figures against the tax department's (nothing is saved)",
-    open: {
-      label: "Open income tax portal",
-      href: "https://eportal.incometax.gov.in/iec/foservices/#/login",
-    },
-    steps:
-      "Log in → e-File → Income Tax Returns → View AIS → AIS → Download PDF. Password: PAN in small letters + date of birth (DDMMYYYY).",
-    marks: ["ais"],
-  },
-  {
-    name: "Form 16",
-    till: ["form16"],
-    what: "Salary and TDS from your employer",
-    steps: "Get the PDF from your employer's HR/payroll portal.",
-    marks: ["form16"],
-  },
-  {
-    name: "CG e-Kosh salary statement",
-    till: ["salary"],
-    what: "Month-wise pay, GPF/NPS, income tax deducted (Chhattisgarh government employees)",
-    open: {
-      label: "Open e-Kosh report",
-      href: "https://ekoshonline.cg.gov.in/employeecorner/Reports/RptYearlySalDeduction.aspx",
-    },
-    steps:
-      "Log in to e-Kosh Employee Corner → Yearly Salary / Deduction report → pick the financial year → Show → export or save as Excel (or PDF). Then drop the file below.",
-    marks: ["salary_statement"],
-  },
-  {
-    name: "Bank account",
-    till: ["bank"],
-    what: "Spending and income",
-    steps:
-      "Net banking → Account statement → pick dates → Download as Excel or CSV.",
-    marks: ["bank_csv"],
-  },
-];
 
 /** Sources whose site has a login ID worth saving (shown once per site). */
 const LOGIN_SITE: Record<string, [LoginSite, string]> = {
@@ -322,74 +164,15 @@ export default function SyncPage() {
   }
 
   useEffect(() => {
-    void (async () => {
-      const [imp, hold, creds, f16] = await Promise.all([
-        db()
-          .from("imports")
-          .select("source,created_at")
-          .order("created_at", { ascending: false })
-          .limit(500),
-        db()
-          .from("statement_holdings")
-          .select("source,as_on")
-          .order("as_on", { ascending: false })
-          .limit(200),
-        db().from("broker_credentials").select("broker"),
-        db()
-          .from("form16")
-          .select("created_at")
-          .order("created_at", { ascending: false })
-          .limit(1),
-      ]);
-      const m = new Map<string, string>();
-      const put = (k: string, d: string | undefined) => {
-        if (d && (!m.has(k) || m.get(k)! < d)) m.set(k, d);
-      };
-      for (const r of imp.data ?? []) put(r.source, r.created_at);
-      for (const r of hold.data ?? []) put(r.source, r.as_on);
-      put("form16", f16.data?.[0]?.created_at);
-      setLast(m);
-      setSaved(new Set((creds.data ?? []).map((c) => c.broker)));
-
-      // "Data till": the latest date each kind of data reaches.
-      const c = new Map<string, string>();
-      const latest = async (
-        table: string,
-        col: string,
-        filter?: [string, string],
-      ) => {
-        let q = db()
-          .from(table)
-          .select(col)
-          .order(col, { ascending: false })
-          .limit(1);
-        if (filter) q = q.eq(filter[0], filter[1]);
-        const r = await q;
-        return (
-          (r.data ?? [])[0] as unknown as Record<string, string> | undefined
-        )?.[col];
-      };
-      const brokers = ["upstox", "zerodha", "groww", "kotak", "cas"];
-      const [tr, div, bank] = await Promise.all([
-        Promise.all(
-          brokers.map((b) => latest("trades", "trade_date", ["broker", b])),
-        ),
-        latest("dividends", "pay_date"),
-        latest("transactions", "txn_date"),
-      ]);
-      const sal = await latest("payslips", "month");
-      if (sal) c.set("salary", sal);
-      brokers.forEach((b, i) => tr[i] && c.set(`trades:${b}`, tr[i]!));
-      if (div) c.set("dividends", div);
-      if (bank) c.set("bank", bank);
-      for (const r of hold.data ?? [])
-        if (!c.has(`hold:${r.source}`)) c.set(`hold:${r.source}`, r.as_on);
-      const fy = (f16.data?.[0] as { created_at?: string } | undefined)
-        ?.created_at;
-      if (fy) c.set("form16", fy);
-      setCover(c);
-      setNow(Date.now());
-    })();
+    void loadDataStatus().then(
+      (st) => {
+        setLast(st.last);
+        setSaved(st.keys);
+        setCover(st.till);
+        setNow(Date.now());
+      },
+      (e) => setError((e as Error).message),
+    );
   }, []);
 
   /** Works out what each file is; files then wait in the list until imported. */
@@ -460,9 +243,10 @@ export default function SyncPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Sync everything</h1>
+        <h1 className="text-2xl font-semibold">Data</h1>
         <p className="text-sm opacity-70">
-          One place for all your data. Use <b>Fetch</b> where it is shown (no
+          All fetching happens here, and every source shows how fresh it is and
+          where its data appears. Use <b>Fetch</b> where it is shown (no
           file needed). For the rest, click <b>Open</b>, download the report on
           that site, and drop the file in the box below: KuberFloww works out
           what it is and imports it. Anything already imported is skipped.
@@ -652,16 +436,7 @@ export default function SyncPage() {
       <Card title="Your sources">
         <ul className="divide-y divide-black/5 dark:divide-white/10">
           {SOURCES.map((s) => {
-            const when = s.marks
-              .map((k) => last.get(k))
-              .filter(Boolean)
-              .sort()
-              .pop();
-            const till = (s.till ?? [])
-              .map((k) => cover.get(k))
-              .filter(Boolean)
-              .sort()
-              .pop();
+            const { when, till } = sourceDates(s, { last, till: cover });
             const ageDays = when
               ? (now - new Date(when).getTime()) / 86_400_000
               : Infinity;
@@ -719,6 +494,17 @@ export default function SyncPage() {
                     )}
                   </div>
                   <div className="text-xs opacity-70">{s.what}</div>
+                  <div className="text-xs">
+                    <span className="opacity-70">Shows on: </span>
+                    {s.pages.map(([href, label], i) => (
+                      <span key={href}>
+                        {i > 0 && ", "}
+                        <Link href={href} className="underline">
+                          {label}
+                        </Link>
+                      </span>
+                    ))}
+                  </div>
                   {s.steps && (
                     <div className="text-xs opacity-70">
                       On the site: {s.steps}
@@ -765,6 +551,7 @@ export default function SyncPage() {
           })}
         </ul>
       </Card>
+      <PortalData />
     </div>
   );
 }

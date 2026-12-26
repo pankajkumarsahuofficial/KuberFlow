@@ -10,7 +10,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Home",
     [
       ["/app", "Overview"],
-      ["/app/sync", "Sync everything"],
+      ["/app/sync", "Data"],
       ["/app/help", "Guide"],
     ],
   ],
@@ -44,6 +44,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["/app/tax-plan", "Tax plan"],
       ["/app/checks", "Double check"],
       ["/app/tax", "My tax"],
+      ["/app/income", "Income sorting"],
       ["/app/tax-years", "Tax by year"],
       ["/app/harvest", "Save tax"],
       ["/app/salary", "Salary"],
@@ -68,10 +69,9 @@ const ADMIN_GROUP: [string, [string, string][]] = [
   "Admin",
   [["/app/admin", "Admin CRM"]],
 ];
-/** Tax documents by year, and what came from the government portals. Only shown to logins that may use it (see migration 0021). */
+/** Tax documents by year. Only shown to logins that may use it (see migration 0021). */
 const RECORDS: [string, string][] = [
   ["/app/records", "Tax records"],
-  ["/app/portals", "Portal data"],
 ];
 const RECORDS_GROUPS = GROUPS.map(([t, items]): [string, [string, string][]] =>
   t === "Tax" ? [t, [items[0]!, ...RECORDS, ...items.slice(1)]] : [t, items],

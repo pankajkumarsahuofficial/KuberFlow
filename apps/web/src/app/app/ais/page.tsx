@@ -1,10 +1,12 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { parseAisLines, type AisCategory, type AisResult } from "@kuberflow/core";
+import { aisIncomeFromItems, parseAisLines, type AisIncome, type AisCategory, type AisResult } from "@kuberflow/core";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { useCallback, useEffect, useState } from "react";
+import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { loadAisIncome, removeAisIncome, saveAisIncome, type SavedAis } from "@/lib/ais-income";
+import { fyOf, today } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
 
@@ -18,6 +20,11 @@ const CAT_LABEL: Record<AisCategory, string> = {
   rent: "Rent",
   other: "Other",
 };
+
+const add = (rows: AisIncome[], of: (r: AisIncome) => number) => rows.reduce((n, r) => n + of(r), 0);
+const headSum = (rows: AisIncome[], head: AisIncome["head"]) => add(rows, (r) => (r.head === head ? r.amount : 0));
+const inWords = (rows: AisIncome[]) =>
+  `savings interest ${inr(headSum(rows, "savings"))}, other interest ${inr(headSum(rows, "deposit") + headSum(rows, "refund"))}, dividend ${inr(headSum(rows, "dividend"))}, TDS on these ${inr(add(rows, (r) => r.tds))}`;
 
 export default function AisPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -37,8 +44,34 @@ export default function AisPage() {
   }, [auto, file]);
   const [ais, setAis] = useState<AisResult | null>(null);
   const [mine, setMine] = useState<TaxData | null>(null);
+  /** AIS figures already used in My tax, by year. */
+  const [used, setUsed] = useState<{ fy: string; saved: SavedAis }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const loadUsed = useCallback(async (extra?: string) => {
+    const now = fyOf(today());
+    const years = [...new Set([now, fyOf(`${Number(now.slice(0, 4)) - 1}-06-01`), ...(extra ? [extra] : [])])];
+    const all = await Promise.all(years.map(async (fy) => ({ fy, saved: await loadAisIncome(fy) })));
+    setUsed(all.flatMap(({ fy, saved }) => (saved ? [{ fy, saved }] : [])));
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadUsed().catch((e) => setError((e as Error).message));
+  }, [loadUsed]);
+
+  async function change(fy: string, what: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await what();
+      await loadUsed(fy);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function read(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +82,10 @@ export default function AisPage() {
       const r = parseAisLines(await pdfLines(file, password));
       if (r.items.length === 0) throw new Error("No entries found. Please make sure this is the AIS PDF (not TIS or the JSON file).");
       setAis(r);
-      if (r.fy) setMine(await loadTaxData(r.fy, false));
+      if (r.fy) {
+        setMine(await loadTaxData(r.fy, false));
+        await loadUsed(r.fy);
+      }
     } catch (err) {
       const msg = (err as Error).message;
       setError(/password/i.test(msg) ? "Wrong or missing password. It is your PAN in small letters followed by your date of birth, like abcde1234f01011990." : msg);
@@ -58,13 +94,14 @@ export default function AisPage() {
     }
   }
 
+  const income = ais ? aisIncomeFromItems(ais.items) : [];
   const sold = mine ? [...mine.realised, ...mine.otherRealised].reduce((n, g) => n + g.sellValue, 0) : 0;
   const rows: [string, number, number | null, string][] = ais
     ? [
         ["Salary", ais.totals.salary, mine ? mine.input.salary : null, "/app/form16"],
-        ["TDS deducted", ais.tds, mine ? mine.tdsPaid + mine.dividendRows.reduce((n, d) => n + d.tds, 0) : null, "/app/form16"],
-        ["Dividend", ais.totals.dividend, mine ? mine.dividends : null, "/app/dividends"],
-        ["Interest", ais.totals.interest, mine ? mine.interest : null, "/app/money"],
+        ["TDS deducted", ais.tds, mine ? mine.tdsPaid + mine.dividendIncome.raw.pageTds : null, "/app/form16"],
+        ["Dividend", headSum(income, "dividend"), mine ? mine.dividendIncome.own : null, "/app/dividends"],
+        ["Interest", headSum(income, "savings") + headSum(income, "deposit") + headSum(income, "refund"), mine ? mine.interestIncome.raw.bank : null, "/app/money"],
         ["Shares / MF sold (sale value)", ais.totals.securitiesSold, mine ? sold : null, "/app/portfolio/import"],
       ]
     : [];
@@ -89,7 +126,7 @@ export default function AisPage() {
           <li>Choose the financial year, open the AIS tile and download the <b>PDF</b>.</li>
           <li>The password is your PAN in small letters followed by your date of birth (DDMMYYYY), like abcde1234f01011990.</li>
         </ol>
-        <p className="mt-2 text-xs opacity-60">The PDF and password stay inside your browser. Nothing from the AIS is uploaded or saved.</p>
+        <p className="mt-2 text-xs opacity-60">The PDF and password stay inside your browser. Only if you tap Use in My tax are the interest, dividend and TDS amounts saved, with the payer names.</p>
       </Card>
       <ErrorNote error={error} />
 
@@ -108,6 +145,64 @@ export default function AisPage() {
           </div>
         </form>
       </Card>
+
+      {ais?.fy && income.length > 0 && (
+        <Card
+          title={`Use in My tax (FY ${ais.fy})`}
+          right={
+            <button className={btnCls} disabled={busy} onClick={() => void change(ais.fy!, () => saveAisIncome(ais.fy!, income, file?.name ?? "AIS PDF"))}>
+              Use in My tax
+            </button>
+          }
+        >
+          <p className="text-sm opacity-80">This AIS has {inWords(income)}.</p>
+          <p className="mt-1 text-xs opacity-60">
+            Only what is missing from your own entries is added. For each bank or company the larger of the two totals counts, so the same money is never added twice. Using a newer AIS
+            replaces the older one.
+          </p>
+        </Card>
+      )}
+
+      {used.length > 0 && (
+        <Card title="In use in My tax">
+          <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
+            {used.map(({ fy, saved }) => (
+              <li key={fy} className="py-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1">
+                    <b>FY {fy}</b>: {inWords(saved.rows)}.
+                    <span className="block text-xs opacity-60">
+                      From {saved.file}, saved on {new Date(saved.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.
+                    </span>
+                  </p>
+                  <button className={ghostBtnCls} disabled={busy} onClick={() => void change(fy, () => removeAisIncome(fy))}>
+                    Stop using
+                  </button>
+                </div>
+                {saved.rows.length > 0 && (
+                  <details className="mt-1 text-xs opacity-80">
+                    <summary className="cursor-pointer">Who reported it</summary>
+                    <ul>
+                      {saved.rows.map((r) => (
+                        <li key={`${r.head}|${r.source}`} className="flex justify-between gap-2">
+                          <span>
+                            {r.source} ({r.head === "dividend" ? "dividend" : r.head === "savings" ? "savings interest" : "other interest"})
+                          </span>
+                          <span className="tabular-nums">
+                            {inr(r.amount)}
+                            {r.tds > 0 && ` (TDS ${inr(r.tds)})`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs opacity-60">Bank interest is matched by bank name. Name your account in Accounts after its bank, for example &quot;SBI&quot;, for a sure match.</p>
+        </Card>
+      )}
 
       {ais && (
         <Card title={`AIS vs KuberFloww${ais.fy ? ` (FY ${ais.fy})` : ""}`}>

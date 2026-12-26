@@ -2,7 +2,7 @@
  * Annual Information Statement (AIS) PDF reader.
  * The AIS lists each item under an information code (for example TDS-192 salary, SFT-016 savings interest)
  * with a description, the reporting source and an amount. The layout can change, so figures are shown to
- * the user to compare, never saved automatically.
+ * the user first and saved only when they say so.
  */
 export type AisCategory = "salary" | "dividend" | "interest" | "securitiesSold" | "mfPurchase" | "rent" | "other";
 
@@ -12,6 +12,10 @@ export interface AisItem {
   source: string;
   amount: number;
   category: AisCategory;
+  /** Tax deducted on this item, where detail rows show it. */
+  tds: number;
+  /** TAN of the deductor, on TDS items. */
+  tan?: string;
 }
 
 export interface AisResult {
@@ -42,6 +46,17 @@ const amountsOf = (s: string) =>
     .filter((a) => a.includes(",") || a.includes(".") || a.length <= 9)
     .map((a) => Number(a.replace(/,/g, "")));
 
+const ID = String.raw`\((?:[A-Z]{4}\d{5}[A-Z]|[A-Z]{5}\d{4}[A-Z])`;
+/** Who reported it. A long name wraps: then its id, or the name itself, is on the line above or below. */
+function sourceOf(rest: string, above: string): string {
+  const named = rest.match(new RegExp(String.raw`([A-Z][A-Za-z0-9 .&,'-]{2,}?)\s*${ID}`));
+  // "Interest income (SFT-016) – Savings STATE BANK OF INDIA (...)": the kind of account is not part of the name.
+  if (named) return named[1]!.replace(/^(?:Savings?|Term Deposit|Time Deposit|Recurring Deposit|Others?)\s+/, "").trim();
+  const bare = rest.match(/(?:^|[\s)])([A-Z][A-Z0-9.&,'-]*(?: [A-Z0-9.&,'-]+)+) \d+ [\d,.]+$/);
+  if (bare) return bare[1]!.trim();
+  return above.match(new RegExp(String.raw`^([A-Z][A-Za-z0-9 .&,'-]{2,}?)\s*${ID}`))?.[1]?.trim() ?? "";
+}
+
 export function parseAisLines(lines: string[]): AisResult {
   const L = lines.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   const text = L.join("\n");
@@ -59,7 +74,7 @@ export function parseAisLines(lines: string[]): AisResult {
   const items: AisItem[] = [];
   let tds = 0;
   let inTds = false;
-  for (const line of L) {
+  for (const [n, line] of L.entries()) {
     const m = line.match(CODE);
     if (m) {
       const code = m[1]!.replace(/^([A-Z]{3})(\d)/, "$1-$2");
@@ -71,14 +86,20 @@ export function parseAisLines(lines: string[]): AisResult {
       const amount = amts.at(-1)!;
       const descEnd = rest.search(/\s[A-Z][A-Z0-9 .&,'-]{3,}\s*\(|\s\d/);
       const description = (descEnd > 0 ? rest.slice(0, descEnd) : rest).trim();
-      const src = rest.match(/([A-Z][A-Za-z0-9 .&,'-]{2,}?)\s*\(([A-Z]{4}\d{5}[A-Z]|[A-Z]{5}\d{4}[A-Z])\)/);
-      items.push({ code, description, source: src ? src[1]!.trim() : "", amount, category: aisCategory(code, description) });
+      const tan = /\(([A-Z]{4}\d{5}[A-Z])\)/.exec(rest)?.[1];
+      items.push({ code, description, source: sourceOf(rest, L[n - 1] ?? ""), amount, category: aisCategory(code, description), tds: 0, ...(tan ? { tan } : {}) });
       continue;
     }
-    // TDS detail rows: "1 31/03/2027 Q4 3,75,000.00 30,000.00 30,000.00" (amount paid, TDS deducted, TDS deposited)
-    if (inTds && /^\d+\s+\d{2}[/-]\d{2}[/-]\d{4}/.test(line)) {
-      const amts = amountsOf(line.replace(/^\d+\s+\d{2}[/-]\d{2}[/-]\d{4}/, "").replace(/\bQ[1-4]\b/, ""));
-      if (amts.length >= 3) tds += amts[amts.length - 2]!;
+    // TDS detail rows (amount paid, TDS deducted, TDS deposited), quarter first or date first:
+    // "1 Q4(Jan-Mar) 26/02/2024 67,892 4,161 4,161 Active", "1 31/03/2027 Q4 3,75,000.00 30,000.00 30,000.00"
+    const row = inTds && line.match(/^\d+\s+(?:Q[1-4]\S*\s+)?\d{2}[/-]\d{2}[/-]\d{4}\s+(?:Q[1-4]\S*\s+)?(.*)$/);
+    if (row && !/inactive/i.test(line)) {
+      const amts = amountsOf(row[1]!);
+      if (amts.length >= 3) {
+        const cut = amts[amts.length - 2]!;
+        tds += cut;
+        if (items.length) items.at(-1)!.tds += cut;
+      }
     }
     if (/^(SFT|Specified Financial Transaction|Payment of Taxes|Demand and Refund|Other Information)/i.test(line)) inTds = false;
   }

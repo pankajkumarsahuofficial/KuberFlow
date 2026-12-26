@@ -180,13 +180,19 @@ export function incomeHeads(data: TaxData, regime: Regime): Head[] {
           value: Math.round(data.savingsInterest),
         },
         {
-          label: "Interest from deposits (FD, RD)",
+          label: "Interest from deposits (FD, RD) and other interest",
           value: Math.round(data.depositInterest),
         },
         { label: "Dividends", value: Math.round(data.dividends) },
+        ...(data.receipts.other
+          ? [{ label: "Other taxable income", value: Math.round(data.receipts.other) }]
+          : []),
       ],
       total: Math.round(
-        data.savingsInterest + data.depositInterest + data.dividends,
+        data.savingsInterest +
+          data.depositInterest +
+          data.dividends +
+          data.receipts.other,
       ),
     },
   ];

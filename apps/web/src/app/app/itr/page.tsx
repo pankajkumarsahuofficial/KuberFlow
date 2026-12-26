@@ -130,10 +130,12 @@ export default function ItrPage() {
     (d) => d.pay_date,
     (d) => d.gross,
   );
-  const divTds = data.dividendRows.reduce((n, d) => n + d.tds, 0);
+  const aisDividend = data.dividendRows
+    .filter((d) => d.from === "ais")
+    .reduce((n, d) => n + d.gross, 0);
   const std = RULES[regime].standardDeduction;
   const d = i.deductions ?? {};
-  const tdsTotal = data.tdsPaid + divTds;
+  const tdsTotal = data.tdsPaid + data.otherTds;
   const due = r.totalTax - tdsTotal - data.taxPaid;
 
   function download112A() {
@@ -268,13 +270,20 @@ export default function ItrPage() {
         <Card title="Schedule OS: Other sources">
           <Row label="Dividend" value={data.dividends} />
           <Row label="Interest" value={data.interest} />
-          <Row label="TDS on dividend" value={divTds} />
+          <Row label="TDS on dividend" value={data.dividendIncome.tds} />
+          <Row label="TDS on interest" value={data.interestIncome.tds} />
           {data.dividends > 0 && (
             <>
               <p className="mt-2 text-xs opacity-60">
                 Dividend by quarter (the form asks for this separately):
               </p>
               <Quarters values={divQ} />
+              {aisDividend >= 1 && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                  {inr(aisDividend)} is only in the AIS, which gives no payment
+                  date, so it is in the last period. Check it before filing.
+                </p>
+              )}
             </>
           )}
         </Card>
@@ -475,7 +484,7 @@ export default function ItrPage() {
             stcgQ={stcgQ}
             ltcgQ={ltcgQ}
             divQ={divQ}
-            divTds={divTds}
+            otherTds={data.otherTds}
             expenseRate={
               capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0
             }

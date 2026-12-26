@@ -101,7 +101,8 @@ export interface Itr2ExportProps {
   stcgQ: number[];
   ltcgQ: number[];
   divQ: number[];
-  divTds: number;
+  /** TDS on dividend and interest. */
+  otherTds: number;
   expenseRate: number;
 }
 
@@ -285,7 +286,7 @@ export function Itr2Export(p: Itr2ExportProps) {
       },
       tax: p.tax,
       payments,
-      otherTds: p.divTds,
+      otherTds: p.otherTds,
     };
     const intraday = d.realised.filter((g) => g.bucket === "INTRADAY");
     const num = (v: string) => Number(v.replace(/[^0-9.]/g, "")) || 0;
