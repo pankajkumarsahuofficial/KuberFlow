@@ -153,7 +153,7 @@ export default function SalaryStatementImport({
               your statement.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full text-right tabular-nums">
+              <table className="w-full whitespace-nowrap text-right tabular-nums [&_td+td]:pl-3 [&_th+th]:pl-3">
                 <thead className="opacity-70">
                   <tr>
                     <th className="text-left">Save</th>
@@ -189,7 +189,7 @@ export default function SalaryStatementImport({
                       <td className="text-left">
                         {r.month}
                         {r.exists && (
-                          <span className="ml-1 text-xs opacity-60">
+                          <span className="block text-xs opacity-70">
                             (already saved: tick to replace)
                           </span>
                         )}
