@@ -112,8 +112,8 @@ async function loadGains(files: RecordFile[], fy: string): Promise<CheckFacts["g
   if (!mine.length) return [];
   const XLSX = await import("@e965/xlsx");
   const best = new Map<string, CheckFacts["gains"][number]>();
-  for (const f of mine) {
-    const bytes = new Uint8Array(await (await openRecord(f)).arrayBuffer());
+  const read = await Promise.all(mine.map(async (f) => ({ f, bytes: new Uint8Array(await (await openRecord(f)).arrayBuffer()) })));
+  for (const { f, bytes } of read) {
     let wb;
     try {
       wb = XLSX.read(bytes, { type: "array" });
@@ -148,12 +148,30 @@ function savedByTwo(trades: TradeRec[]): TradeRec[] {
   });
 }
 
+/** The year's newest e-Kosh statement among the stored files. */
+async function loadEkosh(files: RecordFile[], fy: string): Promise<{ file: RecordFile | undefined; months: SalaryMonth[]; problem: string | null }> {
+  const [file] = newest(files.filter((f) => f.fy === fy && isEkoshFile(f.name)));
+  if (!file) return { file, months: [], problem: null };
+  const opened = await openRecord(file);
+  try {
+    return { file, months: readEkoshSalary(await readTable(opened)), problem: null };
+  } catch (e) {
+    return { file, months: [], problem: `${file.name} could not be read: ${(e as Error).message}` };
+  }
+}
+
+let listing: Promise<RecordFile[]> | null = null;
+/** The list of years and the checks start together, so they share one listing of the stored files. */
+const storedFiles = () => (listing ??= listRecords().finally(() => {
+  listing = null;
+}));
+
 /** Years that can be checked: this year and every earlier year with a stored file, newest first. */
 export async function checkYears(allowed: boolean): Promise<string[]> {
   const now = fyOf(today());
   const y = Number(now.slice(0, 4));
   const recent = [y, y - 1, y - 2].map((s) => fyOf(`${s}-06-01`));
-  const stored = allowed ? (await listRecords()).map((f) => f.fy).filter((fy) => /^\d{4}-\d\d$/.test(fy) && fy <= now) : [];
+  const stored = allowed ? (await storedFiles()).map((f) => f.fy).filter((fy) => /^\d{4}-\d\d$/.test(fy) && fy <= now) : [];
   return [...new Set([...recent, ...stored])].sort().reverse();
 }
 
@@ -162,9 +180,9 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
   const start = Number(fy.slice(0, 4));
   const [from, to] = [`${start}-04-01`, `${start + 1}-03-31`];
   const current = fy === fyOf(now);
-  const files = allowed ? await listRecords() : [];
+  const files = allowed ? storedFiles() : Promise.resolve([]);
 
-  const [data, trades, cats, accounts, txns, divs, imports, held, assets, ais, as26, gains] = await Promise.all([
+  const [data, trades, cats, accounts, txns, divs, imports, held, assets, allSlips, ais, as26, gains, { file: ekosh, months: fetched, problem: ekoshProblem }] = await Promise.all([
     loadTaxData(fy, false),
     listTrades(),
     listCategories(),
@@ -174,15 +192,18 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
     rows(db().from("imports").select("source,created_at").order("created_at", { ascending: false }).limit(1000)),
     rows(db().from("statement_holdings").select("source,as_on,isin,name,kind,qty,value_paise").order("as_on", { ascending: false }).limit(1000)),
     rows(db().from("assets").select("*").eq("closed", false)),
-    loadAis(files, fy),
-    load26As(files, fy),
-    loadGains(files, fy),
+    // Salary months can start one month before the year (see payslipMonths); the exact range is picked below.
+    rows(db().from("payslips").select("*").gte("month", `${start}-03-01`).lte("month", to).order("month")),
+    files.then((f) => loadAis(f, fy)),
+    files.then((f) => load26As(f, fy)),
+    files.then((f) => loadGains(f, fy)),
+    files.then((f) => loadEkosh(f, fy)),
   ]);
 
   // Payslips of the year, and the same months as e-Kosh gave them.
   const paidNextMonth = imports.some((i) => i.source === EKOSH_SOURCE);
   const [firstPay, lastPay] = payslipMonths(fy, paidNextMonth);
-  const slips = await rows(db().from("payslips").select("*").gte("month", firstPay).lte("month", lastPay).order("month"));
+  const slips = allSlips.filter((p) => String(p.month) >= firstPay && String(p.month) <= lastPay);
   const saved: SalaryMonth[] = slips.map((p) => ({
     month: String(p.month).slice(0, 7),
     basic: paise(p.basic_paise),
@@ -194,17 +215,6 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
     tds: paise(p.tds_paise),
     net: paise(p.net_pay_paise),
   }));
-  const [ekosh] = newest(files.filter((f) => f.fy === fy && isEkoshFile(f.name)));
-  let fetched: SalaryMonth[] = [];
-  let ekoshProblem: string | null = null;
-  if (ekosh) {
-    const file = await openRecord(ekosh);
-    try {
-      fetched = readEkoshSalary(await readTable(file));
-    } catch (e) {
-      ekoshProblem = `${ekosh.name} could not be read: ${(e as Error).message}`;
-    }
-  }
   const plan = planPortalSalary(fetched, saved, []);
   const salaryDiff = [...plan.kept.map((m) => `${m}: the payslip differs from e-Kosh`), ...plan.save.map((m) => `${m.month}: in e-Kosh, no payslip saved`)];
 

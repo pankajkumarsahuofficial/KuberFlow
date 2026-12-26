@@ -58,10 +58,17 @@ export const today = () => {
 
 export const db = () => createClient();
 
-export async function userId(): Promise<string> {
-  const { data } = await db().auth.getUser();
-  if (!data.user) throw new Error("Not signed in");
-  return data.user.id;
+let asking: Promise<string> | null = null;
+/** Calls made at the same time share one request: Supabase answers them one after another, which made pages that open many files slow. */
+export function userId(): Promise<string> {
+  asking ??= (async () => {
+    const { data } = await db().auth.getUser();
+    if (!data.user) throw new Error("Not signed in");
+    return data.user.id;
+  })().finally(() => {
+    asking = null;
+  });
+  return asking;
 }
 
 function must<T>(res: { data: T | null; error: { message: string } | null }): T {

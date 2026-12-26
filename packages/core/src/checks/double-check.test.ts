@@ -49,6 +49,13 @@ describe("doubleCheck", () => {
     expect(doubleCheck(facts()).every((c) => c.status === "none")).toBe(true);
   });
 
+  it("shows a small missing amount without calling it a problem", () => {
+    const of = (business: number) => doubleCheck(facts({ reported: [ais({ amounts: { business } })] })).find((c) => c.id === "business")!;
+    expect(of(18).status).toBe("open");
+    expect(of(18).note).toContain("18 more");
+    expect(of(118).status).toBe("missing");
+  });
+
   it("says so when the salary gap is the pay that had no TDS", () => {
     const payslips = [...slips(YEAR.slice(0, 11)), ...slips(YEAR.slice(11), 50_000, 0)];
     const note = (salary: number) => doubleCheck(facts({ payslips, reported: [ais({ amounts: { salary } })] })).find((c) => c.id === "salary")!;
