@@ -2,10 +2,10 @@
 
 import { usePendingFile } from "@/lib/pending-file";
 import { findClientId, findHolder, findPans, markDuplicates, parseCasLines, parseMfReport, tradeOverlap, type CasResult } from "@kuberflow/core";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { NoFile, Saved } from "@/components/import-step";
+import { Card, ErrorNote, btnCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, listTrades, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
@@ -22,13 +22,12 @@ export default function MfImportPage() {
   });
   useEffect(() => {
     if (!auto || !file) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Data page
     setAuto(false);
     void read();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
   }, [auto, file]);
   const [result, setResult] = useState<(CasResult & { fresh: number; source: "cas" | "report" }) | null>(null);
-  const isPdf = !file || /\.pdf$/i.test(file.name);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -166,59 +165,14 @@ export default function MfImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Mutual fund import</h1>
-      <div className="text-sm opacity-80">
-        <p>
-          Request a <b>Detailed</b> Consolidated Account Statement (CAS) from{" "}
-          <a className="underline" href="https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement" target="_blank" rel="noreferrer">
-            CAMS
-          </a>{" "}
-          or{" "}
-          <a className="underline" href="https://www.mfcentral.com" target="_blank" rel="noreferrer">
-            MF Central
-          </a>
-          . Choose the period from your first investment till today. It arrives by email as a password-protected PDF.
-        </p>
-        <p className="mt-2">
-          <b>Groww mutual funds:</b> on groww.in go to <b>Profile → Reports</b> (in the app: Profile → Reports) and download the <b>Mutual Funds transactions</b>{" "}
-          report as Excel for the full period. Upload that .xlsx here. Fund names are matched to their ISIN automatically. Groww funds also appear in the CAS
-          above, so either file works; importing both is safe because repeats are skipped.
-        </p>
-        <p className="mt-1">The file and password are used only inside your browser and are never uploaded or saved.</p>
-      </div>
+      <h1 className="text-2xl font-semibold">Check mutual fund transactions</h1>
+      <p className="text-sm opacity-70">
+        Check the funds, then save. A CAS and an app&apos;s own report can both be brought in: repeats are skipped. The file and its password are used only inside your browser.
+      </p>
       <ErrorNote error={error} />
-      {done && (
-        <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">
-          {done}{" "}
-          <Link href="/app/portfolio" className="underline">
-            View portfolio
-          </Link>
-        </p>
-      )}
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Field label="CAS PDF or Groww/other Excel report">
-            <input
-              type="file"
-              accept="application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className={inputCls}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </Field>
-          {isPdf ? (
-            <Field label="PDF password">
-              <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Field>
-          ) : (
-            <div />
-          )}
-          <div className="flex items-end">
-            <button className={btnCls} disabled={busy || !file} onClick={read}>
-              {busy ? "Reading..." : "Read statement"}
-            </button>
-          </div>
-        </div>
-      </Card>
+      {done && <Saved text={done} href="/app/portfolio" link="View portfolio" />}
+      {!file && <NoFile what="mutual fund transactions" help="cas" />}
+      {busy && !result && <p role="status" className="text-sm opacity-70">Reading {file?.name}…</p>}
       {conflict && (
         <OwnerConflict
           key={conflict}

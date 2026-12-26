@@ -41,7 +41,7 @@ function ConfirmClear({ scope, label, onDone, onCancel }: { scope: string; label
         first if you may need it. Type <b>CLEAR</b> to confirm.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <input className={`${inputCls} w-32`} value={text} onChange={(e) => setText(e.target.value)} placeholder="CLEAR" aria-label="Type CLEAR to confirm" />
+        <input className={`${inputCls} !w-36`} value={text} onChange={(e) => setText(e.target.value)} placeholder="CLEAR" aria-label="Type CLEAR to confirm" />
         <button type="button" className={dangerCls} disabled={busy || text.trim() !== "CLEAR"} onClick={() => void run()}>
           {busy ? "Clearing..." : "Clear"}
         </button>

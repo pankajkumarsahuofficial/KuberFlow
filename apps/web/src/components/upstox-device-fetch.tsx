@@ -30,7 +30,7 @@ export default function UpstoxDeviceFetch({ onOtherOwner }: { onOtherOwner: () =
       const supabase = db();
       const uid = await userId();
       const tok = await supabase.rpc("get_broker_secret", { p_broker: "upstox_analytics" });
-      if (tok.error || typeof tok.data !== "string" || !tok.data) throw new Error("Save your Analytics Token in step 1 first.");
+      if (tok.error || typeof tok.data !== "string" || !tok.data) throw new Error("Save your Analytics Token first.");
       const { trades: t, holdings: h } = await importUpstox(supabase, uid, tok.data, "Upstox (this device)");
       const parts: string[] = ["count" in h ? `${h.count} holdings updated` : `Holdings: ${h.error}`];
       parts.push("found" in t ? `${t.found} trades found, ${t.added} new added` : `Trades: ${t.error}`);
@@ -50,7 +50,7 @@ export default function UpstoxDeviceFetch({ onOtherOwner }: { onOtherOwner: () =
       </button>
       <p className="mt-1 text-xs opacity-60">
         Upstox allows the Analytics Token only from the IP saved in your Upstox developer app. Mobile and home Wi-Fi IPs change often, and then this stops
-        working. The fetch button above, with Upstox login, does not need an IP.
+        working. The Fetch button, with Upstox login, does not need an IP.
       </p>
       {ip && (
         <p className="mt-1 text-xs">
@@ -62,7 +62,7 @@ export default function UpstoxDeviceFetch({ onOtherOwner }: { onOtherOwner: () =
       {/UDAPI1221|static IP/i.test(msg ?? "") && (
         <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
           Upstox does not see the IP you registered. Check that the IP above is the one saved in your Upstox app. After changing the IP, Upstox cancels old
-          tokens: generate a new Analytics Token and save it again in step 1.
+          tokens: generate a new Analytics Token and save it again.
         </p>
       )}
       <ErrorNote error={error} />

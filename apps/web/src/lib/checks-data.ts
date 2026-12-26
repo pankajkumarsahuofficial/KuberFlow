@@ -84,7 +84,7 @@ async function loadAis(files: RecordFile[], fy: string): Promise<{ is: Reported 
     // Tax is read only from detail rows, and some layouts have none: 0 then means "not known".
     return { is: oncePerPayer(reported("AIS", pdf.updatedAt, lines, ais.tds || null, 0, null), aisIncomeFromItems(ais.items)), problem: null };
   } catch (e) {
-    return { is: null, problem: /password/i.test((e as Error).message) ? "The AIS PDF is locked with a password. Compare it on the AIS check page." : `The AIS PDF could not be read: ${(e as Error).message}` };
+    return { is: null, problem: /password/i.test((e as Error).message) ? "The AIS PDF is locked with a password. Choose it on the Data page, which asks for the password." : `The AIS PDF could not be read: ${(e as Error).message}` };
   }
 }
 
@@ -263,7 +263,7 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
       : [],
     different: [],
     repeated: [],
-    href: "/app/brokers",
+    href: "/app/sync",
   });
   const doubled = [
     ...roundedRepeats(trades.filter((t) => t.segment === "MF" && !t.broker_trade_id?.startsWith("history-")).map((t) => ({ ...t, date: t.trade_date }))).map((r) => r.repeat),
@@ -283,12 +283,12 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
     ],
     different: [],
     repeated: [],
-    href: id === "ais" && got.problem ? "/app/ais" : "/app/sync",
+    href: id === "ais" && got.problem ? "/app/sync#upload" : "/app/sync#incometax",
   });
   const fetches: FetchFact[] = [
     ...(allowed
       ? [
-          { id: "ekosh", name: "e-Kosh salary", last: ekosh?.updatedAt ?? null, maxAge: 45, used: Boolean(ekosh), gaps: ekoshProblem ? [ekoshProblem] : paidNextMonth && !ekosh ? [`e-Kosh statement of FY ${fy} is not in Tax records`] : [], different: salaryDiff, repeated: [], href: "/app/sync" },
+          { id: "ekosh", name: "e-Kosh salary", last: ekosh?.updatedAt ?? null, maxAge: 45, used: Boolean(ekosh), gaps: ekoshProblem ? [ekoshProblem] : paidNextMonth && !ekosh ? [`e-Kosh statement of FY ${fy} is not in Tax records`] : [], different: salaryDiff, repeated: [], href: "/app/sync#ekosh" },
           document("ais", "AIS", ais, 125, fy >= "2020-21"),
           document("26as", "Form 26AS", as26, null, finished),
         ]
@@ -305,7 +305,7 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
       gaps: monthsSoFar.filter((m) => !bankMonths.has(m)).map((m) => `${m}: no bank entry`),
       different: [],
       repeated: [],
-      href: "/app/import",
+      href: "/app/sync#bank",
       note: bankMonths.size ? undefined : "Without bank statements, income that no one reported cannot be found.",
     },
     ...(current

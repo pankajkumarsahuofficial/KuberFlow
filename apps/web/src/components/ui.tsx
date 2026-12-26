@@ -1,7 +1,8 @@
+// 16px on phones: with smaller text, iPhones zoom into the page on every tap in a field.
 export const inputCls =
-  "w-full rounded-lg border border-black/15 bg-transparent px-3 py-2 text-sm dark:border-white/20";
+  "w-full rounded-lg border border-black/15 bg-transparent px-3 py-2 text-base md:text-sm dark:border-white/20";
 export const btnCls =
-  "rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
+  "whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 export const ghostBtnCls = "rounded-lg border border-black/15 px-3 py-1.5 text-sm dark:border-white/20";
 
 export function Card({ title, children, right }: { title?: string; children: React.ReactNode; right?: React.ReactNode }) {

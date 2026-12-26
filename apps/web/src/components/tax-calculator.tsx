@@ -81,7 +81,7 @@ export default function TaxCalculator() {
       </span>
       <input
         inputMode="numeric"
-        className="rounded-lg border border-black/15 bg-transparent px-3 py-2 tabular-nums dark:border-white/20"
+        className="rounded-lg border border-black/15 bg-transparent px-3 py-2 text-base tabular-nums md:text-sm dark:border-white/20"
         value={values[f.key] ?? ""}
         placeholder="0"
         onChange={(e) => {

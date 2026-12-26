@@ -4,6 +4,7 @@ import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { dividendsBulk } from "@/lib/bulk";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
@@ -83,7 +84,7 @@ export default function DividendsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Dividend</h1>
-        <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+        <select aria-label="Financial year" className={`${inputCls} !w-36`} value={fy} onChange={(e) => setFy(e.target.value)}>
           {years.map((y) => (
             <option key={y} value={y}>
               FY {y}
@@ -110,7 +111,7 @@ export default function DividendsPage() {
         Dividend is taxed at your slab rate along with salary. A company deducts 10% TDS once it pays you over ₹10,000 in a year,
         and this shows in Form 26AS / AIS.
       </p>
-      <Card title="New dividend">
+      <AddCard title="New dividend">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-5">
           <Field label="Share">
             <input className={inputCls} value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })} placeholder="ITC" />
@@ -130,7 +131,7 @@ export default function DividendsPage() {
             </button>
           </div>
         </form>
-      </Card>
+      </AddCard>
       <Card title={`FY ${fy} (${shown.length})`}>
         {shown.length === 0 && others.length > 0 ? null : shown.length === 0 ? (
           <p className="text-sm opacity-60">No dividends this year.</p>

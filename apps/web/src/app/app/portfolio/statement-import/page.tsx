@@ -2,9 +2,9 @@
 
 import { usePendingFile } from "@/lib/pending-file";
 import { findPans, parseDepositoryCas, toPaise, type DepositoryCas } from "@kuberflow/core";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
+import { NoFile, Saved } from "@/components/import-step";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, userId } from "@/lib/db";
@@ -23,7 +23,7 @@ export default function StatementImportPage() {
   });
   useEffect(() => {
     if (!auto || !file) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Data page
     setAuto(false);
     void read({ preventDefault() {} } as React.FormEvent);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
@@ -100,61 +100,16 @@ export default function StatementImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Import NSDL / CDSL statement</h1>
+      <h1 className="text-2xl font-semibold">Check NSDL / CDSL statement</h1>
       <p className="text-sm opacity-70">
         The depository statement (CAS) lists every share, bond and mutual fund you hold across all brokers on one date. KuberFloww uses it to
-        show your full holdings and to spot anything missing from your trade imports. For tax (buy dates and gains), still import broker
-        tradebooks and the CAMS mutual fund CAS.
+        show your full holdings and to spot anything missing from your trades. For tax (buy dates and gains), broker tradebooks and the CAMS
+        mutual fund CAS are still needed.
       </p>
-      <Card title="How to get it">
-        <ul className="list-disc pl-5 text-sm opacity-80">
-          <li>
-            <b>NSDL CAS:</b> it comes by email every month you have transactions (and every six months otherwise). To get it by email, subscribe at{" "}
-            <a className="underline" href="https://nsdlcas.nsdl.com" target="_blank" rel="noreferrer">
-              nsdlcas.nsdl.com
-            </a>
-            . Older statements: register on NSDL IDeAS (eservices.nsdl.com).
-          </li>
-          <li>
-            <b>CDSL CAS:</b> also sent by email each month. To get it by email or download it, use the CAS section on{" "}
-            <a className="underline" href="https://www.cdslindia.com" target="_blank" rel="noreferrer">
-              cdslindia.com
-            </a>{" "}
-            or ask your broker (DP).
-          </li>
-          <li>The password is usually your PAN in capital letters, like ABCDE1234F.</li>
-        </ul>
-        <Link href="/app/help#report-depository" className="mt-2 inline-block text-sm underline">
-          More help
-        </Link>
-      </Card>
       <ErrorNote error={error} />
-      {done && (
-        <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">
-          {done}{" "}
-          <Link href="/app/portfolio" className="underline">
-            View portfolio
-          </Link>
-        </p>
-      )}
-
-      <Card title="Upload">
-        <form onSubmit={read} className="grid gap-3 sm:grid-cols-3">
-          <Field label="CAS PDF">
-            <input type="file" accept="application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </Field>
-          <Field label="PDF password">
-            <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <div className="flex items-end">
-            <button className={btnCls} disabled={!file || busy}>
-              {busy ? "Reading..." : "Read statement"}
-            </button>
-          </div>
-        </form>
-        <p className="mt-2 text-xs opacity-60">The PDF and password stay in your browser. Only the holdings you save are stored.</p>
-      </Card>
-
+      {done && <Saved text={done} href="/app/portfolio" link="View portfolio" />}
+      {!file && <NoFile what="a demat statement" help="depository" />}
+      {busy && !cas && <p role="status" className="text-sm opacity-70">Reading {file?.name}…</p>}
       {conflict && (
         <OwnerConflict
           source="pan"

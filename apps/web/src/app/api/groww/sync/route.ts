@@ -14,7 +14,7 @@ export const maxDuration = 30;
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const back = (status: string, extra: Record<string, string> = {}) => {
-    const u = new URL("/app/brokers", origin);
+    const u = new URL("/app/sync", origin);
     u.searchParams.set("groww", status);
     for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
     return NextResponse.redirect(u);

@@ -20,6 +20,7 @@ import {
   type TaxData,
 } from "@/lib/tax-data";
 import { incomeHeads } from "@/lib/tax-heads";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { deductionsBulk } from "@/lib/bulk";
 
@@ -39,7 +40,7 @@ function Line({
       <span className="opacity-80">
         {label}{" "}
         {href && (
-          <Link href={href} className="text-xs underline opacity-70">
+          <Link href={href} className="text-xs underline">
             edit
           </Link>
         )}
@@ -158,7 +159,8 @@ export default function MyTaxPage() {
         <h1 className="text-2xl font-semibold">My tax</h1>
         <div className="flex gap-2">
           <select
-            className={`${inputCls} w-32`}
+            aria-label="Financial year"
+            className={`${inputCls} !w-36`}
             value={fy}
             onChange={(e) => setFy(e.target.value)}
           >
@@ -168,8 +170,8 @@ export default function MyTaxPage() {
               </option>
             ))}
           </select>
-          <Link href="/app/harvest" className={btnCls}>
-            Save tax
+          <Link href="/app/tax-plan" className={btnCls}>
+            Tax plan
           </Link>
         </div>
       </div>
@@ -258,7 +260,7 @@ export default function MyTaxPage() {
                 <span className="tabular-nums">{formatRs(h.total)}</span>
               </p>
               {h.lines.length === 0 && (
-                <p className="text-xs opacity-50">Nothing this year</p>
+                <p className="text-xs opacity-70">Nothing this year</p>
               )}
               {h.lines.map((l, k) => (
                 <p
@@ -267,7 +269,7 @@ export default function MyTaxPage() {
                 >
                   <span>
                     {l.label}
-                    {l.note && <span className="opacity-60"> · {l.note}</span>}
+                    {l.note && <span className="opacity-90"> · {l.note}</span>}
                   </span>
                   <span className="tabular-nums">{formatRs(l.value)}</span>
                 </p>
@@ -280,7 +282,7 @@ export default function MyTaxPage() {
           freelance, business and other income come from bank entries as sorted
           on{" "}
           <Link href="/app/income" className="underline">
-            Income sorting
+            Sort income
           </Link>
           ; interest with FD/RD in its description counts as deposit interest.
         </p>
@@ -336,7 +338,7 @@ export default function MyTaxPage() {
           <Line label="Intraday" value={i.intradayIncome ?? 0} />
           <Line label="F&O" value={i.fnoIncome ?? 0} />
         </Card>
-        <Card title="Deductions (old regime only)">
+        <AddCard title="Deductions (old regime only)">
           <Line
             label="80C (includes PF and home loan principal)"
             value={d.sec80C ?? 0}
@@ -359,7 +361,7 @@ export default function MyTaxPage() {
           <Line label="Professional tax" value={d.professionalTax ?? 0} />
           <form
             onSubmit={addDeduction}
-            className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_7rem_auto]"
+            className="mt-3 grid gap-2 lg:grid-cols-[1fr_1fr_7rem_auto]"
           >
             <Field label="Section">
               <select
@@ -422,7 +424,7 @@ export default function MyTaxPage() {
               ))}
             </ul>
           )}
-        </Card>
+        </AddCard>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

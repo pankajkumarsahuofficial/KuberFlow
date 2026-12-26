@@ -14,8 +14,9 @@ import {
 } from "@kuberflow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pdfLines } from "@/lib/pdf";
-import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
+import { readTable } from "@/lib/read-table";
 import { OwnerConflict } from "@/components/clear-data";
+import { NoFile, Saved } from "@/components/import-step";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { incomeChoices, learnedCategories, realCategories } from "@/lib/income-sorting";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
@@ -84,7 +85,7 @@ export default function ImportPage() {
   const [conflict, setConflict] = useState(false);
   const [statement, setStatement] = useState<BankRow[]>([]);
 
-  /** Loaded once and shared, because a file handed over by the Sync page can arrive before the lists. */
+  /** Loaded once and shared, because a file handed over by the Data page can arrive before the lists. */
   const lists = useRef<Promise<{ cats: Category[]; first: string }> | null>(null);
   const loadLists = useCallback(() => {
     lists.current ??= (async () => {
@@ -102,15 +103,9 @@ export default function ImportPage() {
     void loadLists().catch((e) => setError((e as Error).message));
   }, [loadLists]);
 
-  const [password, setPassword] = useState("");
-  const [lastFile, setLastFile] = useState<File | null>(null);
-  usePendingFile("bank", (f, pw) => {
-    if (pw) setPassword(pw);
-    void onFile(f, pw);
-  });
+  usePendingFile("bank", (f, pw) => void onFile(f, pw));
 
-  async function onFile(file: File, pw = password) {
-    setLastFile(file);
+  async function onFile(file: File, pw: string) {
     setError(null);
     setDone(null);
     setFileName(file.name);
@@ -129,13 +124,6 @@ export default function ImportPage() {
     } catch (e) {
       setRows([]);
       const err = e as Error;
-      if (err.name === "PasswordException") {
-        return setError(
-          pw
-            ? "That password did not open the PDF. Please check it and try again."
-            : "This PDF is password protected. Type its password in the Password box, then press Read again.",
-        );
-      }
       return setError(err.message);
     }
     if (!parsed.columns) {
@@ -257,7 +245,7 @@ export default function ImportPage() {
         name: holder,
       });
       setDone(
-        `${chosen.length} entries imported.${chosen.some((r) => r.kind === "income" && !r.categoryId) ? " Some money received has no category yet: open Income sorting to add it to your tax." : ""}`,
+        `${chosen.length} entries imported.${chosen.some((r) => r.kind === "income" && !r.categoryId) ? " Some money received has no category yet: open Sort income to add it to your tax." : ""}`,
       );
       setRows([]);
     } catch (e) {
@@ -281,25 +269,17 @@ export default function ImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Bank statement import</h1>
+      <h1 className="text-2xl font-semibold">Check bank statement</h1>
       <p className="text-sm opacity-70">
-        Download your statement from net banking in <b>Excel (.xlsx)</b> or{" "}
-        <b>CSV</b> format (HDFC, SBI, ICICI, Axis and Kotak all work). The file
-        is read only in your browser and is never uploaded.
+        Choose the account, check the categories and save. The file is read only in your browser and is never uploaded.
       </p>
       <ErrorNote error={error} />
-      {done && (
-        <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">{done}</p>
-      )}
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2">
+      {done && <Saved text={done} href="/app/income" link="Sort income" />}
+      {!fileName && <NoFile what="a bank statement" help="bank" />}
+      {fileName && !done && (
+        <Card title={fileName}>
           <Field label="Into account">
-            <select
-              className={inputCls}
-              value={accountId}
-              onChange={(e) => chooseAccount(e.target.value)}
-              disabled={busy}
-            >
+            <select className={inputCls} value={accountId} onChange={(e) => chooseAccount(e.target.value)} disabled={busy}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -307,37 +287,8 @@ export default function ImportPage() {
               ))}
             </select>
           </Field>
-          <Field label="Statement file (Excel, CSV or PDF)">
-            <input
-              type="file"
-              accept={`${TABLE_ACCEPT.replace(",.json", "").replace(",application/json", "")},.pdf,application/pdf`}
-              className={inputCls}
-              onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-            />
-          </Field>
-          <Field label="Password (only if the file has one)">
-            <div className="flex gap-2">
-              <input
-                type="password"
-                autoComplete="off"
-                className={inputCls}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Used only on this device, never saved"
-              />
-              {lastFile && (
-                <button
-                  type="button"
-                  className={btnCls}
-                  onClick={() => void onFile(lastFile)}
-                >
-                  Read again
-                </button>
-              )}
-            </div>
-          </Field>
-        </div>
-      </Card>
+        </Card>
+      )}
       {conflict && (
         <OwnerConflict
           key={accountId}
@@ -388,7 +339,7 @@ export default function ImportPage() {
                 </span>
                 <span className="min-w-0 flex-1 truncate">{r.description}</span>
                 <select
-                  className={`${inputCls} w-36`}
+                  className={`${inputCls} !w-36`}
                   value={r.categoryId}
                   onChange={(e) => chooseCategory(i, e.target.value)}
                 >

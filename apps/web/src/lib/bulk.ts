@@ -77,7 +77,7 @@ export function transactionsBulk(accounts: Account[]): BulkConfig {
       { key: "category", label: "Category", type: "text", example: "Food" },
       { key: "note", label: "Note", type: "text", example: "Lunch" },
     ],
-    note: "Account must match an account name on the Accounts page. New category names are created for you. For bank statements, use Bank import instead.",
+    note: "Account must match an account name on the Accounts page. New category names are created for you. For bank statements, use the Data page instead.",
     keyOf: (r) => bulkKey(r.date, byName.get(String(r.account)) ?? r.account, String(r.kind).toLowerCase(), r.amount, r.note),
     existingKeys: async () =>
       (await all<{ txn_date: string; account_id: string; kind: string; amount_paise: number; note: string | null }>(

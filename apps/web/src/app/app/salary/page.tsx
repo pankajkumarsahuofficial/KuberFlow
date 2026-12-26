@@ -4,6 +4,7 @@ import { formatINR, fromPaise, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, today, userId } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import SalaryStatementImport from "@/components/salary-statement-import";
 import { salaryBulk } from "@/lib/bulk";
@@ -26,6 +27,7 @@ const empty = Object.fromEntries([...EARN, ...DED].map(([k]) => [k, ""])) as Rec
 
 export default function SalaryPage() {
   const [slips, setSlips] = useState<Payslip[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [form, setForm] = useState<Record<Key, string>>(empty);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +36,7 @@ export default function SalaryPage() {
     const { data, error } = await db().from("payslips").select("*").order("month", { ascending: false });
     if (error) return setError(error.message);
     setSlips((data ?? []) as Payslip[]);
+    setLoaded(true);
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load data on mount / when inputs change
@@ -88,7 +91,9 @@ export default function SalaryPage() {
           </Card>
         </div>
       )}
-      <Card title="Payslip" right={<input type="month" className={`${inputCls} w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />}>
+      {/* Only once the saved months are known, so a file never replaces them unasked. */}
+      {loaded && <SalaryStatementImport existing={slips.map((s) => s.month)} onDone={() => void load()} />}
+      <AddCard title="Payslip" right={<input type="month" aria-label="Month" className={`${inputCls} !w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />}>
         <form onSubmit={save} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">{EARN.map(field)}</div>
           <div className="grid gap-3 sm:grid-cols-3">{DED.map(field)}</div>
@@ -100,7 +105,7 @@ export default function SalaryPage() {
             <button className={btnCls}>Save</button>
           </div>
         </form>
-      </Card>
+      </AddCard>
       {slips.length > 0 && (
         <Card title="Past payslips">
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">
@@ -113,7 +118,6 @@ export default function SalaryPage() {
           </ul>
         </Card>
       )}
-      <SalaryStatementImport existing={slips.map((s) => s.month)} onDone={() => void load()} />
       <BulkUpload {...salaryBulk()} onDone={() => void load()} />
     </div>
   );

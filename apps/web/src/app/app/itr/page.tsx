@@ -158,7 +158,8 @@ export default function ItrPage() {
         <h1 className="text-2xl font-semibold">ITR filing</h1>
         <div className="flex gap-2">
           <select
-            className={`${inputCls} w-32`}
+            aria-label="Financial year"
+            className={`${inputCls} !w-36`}
             value={fy}
             onChange={(e) => setFy(e.target.value)}
           >
@@ -516,7 +517,7 @@ export default function ItrPage() {
             Open AIS and Form 26AS. Match salary, dividend, interest and share
             sales with the numbers here (the{" "}
             <Link href="/app/ais" className="underline">
-              AIS check
+              Check AIS
             </Link>{" "}
             page does this for you). If they differ, keep proof of the correct
             figure.

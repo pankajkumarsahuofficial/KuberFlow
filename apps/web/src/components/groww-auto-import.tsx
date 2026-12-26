@@ -10,7 +10,7 @@ import { useCanUseRecords } from "@/lib/support";
 import { latestGrowwHoldings, openRecord, type RecordFile } from "@/lib/tax-records";
 
 /** Newest Groww holdings statements on the Tax records page that were never imported. */
-async function newFiles(): Promise<RecordFile[]> {
+export async function newGrowwFiles(): Promise<RecordFile[]> {
   const files = await latestGrowwHoldings();
   if (!files.length) return [];
   const { data, error } = await db()
@@ -24,7 +24,7 @@ async function newFiles(): Promise<RecordFile[]> {
 
 /**
  * Brings in new Groww holdings statements by itself when the app opens, once per file. Another person's
- * file is never saved; the Groww card on the Brokers page then shows what to do.
+ * file is never saved; the Data page then offers it and shows what to do.
  */
 export default function GrowwAutoImport() {
   const allowed = useCanUseRecords();
@@ -35,7 +35,7 @@ export default function GrowwAutoImport() {
     void (async () => {
       const saved: string[] = [];
       try {
-        for (const f of await newFiles()) {
+        for (const f of await newGrowwFiles()) {
           const table = await readTable(await openRecord(f));
           const h = await readHoldings(table, true);
           if (!h?.rows.length) throw new Error(`${f.name} could not be read`);
@@ -56,8 +56,8 @@ export default function GrowwAutoImport() {
   return (
     <div role="status" className={`print:hidden flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm ${note.ok ? "bg-emerald-600/10" : "bg-amber-500/15"}`}>
       <span>{note.text}</span>
-      <Link href={note.ok ? "/app/portfolio" : "/app/brokers"} className="underline">
-        {note.ok ? "See Portfolio" : "Open Brokers"}
+      <Link href={note.ok ? "/app/portfolio" : "/app/sync"} className="underline">
+        {note.ok ? "See Portfolio" : "Open Data"}
       </Link>
       <button type="button" className="underline" onClick={() => setNote(null)}>
         Hide

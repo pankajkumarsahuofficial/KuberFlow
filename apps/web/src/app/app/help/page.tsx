@@ -1,18 +1,12 @@
 import Link from "next/link";
 import HashOpener from "@/components/hash-opener";
 import { Card } from "@/components/ui";
+import { DATA_STEPS } from "@/lib/flow";
 import { GUIDE_GROUPS, REPORTS } from "@/lib/guide";
 
 export const metadata = { title: "Guide · KuberFloww" };
 
-const START = [
-  ["Add your accounts", "Bank accounts, cash and credit cards with today's balance.", "/app/accounts"],
-  ["Bring in your spending", "Import a bank statement, or add expenses as you go.", "/app/import"],
-  ["Add your salary", "Upload Form 16, or enter a few payslips.", "/app/form16"],
-  ["Bring in your investments", "Import broker tradebooks (or Connect Upstox) and your mutual fund CAS.", "/app/portfolio/import"],
-  ["See your tax", "My tax picks the cheaper regime and shows what is left to pay.", "/app/tax"],
-  ["Save tax before 31 March", "Check Save tax and Advance tax during the year.", "/app/harvest"],
-] as const;
+const START = [...DATA_STEPS, { href: "/app/tax", title: "See your tax", text: "My tax picks the cheaper regime and shows what is left to pay. Tax plan shows what to do before 31 March." }];
 
 export default function HelpPage() {
   return (
@@ -38,9 +32,9 @@ export default function HelpPage() {
       </div>
 
       <section id="start" className="scroll-mt-4">
-        <Card title="Getting started in 6 steps">
+        <Card title="Getting started in 5 steps">
           <ol className="flex flex-col gap-3">
-            {START.map(([title, text, href], i) => (
+            {START.map(({ title, text, href }, i) => (
               <li key={href} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-semibold text-white">{i + 1}</span>
                 <div>
@@ -52,7 +46,7 @@ export default function HelpPage() {
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs opacity-60">You can do these in any order. Each step makes the next pages more accurate.</p>
+          <p className="mt-3 text-xs opacity-60">Data comes in only through these steps. Money, Investments and Tax then fill in by themselves.</p>
         </Card>
       </section>
 
@@ -93,8 +87,8 @@ export default function HelpPage() {
               ))}
             </ol>
             {r.note && <p className="mt-2 text-xs opacity-70">{r.note}</p>}
-            <Link href={r.usedIn[0]} className="mt-2 inline-block text-sm text-emerald-700 underline dark:text-emerald-400">
-              Upload it in {r.usedIn[1]}
+            <Link href="/app/sync#upload" className="mt-2 inline-block text-sm text-emerald-700 underline dark:text-emerald-400">
+              Choose the file on the Data page
             </Link>
           </details>
         ))}

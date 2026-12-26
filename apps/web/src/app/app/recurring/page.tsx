@@ -4,6 +4,7 @@ import { formatINR, toPaise, type Frequency } from "@kuberflow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listAccounts, listCategories, today, userId, type Account, type Category, type RecurringRule } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { recurringBulk } from "@/lib/bulk";
 
@@ -106,7 +107,7 @@ export default function RecurringPage() {
           </ul>
         )}
       </Card>
-      <Card title="New rule">
+      <AddCard title="New rule">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <Field label="Type">
             <select className={inputCls} value={form.kind} onChange={set("kind")}>
@@ -155,7 +156,7 @@ export default function RecurringPage() {
             <button className={btnCls}>Create rule</button>
           </div>
         </form>
-      </Card>
+      </AddCard>
       <BulkUpload {...recurringBulk(accounts)} onDone={() => void load()} />
     </div>
   );

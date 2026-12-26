@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Hands a file picked on the Sync page to the matching import page, in this browser tab only
+ * Hands a file picked on the Data page to the matching import page, in this browser tab only
  * (kept in memory, never uploaded or saved). The import page reads it once when it opens.
  */
 export type ImportKind = "bank" | "trades" | "mf" | "depository" | "ais" | "form16" | "holdings" | "dividends" | "salary";
@@ -19,7 +19,7 @@ export function clearHandedFiles() {
   setQueue([]);
 }
 
-/** Calls `use` once with the file the Sync page handed over, if it was meant for this page. */
+/** Calls `use` once with the file the Data page handed over, if it was meant for this page. */
 export function usePendingFile(kind: ImportKind, use: (file: File, password: string) => void) {
   const done = useRef(false);
   const cb = useRef(use);
@@ -35,14 +35,16 @@ export function usePendingFile(kind: ImportKind, use: (file: File, password: str
   }, [kind]);
 }
 
-/** Files picked together on the Sync page, kept in this tab's memory so they can be imported one after another. */
+/** Files picked together on the Data page, kept in this tab's memory so they can be imported one after another. */
 export interface QueueItem {
   id: string;
   file: File;
   kind?: ImportKind;
   password: string;
-  status: "checking" | "ready" | "password" | "error" | "opened";
+  status: "checking" | "ready" | "password" | "error" | "opened" | "saved";
   error?: string;
+  /** What was saved, when a file needed no further check. */
+  note?: string;
 }
 let queue: QueueItem[] = [];
 const listeners = new Set<() => void>();

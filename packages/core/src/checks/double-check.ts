@@ -323,9 +323,9 @@ export function doubleCheck(f: CheckFacts): Check[] {
   // Other sources
   const more = (head: "interest" | "dividend", mine: number) => outside(head).filter((s) => s.amount - mine > EXACT).map((s) => s.name);
   const interestMore = more("interest", u.interest);
-  amount("interest", "other", "Interest", u.interest, withOwn(u.interest, f.own.interest, outside("interest")), interestMore.includes("AIS") ? "/app/ais" : "/app/money", {
+  amount("interest", "other", "Interest", u.interest, withOwn(u.interest, f.own.interest, outside("interest")), interestMore.includes("AIS") ? "/app/sync#upload" : "/app/money", {
     note: interestMore.includes("AIS")
-      ? "Read the AIS on the AIS check page and use it for tax, or import the bank statement."
+      ? "Choose the AIS PDF on the Fetch & upload page and use it for tax, or import the bank statement."
       : interestMore.length
         ? "Import the bank statement, or add the interest as income in the Interest category."
         : "",
@@ -342,10 +342,10 @@ export function doubleCheck(f: CheckFacts): Check[] {
       details: [],
       href: "/app/assets",
     });
-  amount("dividend", "other", "Dividends", u.dividends, withOwn(u.dividends, f.own.dividends, outside("dividend")), more("dividend", u.dividends).includes("AIS") ? "/app/ais" : "/app/dividends");
+  amount("dividend", "other", "Dividends", u.dividends, withOwn(u.dividends, f.own.dividends, outside("dividend")), more("dividend", u.dividends).includes("AIS") ? "/app/sync#upload" : "/app/dividends");
   const others = f.reported.flatMap((r) => r.others.map((o) => `${r.name}: ${o}`));
   if (others.length)
-    out.push({ id: "reported-other", group: "other", title: "Other amounts reported in your PAN", status: "open", mine: null, sources: [], note: "KuberFloww cannot tell which head these belong to.", details: others, href: "/app/ais" });
+    out.push({ id: "reported-other", group: "other", title: "Other amounts reported in your PAN", status: "open", mine: null, sources: [], note: "KuberFloww cannot tell which head these belong to.", details: others, href: "/app/sync#upload" });
   if (f.bank.unsorted.length)
     out.push({
       id: "unsorted",
@@ -354,7 +354,7 @@ export function doubleCheck(f: CheckFacts): Check[] {
       status: "open",
       mine: sum(f.bank.unsorted),
       sources: [],
-      note: `${f.bank.unsorted.length} credit(s) are not counted as income. Say what each one is on the Income sorting page.`,
+      note: `${f.bank.unsorted.length} credit(s) are not counted as income. Say what each one is on the Sort income page.`,
       details: [...f.bank.unsorted].sort((a, b) => b.amount - a.amount).map(entryLine),
       href: "/app/income",
     });

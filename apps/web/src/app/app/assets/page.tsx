@@ -2,6 +2,7 @@
 
 import { ASSET_KINDS, UNIT_KINDS, assetValue, formatINR, toPaise, type AssetKind } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { assetsBulk } from "@/lib/bulk";
@@ -169,7 +170,7 @@ export default function AssetsPage() {
         </Card>
       )}
 
-      <Card title="Add an investment">
+      <AddCard title="Add an investment">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <Field label="Type">
             <select className={inputCls} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AssetKind })}>
@@ -229,7 +230,7 @@ export default function AssetsPage() {
           latest NSE close (2.5% SGB interest is paid to your bank, so add it as income). For PPF, EPF, NPS and property, update the value now
           and then; put a home loan on the Loans page so net worth subtracts it.
         </p>
-      </Card>
+      </AddCard>
 
       <BulkUpload {...assetsBulk()} onDone={() => void load()} />
     </div>

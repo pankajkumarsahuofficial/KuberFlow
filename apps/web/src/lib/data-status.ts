@@ -18,11 +18,16 @@ export interface Source {
   till?: string[];
   /** Pages that show the data. */
   pages: [string, string][];
+  /** The card on the Data page this source belongs to. */
+  card: CardId;
 }
+
+export type CardId = "upstox" | "groww" | "zerodha" | "kotak" | "cas" | "demat" | "ekosh" | "incometax" | "form16" | "bank";
 
 export const SOURCES: Source[] = [
   {
     name: "Upstox",
+    card: "upstox",
     pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:upstox", "hold:upstox"],
     what: "Shares, mutual funds and 3 years of trades",
@@ -31,6 +36,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Zerodha",
+    card: "zerodha",
     pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:zerodha", "hold:zerodha"],
     what: "Holdings and today's trades; older trades from the tradebook",
@@ -44,6 +50,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Groww: share holdings (API)",
+    card: "groww",
     pages: [["/app/portfolio", "Portfolio"]],
     till: ["hold:groww"],
     what: "Current share holdings with your Groww API key",
@@ -85,6 +92,7 @@ export const SOURCES: Source[] = [
     ] as [string, string, string, string[]][]
   ).map(([name, what, steps, marks]): Source => ({
     name,
+    card: "groww",
     pages: marks[0] === "dividend_report" ? [["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]] : [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     what,
     till:
@@ -104,6 +112,7 @@ export const SOURCES: Source[] = [
   })),
   {
     name: "Kotak Neo",
+    card: "kotak",
     pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:kotak"],
     what: "Trades (Kotak's API needs MPIN, which KuberFloww never asks for)",
@@ -113,6 +122,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "All mutual funds (CAS)",
+    card: "cas",
     pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:cas"],
     what: "Every fund from every app, in one statement",
@@ -123,6 +133,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Demat statement (NSDL/CDSL)",
+    card: "demat",
     pages: [["/app/portfolio", "Portfolio"]],
     till: ["hold:nsdl", "hold:cdsl", "hold:depository"],
     what: "All shares and funds held in demat",
@@ -133,6 +144,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Income tax AIS",
+    card: "incometax",
     pages: [["/app/ais", "AIS"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     what: "Interest, dividend and TDS that banks and companies reported, for your tax",
     open: {
@@ -145,6 +157,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Form 16",
+    card: "form16",
     pages: [["/app/form16", "Form 16"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["form16"],
     what: "Salary and TDS from your employer",
@@ -153,6 +166,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "CG e-Kosh salary statement",
+    card: "ekosh",
     pages: [["/app/salary", "Salary"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["salary"],
     what: "Month-wise pay, GPF/NPS, income tax deducted (Chhattisgarh government employees)",
@@ -161,12 +175,13 @@ export const SOURCES: Source[] = [
       href: "https://ekoshonline.cg.gov.in/employeecorner/Reports/RptYearlySalDeduction.aspx",
     },
     steps:
-      "Log in to e-Kosh Employee Corner → Yearly Salary / Deduction report → pick the financial year → Show → export or save as Excel (or PDF). Then drop the file below.",
+      "Log in to e-Kosh Employee Corner → Yearly Salary / Deduction report → pick the financial year → Show → export or save as Excel (or PDF).",
     marks: ["portal_ekosh", "salary_statement"],
   },
   {
     name: "Bank account",
-    pages: [["/app/money", "Expenses"], ["/app/income", "Income sorting"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
+    card: "bank",
+    pages: [["/app/money", "Expenses"], ["/app/income", "Sort income"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["bank"],
     what: "Spending and income",
     steps:

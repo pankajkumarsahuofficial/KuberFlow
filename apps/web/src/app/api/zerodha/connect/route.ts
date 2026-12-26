@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   if (!data.user) return NextResponse.redirect(new URL("/login", origin));
   const cfg = await zerodhaConfig(supabase);
   if (!cfg) {
-    const back = new URL("/app/brokers", origin);
+    const back = new URL("/app/sync", origin);
     back.searchParams.set("zerodha", "not-configured");
     return NextResponse.redirect(back);
   }
