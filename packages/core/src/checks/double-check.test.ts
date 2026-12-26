@@ -10,7 +10,8 @@ const facts = (over: Partial<CheckFacts> = {}): CheckFacts => ({
   payslips: [],
   payMonths: ["2025-04-01", "2026-03-01"],
   form16: null,
-  used: { rent: 0, business: 0, fno: 0, intraday: 0, short: 0, long: 0, debtFunds: 0, sold: 0, interest: 0, deposits: 0, dividends: 0, dividendTds: 0 },
+  used: { rent: 0, business: 0, fno: 0, intraday: 0, short: 0, long: 0, debtFunds: 0, sold: 0, interest: 0, deposits: 0, dividends: 0, tds: 0 },
+  own: { interest: 0, dividends: 0, tds: 0 },
   bank: { salary: [], dividend: [], interest: [], unsorted: [] },
   dividendRows: [],
   reported: [],
@@ -64,13 +65,17 @@ describe("doubleCheck", () => {
   it("finds interest that the bank reported and nobody entered", () => {
     expect(status(facts({ reported: [ais({ name: "26AS", amounts: { interest: 9000 } })] }), "interest")).toBe("missing");
     // 26AS lists only what went through a TDS return, so more interest than that is no error.
-    expect(status(facts({ used: used({ interest: 12_000 }), reported: [ais({ name: "26AS", amounts: { interest: 9000 } })] }), "interest")).toBe("waiting");
-    expect(status(facts({ used: used({ interest: 12_000 }), reported: [ais({ amounts: { interest: 9000 } })] }), "interest")).toBe("differs");
+    expect(status(facts({ used: used({ interest: 12_000 }), own: { interest: 12_000, dividends: 0, tds: 0 }, reported: [ais({ name: "26AS", amounts: { interest: 9000 } })] }), "interest")).toBe("waiting");
+    expect(status(facts({ used: used({ interest: 12_000 }), own: { interest: 12_000, dividends: 0, tds: 0 }, reported: [ais({ amounts: { interest: 9000 } })] }), "interest")).toBe("differs");
   });
 
-  it("compares dividends with the bank after TDS", () => {
-    const f = facts({ used: used({ dividends: 1000, dividendTds: 100 }), bank: { ...facts().bank, dividend: [{ date: "2025-08-01", label: "div", amount: 900 }] } });
-    expect(status(f, "dividend")).toBe("ok");
+  it("does not let the AIS confirm a figure that was taken from it", () => {
+    const f = facts({ used: used({ interest: 9000 }), own: { interest: 2000, dividends: 0, tds: 0 }, reported: [ais({ amounts: { interest: 9000 } })] });
+    const c = doubleCheck(f).find((x) => x.id === "interest")!;
+    expect([c.status, c.sources[0]]).toEqual(["open", { name: "Your own entries", amount: 2000, complete: false }]);
+    expect(status({ ...f, own: { ...f.own, interest: 9000 } }, "interest")).toBe("ok");
+    expect(status({ ...f, reported: [...f.reported, ais({ name: "26AS", amounts: { interest: 9000 } })] }, "interest")).toBe("ok");
+    expect(status({ ...f, used: used({ interest: 11_000 }) }, "interest")).toBe("differs");
   });
 
   it("needs a report that covers every sale before it compares gains", () => {

@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  aisIncomeFromItems,
+  aisIncomeFromPortal,
   assetValue,
   checkLots,
   doubleCheck,
   fromPaise,
   headOfAisLine,
+  incomeKind,
   isEkoshFile,
   mergeHoldings,
   parse26As,
@@ -16,6 +19,7 @@ import {
   readGainsTotals,
   roundedRepeats,
   tradeFingerprint,
+  type AisIncome,
   type AssetLike,
   type Check,
   type CheckFacts,
@@ -52,13 +56,19 @@ function reported(name: Reported["name"], asOn: string, lines: { head: ReportedH
   return { name, asOn, amounts, tds, salaryPayments, salaryTds, others };
 }
 
+/** Interest and dividend as the tax figures take them: AIS can list one payment under both its TDS and SFT parts. */
+function oncePerPayer(r: Reported, rows: AisIncome[]): Reported {
+  const sum = (dividend: boolean) => rows.filter((x) => (x.head === "dividend") === dividend).reduce((n, x) => n + x.amount, 0);
+  return { ...r, amounts: { ...r.amounts, interest: sum(false), dividend: sum(true) } };
+}
+
 /** The year's AIS: as read from the portal, else the PDF. `problem` says why a stored PDF could not be used. */
 async function loadAis(files: RecordFile[], fy: string): Promise<{ is: Reported | null; problem: string | null }> {
   const portal = await latestPortalAis(files, fy);
   if (portal) {
     const { rows: lines, salary } = portal.ais;
     return {
-      is: reported("AIS", portal.file.updatedAt, lines.map((r) => ({ head: headOfAisLine(r.what), amount: r.amount, label: `${r.what}, ${r.source}` })), lines.reduce((n, r) => n + r.tds, 0), salary.payments, salary.tds),
+      is: oncePerPayer(reported("AIS", portal.file.updatedAt, lines.map((r) => ({ head: headOfAisLine(r.what), amount: r.amount, label: `${r.what}, ${r.source}` })), lines.reduce((n, r) => n + r.tds, 0), salary.payments, salary.tds), aisIncomeFromPortal(portal.ais)),
       problem: null,
     };
   }
@@ -72,7 +82,7 @@ async function loadAis(files: RecordFile[], fy: string): Promise<{ is: Reported 
       return { head: head === "other" && i.category !== "other" ? (i.category === "securitiesSold" ? "sold" : i.category === "mfPurchase" ? "ignore" : i.category) : head, amount: i.amount, label: `${i.description}, ${i.source}` } as const;
     });
     // Tax is read only from detail rows, and some layouts have none: 0 then means "not known".
-    return { is: reported("AIS", pdf.updatedAt, lines, ais.tds || null, 0, null), problem: null };
+    return { is: oncePerPayer(reported("AIS", pdf.updatedAt, lines, ais.tds || null, 0, null), aisIncomeFromItems(ais.items)), problem: null };
   } catch (e) {
     return { is: null, problem: /password/i.test((e as Error).message) ? "The AIS PDF is locked with a password. Compare it on the AIS check page." : `The AIS PDF could not be read: ${(e as Error).message}` };
   }
@@ -120,8 +130,6 @@ const HEAD_CATEGORY = {
   salary: /salary/i,
   dividend: /dividend/i,
   interest: /interest|byaj/i,
-  /** The other categories that loadTaxData counts under a head. */
-  counted: /freelanc|professional|consult|fees received|business|shop|sales|rent (received|income)|rental/i,
 };
 
 /** Funds bought through Groww are saved as "cas" too, and Groww's fund report covers both. */
@@ -275,12 +283,12 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
     ],
     different: [],
     repeated: [],
-    href: id === "ais" && got.problem ? "/app/ais" : "/app/portals",
+    href: id === "ais" && got.problem ? "/app/ais" : "/app/sync",
   });
   const fetches: FetchFact[] = [
     ...(allowed
       ? [
-          { id: "ekosh", name: "e-Kosh salary", last: ekosh?.updatedAt ?? null, maxAge: 45, used: Boolean(ekosh), gaps: ekoshProblem ? [ekoshProblem] : paidNextMonth && !ekosh ? [`e-Kosh statement of FY ${fy} is not in Tax records`] : [], different: salaryDiff, repeated: [], href: "/app/portals" },
+          { id: "ekosh", name: "e-Kosh salary", last: ekosh?.updatedAt ?? null, maxAge: 45, used: Boolean(ekosh), gaps: ekoshProblem ? [ekoshProblem] : paidNextMonth && !ekosh ? [`e-Kosh statement of FY ${fy} is not in Tax records`] : [], different: salaryDiff, repeated: [], href: "/app/sync" },
           document("ais", "AIS", ais, 125, fy >= "2020-21"),
           document("26as", "Form 26AS", as26, null, finished),
         ]
@@ -334,16 +342,17 @@ export async function loadChecks(fy: string, allowed: boolean): Promise<Check[]>
       long: bucket("LTCG"),
       debtFunds: data.debtMfGain,
       sold: realised.reduce((n, g) => n + g.sellValue, 0),
-      interest: interest.reduce((n, e) => n + e.amount, 0),
-      deposits: interest.filter((e) => /\b(fd|rd|td|term|deposit|fixed|recurring)\b/i.test(e.label)).reduce((n, e) => n + e.amount, 0),
-      dividends: divs.reduce((n, d) => n + paise(d.gross_paise), 0),
-      dividendTds: divs.reduce((n, d) => n + paise(d.tds_paise), 0),
+      interest: data.interest,
+      deposits: data.depositInterest,
+      dividends: data.dividends,
+      tds: data.otherTds,
     },
+    own: { interest: data.interestIncome.raw.bank, dividends: data.dividendIncome.own, tds: data.dividendIncome.raw.pageTds },
     bank: {
       salary: inCat(HEAD_CATEGORY.salary),
       dividend: inCat(HEAD_CATEGORY.dividend),
       interest,
-      unsorted: income.filter((i) => !Object.values(HEAD_CATEGORY).some((re) => re.test(i.cat))).map((i) => i.entry),
+      unsorted: income.filter((i) => !incomeKind(i.cat)).map((i) => i.entry),
     },
     dividendRows: divs.map((d) => ({ date: String(d.pay_date), label: String(d.symbol), amount: paise(d.gross_paise) })),
     reported: [ais.is, as26.is].filter((r) => r !== null),

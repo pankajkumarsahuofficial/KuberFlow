@@ -34,6 +34,8 @@ export interface Compared {
   mine?: number;
   /** True when the source is final for the year. Otherwise it can prove that something is missing, not that a figure is wrong. */
   complete: boolean;
+  /** True when KuberFloww's figure was partly taken from this source. It then agrees by itself, which proves nothing. */
+  used?: boolean;
 }
 
 export interface Check {
@@ -76,7 +78,9 @@ export interface CheckFacts {
   payMonths: [string, string];
   form16: { gross: number; tds: number } | null;
   /** Figures used in the tax calculation, before charges and exemptions. */
-  used: { rent: number; business: number; fno: number; intraday: number; short: number; long: number; debtFunds: number; sold: number; interest: number; deposits: number; dividends: number; dividendTds: number };
+  used: { rent: number; business: number; fno: number; intraday: number; short: number; long: number; debtFunds: number; sold: number; interest: number; deposits: number; dividends: number; tds: number };
+  /** The part of those figures that comes from the person's own entries, without the AIS. */
+  own: { interest: number; dividends: number; tds: number };
   /** Credits in bank entries, by category. */
   bank: { salary: Entry[]; dividend: Entry[]; unsorted: Entry[]; interest: Entry[] };
   dividendRows: Entry[];
@@ -124,8 +128,8 @@ export function judge(mine: number, sources: Compared[], tolerance = EXACT): Che
   if (sources.some((s) => s.complete && gap(s) < -tolerance)) return "differs";
   const agrees = (s: Compared) => near(gap(s), 0, tolerance);
   if (near(mine, 0, tolerance) && sources.every((s) => near(s.amount, 0, tolerance))) return "none";
-  if (sources.some((s) => agrees(s) && Math.abs(s.amount) > tolerance)) return "ok";
-  return sources.length ? "waiting" : "open";
+  if (sources.some((s) => !s.used && agrees(s) && Math.abs(s.amount) > tolerance)) return "ok";
+  return sources.length && !sources.some((s) => s.used) ? "waiting" : "open";
 }
 
 /** Months "YYYY-MM" from first to last, both included. */
@@ -174,7 +178,13 @@ export function doubleCheck(f: CheckFacts): Check[] {
   const amount = (id: string, group: CheckGroup, title: string, mine: number, sources: Compared[], href: string, more: { tolerance?: number; note?: string; details?: string[] } = {}) => {
     const tolerance = more.tolerance ?? EXACT;
     const status = judge(mine, sources, tolerance);
-    const own = status === "open" ? "No second source yet, so this figure is not verified." : diffNote(mine, sources, tolerance);
+    const taken = sources.find((s) => s.used);
+    const own =
+      status !== "open"
+        ? diffNote(mine, sources, tolerance)
+        : taken
+          ? `Tax uses ${taken.name} for what your own entries do not have, and nothing else confirms that part.`
+          : "No second source yet, so this figure is not verified.";
     out.push({ id, group, title, status, mine, sources, note: [status === "none" ? "" : own, more.note].filter(Boolean).join(" "), details: more.details ?? [], href });
   };
   /** One head in AIS and 26AS. 26AS lists only what went through a TDS return, so it is final for salary alone. */
@@ -183,6 +193,10 @@ export function doubleCheck(f: CheckFacts): Check[] {
       const a = r.amounts[head];
       return a === undefined ? [] : [{ name: r.name, amount: a, complete: final(r) && (r.name === "AIS" || head === "salary") }];
     });
+
+  /** The same, with what the person's own entries say when the figure is partly taken from the AIS. */
+  const withOwn = (mine: number, own: number, sources: Compared[]): Compared[] =>
+    mine - own > EXACT ? [{ name: "Your own entries", amount: own, complete: false }, ...sources.map((s) => (s.name.startsWith("AIS") ? { ...s, used: true } : s))] : sources;
 
   // Salary
   const slipGross = f.payslips.reduce((n, p) => n + p.gross, 0);
@@ -303,8 +317,14 @@ export function doubleCheck(f: CheckFacts): Check[] {
   amount("sold", "cg", "Sale value of shares and funds", u.sold, outside("sold"), "/app/portfolio", { tolerance: Math.max(100, u.sold * 0.01) });
 
   // Other sources
-  amount("interest", "other", "Interest", u.interest, outside("interest"), "/app/money", {
-    note: outside("interest").some((s) => s.amount - u.interest > EXACT) ? "Import the bank statement, or add the interest as income in the Interest category." : "",
+  const more = (head: "interest" | "dividend", mine: number) => outside(head).filter((s) => s.amount - mine > EXACT).map((s) => s.name);
+  const interestMore = more("interest", u.interest);
+  amount("interest", "other", "Interest", u.interest, withOwn(u.interest, f.own.interest, outside("interest")), interestMore.includes("AIS") ? "/app/ais" : "/app/money", {
+    note: interestMore.includes("AIS")
+      ? "Read the AIS on the AIS check page and use it for tax, or import the bank statement."
+      : interestMore.length
+        ? "Import the bank statement, or add the interest as income in the Interest category."
+        : "",
   });
   if (f.expectedDepositInterest > 100 && u.deposits < EXACT)
     out.push({
@@ -314,19 +334,11 @@ export function doubleCheck(f: CheckFacts): Check[] {
       status: "missing",
       mine: u.deposits,
       sources: [{ name: "Estimate from your FDs", amount: Math.round(f.expectedDepositInterest), complete: false }],
-      note: "Your FDs earn interest that is taxed every year, even before they mature, but none is counted.",
+      note: "Your FDs earn interest that is taxed every year, even before they mature, but no entry or AIS line shows any yet.",
       details: [],
       href: "/app/assets",
     });
-  const bankDividend = sum(f.bank.dividend);
-  amount(
-    "dividend",
-    "other",
-    "Dividends",
-    u.dividends,
-    [...(bankDividend > 0 ? [{ name: "Bank entries (after TDS)", amount: bankDividend, mine: u.dividends - u.dividendTds, complete: false }] : []), ...outside("dividend")],
-    "/app/dividends",
-  );
+  amount("dividend", "other", "Dividends", u.dividends, withOwn(u.dividends, f.own.dividends, outside("dividend")), more("dividend", u.dividends).includes("AIS") ? "/app/ais" : "/app/dividends");
   const others = f.reported.flatMap((r) => r.others.map((o) => `${r.name}: ${o}`));
   if (others.length)
     out.push({ id: "reported-other", group: "other", title: "Other amounts reported in your PAN", status: "open", mine: null, sources: [], note: "KuberFloww cannot tell which head these belong to.", details: others, href: "/app/ais" });
@@ -338,9 +350,9 @@ export function doubleCheck(f: CheckFacts): Check[] {
       status: "open",
       mine: sum(f.bank.unsorted),
       sources: [],
-      note: `${f.bank.unsorted.length} credit(s) are not counted as income. Give the right category to any that is income; gifts, refunds and transfers can stay.`,
+      note: `${f.bank.unsorted.length} credit(s) are not counted as income. Say what each one is on the Income sorting page.`,
       details: [...f.bank.unsorted].sort((a, b) => b.amount - a.amount).map(entryLine),
-      href: "/app/money",
+      href: "/app/income",
     });
   const twice = [...repeatedEntries([...f.bank.interest, ...f.bank.dividend, ...f.bank.salary]), ...repeatedEntries(f.dividendRows)];
   if (twice.length)
@@ -351,12 +363,12 @@ export function doubleCheck(f: CheckFacts): Check[] {
     "tds",
     "tds",
     "TDS on all income",
-    salaryTds + u.dividendTds,
-    f.reported.flatMap((r): Compared[] => {
+    salaryTds + u.tds,
+    withOwn(salaryTds + u.tds, salaryTds + f.own.tds, f.reported.flatMap((r): Compared[] => {
       if (r.tds === null) return [];
       if (covers(r) && r.salaryTds !== null) return [{ name: `${r.name} (${r.salaryPayments} salary payments)`, amount: r.salaryTds, mine: firstSlips(r, "tds"), complete: true }];
       return [{ name: r.name, amount: r.tds, complete: final(r) }];
-    }),
+    })),
     f.form16 ? "/app/form16" : "/app/salary",
   );
 
