@@ -52,7 +52,9 @@ export default function LoginForm() {
       .update({ consent_at: new Date().toISOString(), consent_version: CONSENT_VERSION })
       .eq("id", data.user.id);
     await supabase.from("audit_log").insert({ user_id: data.user.id, action: "login" });
-    router.replace("/app");
+    // Only pages of the app itself, never another site.
+    const next = new URLSearchParams(window.location.search).get("next") ?? "";
+    router.replace(/^\/app(\/|\?|$)/.test(next) ? next : "/app");
     router.refresh();
   }
 
@@ -63,7 +65,7 @@ export default function LoginForm() {
     return (
       <form onSubmit={verify} className="flex flex-col gap-3">
         <p className="rounded-lg bg-emerald-600/10 p-3 text-sm">
-          We have sent a sign-in code to <b>{email}</b>. Enter the code from the email below. Not in your inbox? Check the Spam and
+          We have sent a sign-in code to <b>{email}</b>. Enter the code from the email below, or tap the link in it. Not in your inbox? Check the Spam and
           Promotions folders, and mark it &quot;Not spam&quot;. Wait a minute before asking for a new code; only the latest code works.
         </p>
         <input
@@ -107,7 +109,7 @@ export default function LoginForm() {
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button className={button} disabled={busy || !consent}>
-        Send login link
+        Email me a login code
       </button>
     </form>
   );

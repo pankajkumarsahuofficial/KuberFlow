@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { DATA_STEPS } from "@/lib/flow";
 import { useCanUseRecords, useIsAdmin } from "@/lib/support";
 
 /** Main menu groups (top ribbon) and their pages (left panel). The first page opens when a group is clicked. */
@@ -10,10 +12,10 @@ const GROUPS: [string, [string, string][]][] = [
     "Home",
     [
       ["/app", "Overview"],
-      ["/app/sync", "Data"],
       ["/app/help", "Guide"],
     ],
   ],
+  ["Data", DATA_STEPS.map((s): [string, string] => [s.href, s.title])],
   [
     "Money",
     [
@@ -22,7 +24,6 @@ const GROUPS: [string, [string, string][]][] = [
       ["/app/accounts", "Accounts"],
       ["/app/budgets", "Budget"],
       ["/app/recurring", "Recurring"],
-      ["/app/import", "Bank import"],
       ["/app/loans", "Loans"],
       ["/app/goals", "Goals"],
     ],
@@ -31,7 +32,6 @@ const GROUPS: [string, [string, string][]][] = [
     "Investments",
     [
       ["/app/portfolio", "Portfolio"],
-      ["/app/brokers", "Brokers"],
       ["/app/assets", "FD, gold, property"],
       ["/app/insurance", "Insurance"],
       ["/app/rebalance", "Rebalance plan"],
@@ -42,16 +42,12 @@ const GROUPS: [string, [string, string][]][] = [
     "Tax",
     [
       ["/app/tax-plan", "Tax plan"],
-      ["/app/checks", "Double check"],
       ["/app/tax", "My tax"],
-      ["/app/income", "Income sorting"],
       ["/app/tax-years", "Tax by year"],
-      ["/app/harvest", "Save tax"],
       ["/app/salary", "Salary"],
       ["/app/form16", "Form 16"],
       ["/app/advance-tax", "Advance tax"],
       ["/app/losses", "Past losses"],
-      ["/app/ais", "AIS check"],
       ["/app/itr", "ITR"],
     ],
   ],
@@ -81,12 +77,20 @@ function useGroups(admin: boolean | null) {
   return admin ? [...groups, ADMIN_GROUP] : groups;
 }
 
+/** Pages that check and save a file chosen on the Data page; they belong to it in the menu. */
+const FILE_STEPS = ["/app/import", "/app/ais", "/app/portfolio/import", "/app/portfolio/mf-import", "/app/portfolio/statement-import", "/app/portfolio/report-import"];
+/** The page as the menu sees it. */
+const useMenuPath = () => {
+  const path = usePathname();
+  return FILE_STEPS.includes(path) ? "/app/sync" : path;
+};
+
 const isActive = (path: string, href: string) =>
   href === "/app"
     ? path === "/app"
     : path === href || path.startsWith(`${href}/`);
 
-/** The group whose page is open (the longest matching link wins, so /app/portfolio/import stays under Investments). */
+/** The group whose page is open (the longest matching link wins). */
 function currentGroup(path: string, groups = GROUPS) {
   let best = { group: groups[0]!, len: -1 };
   for (const g of groups)
@@ -101,17 +105,30 @@ const pill = (on: boolean) =>
     ? "bg-emerald-700/15 font-medium text-emerald-800 dark:text-emerald-300"
     : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10";
 
+/** Scrolls a sideways menu row so that the open page's link is in view. */
+function useShowActive(path: string) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-current]");
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
+  return row;
+}
+
 /** Top ribbon with the main menu. Scrolls sideways on phones; the installed phone app uses BottomNav instead. */
 export function TopNav() {
-  const path = usePathname();
+  const path = useMenuPath();
   const groups = useGroups(useIsAdmin());
   const [title] = currentGroup(path, groups);
+  const row = useShowActive(title);
   return (
-    <nav className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 max-md:app:hidden dark:border-white/10">
+    <nav ref={row} aria-label="Sections" className="print:hidden relative flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 max-md:app:hidden dark:border-white/10">
       {groups.map(([t, items]) => (
         <Link
           key={t}
           href={items[0]![0]}
+          aria-current={t === title ? "true" : undefined}
           className={`shrink-0 rounded-lg px-3 py-1.5 text-sm ${pill(t === title)}`}
         >
           {t}
@@ -124,18 +141,17 @@ export function TopNav() {
 /** Line icons (24x24) for the phone menu. */
 const TAB_ICON: Record<string, string> = {
   Home: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
+  Data: "M12 3v11m0 0l-4-4m4 4l4-4M4 16v4h16v-4",
   Money: "M3 7h15a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l11-3v3M16 13.5h.01",
   Investments: "M4 20V4M4 20h16M8 15l4-5 3 3 5-7",
   Tax: "M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6",
-  Account: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
 };
 
 /** Menu fixed at the bottom of the screen in the installed phone app. Browser tabs never show it. */
 export function BottomNav() {
-  const path = usePathname();
+  const path = useMenuPath();
   const [title] = currentGroup(path, useGroups(useIsAdmin()));
-  // Admin pages have no tab of their own; they are reached from Account.
-  const active = title === "Admin" ? "Account" : title;
+  // Account (and Admin inside it) has no tab here: it opens from the round button at the top.
   return (
     <>
       {/* Keeps the end of the page clear of the fixed bar. */}
@@ -144,16 +160,16 @@ export function BottomNav() {
         aria-label="Main menu"
         className="fixed inset-x-0 bottom-0 z-30 hidden border-t border-black/10 bg-background pb-[env(safe-area-inset-bottom)] max-md:app:flex print:hidden dark:border-white/10"
       >
-        {GROUPS.map(([t, items]) => (
+        {GROUPS.filter(([t]) => t !== "Account").map(([t, items]) => (
           <Link
             key={t}
             href={items[0]![0]}
-            aria-current={t === active ? "page" : undefined}
+            aria-current={t === title ? "page" : undefined}
             className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${
-              t === active ? "font-semibold text-emerald-800 dark:text-emerald-300" : "opacity-70"
+              t === title ? "font-semibold text-emerald-800 dark:text-emerald-300" : "opacity-70"
             }`}
           >
-            <span className={`rounded-full px-4 py-0.5 ${t === active ? "bg-emerald-700/15" : ""}`}>
+            <span className={`rounded-full px-4 py-0.5 ${t === title ? "bg-emerald-700/15" : ""}`}>
               <svg
                 viewBox="0 0 24 24"
                 className="h-6 w-6"
@@ -177,14 +193,16 @@ export function BottomNav() {
 
 /** Pages of the selected group: a left panel on wide screens, a sideways-scrolling row on phones. */
 export default function SideNav() {
-  const path = usePathname();
+  const path = useMenuPath();
   const admin = useIsAdmin();
   const [title, items] = currentGroup(path, useGroups(admin));
+  const row = useShowActive(path);
   const links = (cls: string, items: [string, string][]) =>
     items.map(([href, label]) => (
       <Link
         key={href}
         href={href}
+        aria-current={bestHref(path, items) === href ? "page" : undefined}
         className={`${cls} rounded-lg px-3 py-1.5 text-sm ${pill(bestHref(path, items) === href)}`}
       >
         {label}
@@ -198,7 +216,7 @@ export default function SideNav() {
         </div>
         <div className="flex flex-col gap-0.5">{links("", items)}</div>
       </aside>
-      <div className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">
+      <div ref={row} className="print:hidden relative flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">
         {links("shrink-0", items)}
         {/* The app's bottom bar has no Admin tab, so admins reach it from the Account row. */}
         {admin && title === "Account" && links("hidden shrink-0 app:block", ADMIN_GROUP[1])}

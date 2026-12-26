@@ -12,6 +12,9 @@ import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui"
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
 import { db, fyOf, isDebtMf, isEquityLike, listTrades, otherFundKinds, today, userId, type TradeRec } from "@/lib/db";
 import { HOLDINGS_CHANGED } from "@/lib/holdings-import";
+import BulkUpload from "@/components/bulk-upload";
+import TradeEntry from "@/components/trade-entry";
+import { tradesBulk } from "@/lib/bulk";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 
 const rs = (n: number) => formatINR(toPaise(n));
@@ -171,21 +174,18 @@ export default function PortfolioPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Portfolio and P&amp;L</h1>
         <div className="flex flex-wrap gap-2">
-          <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+          <select aria-label="Financial year" className={`${inputCls} !w-36`} value={fy} onChange={(e) => setFy(e.target.value)}>
             {view.years.map((y) => (
               <option key={y} value={y}>
                 FY {y}
               </option>
             ))}
           </select>
-          <Link href="/app/portfolio/import" className={btnCls}>
-            Import trades
+          <Link href="/app/sync" className={btnCls}>
+            Fetch or upload
           </Link>
-          <Link href="/app/portfolio/mf-import" className={ghostBtnCls}>
-            Import mutual funds
-          </Link>
-          <Link href="/app/portfolio/statement-import" className={ghostBtnCls}>
-            Import NSDL/CDSL statement
+          <Link href="#add" className={ghostBtnCls}>
+            Add a trade
           </Link>
         </div>
       </div>
@@ -201,8 +201,8 @@ export default function PortfolioPage() {
         <Card>
           <p className="text-sm">
             No trades yet. Please{" "}
-            <Link href="/app/portfolio/import" className="underline">
-              import your broker tradebook
+            <Link href="/app/sync" className="underline">
+              fetch or upload them on the Data page
             </Link>
             .
           </p>
@@ -255,7 +255,7 @@ export default function PortfolioPage() {
 
       <Card title={`Charges (FY ${fy})`}>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[34rem] text-sm [&_td+td]:pl-3 [&_th+th]:pl-3">
             <thead className="text-left text-xs opacity-60">
               <tr>
                 <th className="py-1">Type</th>
@@ -280,6 +280,7 @@ export default function PortfolioPage() {
                       <input
                         inputMode="decimal"
                         className={`${inputCls} ml-auto w-28 text-right`}
+                        aria-label={`Exact charges for ${label}`}
                         placeholder="optional"
                         value={exact[b] ?? ""}
                         onChange={(e) => setExact({ ...exact, [b]: e.target.value.replace(/[^\d.]/g, "") })}
@@ -348,7 +349,7 @@ export default function PortfolioPage() {
           <p className="text-sm opacity-60">No open holdings.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm [&_td+td]:pl-3 [&_th+th]:pl-3">
               <thead className="text-left text-xs opacity-60">
                 <tr>
                   <th className="py-1">Share</th>
@@ -371,7 +372,7 @@ export default function PortfolioPage() {
                       <td className={`text-right tabular-nums ${price[k] ? tone(h.qty * price[k] - h.cost) : "opacity-40"}`}>
                         {price[k] ? rs(h.qty * price[k]) : "-"}
                       </td>
-                      <td className="text-right tabular-nums">{h.first}</td>
+                      <td className="whitespace-nowrap text-right tabular-nums">{h.first}</td>
                     </tr>
                   ))}
               </tbody>
@@ -428,6 +429,8 @@ export default function PortfolioPage() {
           </ul>
         </Card>
       )}
+      <TradeEntry onAdded={reload} />
+      <BulkUpload {...tradesBulk()} onDone={() => void reload()} />
     </div>
   );
 }

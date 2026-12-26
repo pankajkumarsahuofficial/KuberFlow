@@ -121,8 +121,8 @@ export default function HarvestPanel({
       <Card title="Tax loss harvesting">
         <p className="text-sm">
           No holdings found. Please{" "}
-          <Link href="/app/portfolio/import" className="underline">
-            import your trades
+          <Link href="/app/sync" className="underline">
+            bring in your trades
           </Link>{" "}
           first.
         </p>
@@ -148,13 +148,9 @@ export default function HarvestPanel({
             ))}
           </ul>
           <p className="mt-2">
-            Add older purchases with{" "}
-            <Link href="/app/portfolio/mf-import" className="underline">
-              Import mutual funds
-            </Link>{" "}
-            or{" "}
-            <Link href="/app/portfolio/import" className="underline">
-              Import trades
+            Bring in the older order history or CAS on the{" "}
+            <Link href="/app/sync#upload" className="underline">
+              Data page
             </Link>
             .
           </p>
@@ -274,7 +270,7 @@ export default function HarvestPanel({
                         <input
                           aria-label={`Price of ${name(s)}`}
                           inputMode="decimal"
-                          className={`${inputCls} w-28`}
+                          className={`${inputCls} !w-28`}
                           value={prices.values[s] ?? ""}
                           onChange={(e) => setPrices({ ...prices, values: { ...prices.values, [s]: e.target.value.replace(/[^\d.]/g, "") } })}
                           onBlur={() => savePrice(s)}

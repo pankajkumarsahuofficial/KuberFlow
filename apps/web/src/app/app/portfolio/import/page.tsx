@@ -3,19 +3,16 @@
 import { usePendingFile } from "@/lib/pending-file";
 import { findClientId, findHolder, markDuplicates, parseTradebook, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
 import { readTable } from "@/lib/read-table";
-import Link from "next/link";
 import { useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
+import { NoFile, Saved } from "@/components/import-step";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { db, listTrades, userId } from "@/lib/db";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
-import BulkUpload from "@/components/bulk-upload";
-import TradeEntry from "@/components/trade-entry";
-import { tradesBulk } from "@/lib/bulk";
 
 type Row = TradeRow & { duplicate: boolean };
 
-/** Turns an .xlsx or .csv file into a table of text cells. Runs in the browser only. */
+/** Checks a broker's tradebook or order history and saves the new trades. */
 export default function TradeImportPage() {
   const [broker, setBroker] = useState<Broker>("upstox");
   const [fileName, setFileName] = useState("");
@@ -59,7 +56,8 @@ export default function TradeImportPage() {
 
   usePendingFile("trades", (f) => void onFile(f));
 
-  async function onFile(file: File) {
+  /** chosen: the broker picked by the user, for a file that does not say whose it is. */
+  async function onFile(file: File, chosen?: Broker) {
     setError(null);
     setDone(null);
     setRows([]);
@@ -74,8 +72,8 @@ export default function TradeImportPage() {
           "Could not find Date, Symbol, Buy/Sell and Quantity columns in this file. Please download the 'Tradebook' or 'Order history' report from your broker (Excel or CSV).",
         );
       }
-      if (parsed.broker !== "other") setBroker(parsed.broker);
-      const b = parsed.broker !== "other" ? parsed.broker : broker;
+      const b = chosen ?? (parsed.broker !== "other" ? parsed.broker : broker);
+      setBroker(b);
       const lines = table.map((r) => r.join(" "));
       const c = { id: findClientId(lines), name: findHolder(lines) };
       setClient(c);
@@ -149,53 +147,17 @@ export default function TradeImportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Trades import</h1>
-      <Card title="Fetch automatically from your broker">
-        <p className="text-sm opacity-80">
-          Upstox, Zerodha and Groww can send your data straight to KuberFloww. Set it up once on the{" "}
-          <Link href="/app/brokers" className="underline">
-            Brokers
-          </Link>{" "}
-          page. For older trades, or Kotak Neo, import the file below.
-        </p>
-      </Card>
-      <p className="text-sm opacity-70">Groww, Zerodha, Kotak, or Upstox without connecting: import the tradebook file.</p>
-      <div className="text-sm opacity-80">
-        <p className="mb-1">Where to get the file:</p>
-        <ul className="list-disc pl-5">
-          <li>
-            <b>Upstox:</b> in the app or website, go to Reports &gt; Trade &gt; Tradebook, choose the financial year and download both Equity and F&amp;O.
-          </li>
-          <li>
-            <b>Groww:</b> go to Profile &gt; Reports &gt; Stocks &gt; Order history (or Trade history for F&amp;O) and download it.
-          </li>
-          <li>
-            <b>Zerodha:</b> log in to Console (console.zerodha.com), go to Reports &gt; Tradebook, pick Equity (and F&amp;O), choose the
-            dates and download the CSV. Console allows about one year per download, so download each year.
-          </li>
-          <li>
-            <b>Kotak Neo:</b> in the app or website, go to Reports &gt; Trade book (or Transaction statement), choose the dates and
-            download the Excel/CSV file.
-          </li>
-        </ul>
-        <p className="mt-1">
-          Both Excel (.xlsx) and CSV work. The file is read only in your browser. Please import earlier years too, so that
-          LTCG and holdings come out right.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold">Check trades</h1>
+      <p className="text-sm opacity-70">
+        Check the broker and the trades, then save. The file is read only in your browser. Bring in earlier years too, so that long-term gains and holdings come out right.
+      </p>
       <ErrorNote error={error} />
-      {done && (
-        <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">
-          {done}{" "}
-          <Link href="/app/portfolio" className="underline">
-            View portfolio
-          </Link>
-        </p>
-      )}
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2">
+      {done && <Saved text={done} href="/app/portfolio" link="View portfolio" />}
+      {!file && <NoFile what="a broker's tradebook or order history" help="upstox" />}
+      {file && !done && (
+        <Card title={fileName}>
           <Field label="Broker">
-            <select className={inputCls} value={broker} onChange={(e) => setBroker(e.target.value as Broker)}>
+            <select className={inputCls} value={broker} disabled={busy} onChange={(e) => void onFile(file, e.target.value as Broker)}>
               <option value="upstox">Upstox</option>
               <option value="groww">Groww</option>
               <option value="zerodha">Zerodha</option>
@@ -203,23 +165,15 @@ export default function TradeImportPage() {
               <option value="other">Other broker</option>
             </select>
           </Field>
-          <Field label="Tradebook file (.xlsx / .csv)">
-            <input
-              type="file"
-              accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className={inputCls}
-              onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-            />
-          </Field>
-        </div>
-      </Card>
+        </Card>
+      )}
       {conflict && (
         <OwnerConflict
           source={conflict}
           onResolved={(how) => {
             setConflict(null);
             if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
-            else if (file) void onFile(file);
+            else if (file) void onFile(file, broker);
           }}
         />
       )}
@@ -267,8 +221,6 @@ export default function TradeImportPage() {
           </div>
         </Card>
       )}
-      <TradeEntry />
-      <BulkUpload {...tradesBulk()} />
     </div>
   );
 }

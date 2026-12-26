@@ -108,7 +108,7 @@ export default function BulkUpload({
         <button type="button" className={ghostBtnCls} onClick={download}>
           Download template
         </button>
-        <input type="file" accept={TABLE_ACCEPT} className="text-sm" onChange={(e) => void pick(e.target.files?.[0])} disabled={busy} />
+        <input type="file" aria-label="Filled template" accept={TABLE_ACCEPT} className="max-w-full py-1 text-sm" onChange={(e) => void pick(e.target.files?.[0])} disabled={busy} />
       </div>
       <ErrorNote error={error} />
       {msg && <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">{msg}</p>}

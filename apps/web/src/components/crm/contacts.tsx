@@ -149,13 +149,13 @@ export function ContactsTab({
           {view === "board" ? "List view" : "Pipeline board"}
         </button>
         <input
-          className={`${inputCls} w-48`}
+          className={`${inputCls} !w-48`}
           placeholder="Search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select
-          className={`${inputCls} w-auto`}
+          className={`${inputCls} !w-auto`}
           value={tag}
           onChange={(e) => setTag(e.target.value)}
         >
@@ -685,7 +685,7 @@ function ContactProfile({
               onChange={(e) => setFu({ ...fu, title: e.target.value })}
             />
             <input
-              className={`${inputCls} w-auto`}
+              className={`${inputCls} !w-auto`}
               type="datetime-local"
               value={fu.due}
               onChange={(e) => setFu({ ...fu, due: e.target.value })}
@@ -729,7 +729,7 @@ function ContactProfile({
         <Card title="Activity">
           <div className="flex flex-wrap gap-2">
             <select
-              className={`${inputCls} w-auto`}
+              className={`${inputCls} !w-auto`}
               value={act.kind}
               onChange={(e) =>
                 setAct({ ...act, kind: e.target.value as Activity["kind"] })
@@ -813,7 +813,7 @@ function ContactProfile({
                     }
                   />
                   <input
-                    className={`${inputCls} w-16`}
+                    className={`${inputCls} !w-16`}
                     type="number"
                     min={1}
                     value={it.qty}
@@ -827,7 +827,7 @@ function ContactProfile({
                     }
                   />
                   <input
-                    className={`${inputCls} w-28`}
+                    className={`${inputCls} !w-28`}
                     type="number"
                     min={0}
                     placeholder="Rate"
@@ -857,7 +857,7 @@ function ContactProfile({
                 </button>
                 GST %
                 <input
-                  className={`${inputCls} w-20`}
+                  className={`${inputCls} !w-20`}
                   type="number"
                   min={0}
                   value={inv.gst}
@@ -867,7 +867,7 @@ function ContactProfile({
                 />
                 Due
                 <input
-                  className={`${inputCls} w-auto`}
+                  className={`${inputCls} !w-auto`}
                   type="date"
                   value={inv.due}
                   onChange={(e) => setInv({ ...inv, due: e.target.value })}

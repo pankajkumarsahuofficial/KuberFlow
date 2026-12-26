@@ -136,7 +136,7 @@ export default function InsightsPage() {
       <Card
         title="Where the money went"
         right={
-          <select className="rounded-lg border border-black/15 bg-transparent px-2 py-1 text-sm dark:border-white/20" value={month} onChange={(e) => setMonth(e.target.value)}>
+          <select aria-label="Month" className="rounded-lg border border-black/15 bg-transparent px-2 py-1 text-base md:text-sm dark:border-white/20" value={month} onChange={(e) => setMonth(e.target.value)}>
             {[...months].reverse().map((m) => (
               <option key={m} value={m}>
                 {monthLabel(m)}

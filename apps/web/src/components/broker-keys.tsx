@@ -8,7 +8,7 @@ type BrokerId = "upstox" | "zerodha" | "groww";
 
 const BROKERS: Record<
   BrokerId,
-  { name: string; appsUrl: string; appsLabel: string; steps: string[]; note: string; redirect?: boolean; action?: string }
+  { name: string; appsUrl: string; appsLabel: string; steps: string[]; note: string; redirect?: boolean }
 > = {
   upstox: {
     name: "Upstox",
@@ -17,7 +17,6 @@ const BROKERS: Record<
     steps: ["Create a new app (any name, for example KuberFloww). It is free."],
     note: "Upstox lets a personal app fetch only its owner's account, so each person saves their own.",
     redirect: true,
-    action: "Connect Upstox",
   },
   zerodha: {
     name: "Zerodha",
@@ -26,7 +25,6 @@ const BROKERS: Record<
     steps: ["Sign up with your Zerodha client ID, then create a new app of type Personal (free)."],
     note: "Kite gives your holdings and only today's trades, so keep importing the tradebook file for older trades.",
     redirect: true,
-    action: "Connect Zerodha",
   },
   groww: {
     name: "Groww",
@@ -38,12 +36,11 @@ const BROKERS: Record<
       "Once a day, the fetch button sends you to Groww's page to log in and approve the key.",
     ],
     note: "Groww gives holdings only (valued at your average buy price). Import the Groww order history file for trades.",
-    action: "Fetch Groww holdings",
   },
 };
 
 /** Lets each user save their own broker API app, so Connect works for their account. */
-export default function BrokerKeys({ broker = "upstox", bare = false }: { broker?: BrokerId; bare?: boolean }) {
+export default function BrokerKeys({ broker = "upstox", bare = false, onSaved }: { broker?: BrokerId; bare?: boolean; onSaved?: () => void }) {
   const b = BROKERS[broker];
   const [saved, setSaved] = useState<{ api_key: string; updated_at: string } | null>(null);
   const [form, setForm] = useState({ key: "", secret: "" });
@@ -75,7 +72,8 @@ export default function BrokerKeys({ broker = "upstox", bare = false }: { broker
     setBusy(false);
     if (error) return setError(error.message);
     setForm({ key: "", secret: "" });
-    setMsg(`Saved. Go to Portfolio > Import trades and tap ${b.action}.`);
+    setMsg(`Saved. Now tap Fetch on the ${b.name} card.`);
+    onSaved?.();
     await load();
   }
 
@@ -85,6 +83,7 @@ export default function BrokerKeys({ broker = "upstox", bare = false }: { broker
     setBusy(false);
     if (error) return setError(error.message);
     setMsg("Removed.");
+    onSaved?.();
     await load();
   }
 

@@ -1,10 +1,10 @@
 "use client";
 
 import { bulkKey, parseDividendReport, skipExisting, type DividendRow } from "@kuberflow/core";
-import Link from "next/link";
 import { useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { NoFile, Saved } from "@/components/import-step";
+import { Card, ErrorNote, btnCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, userId } from "@/lib/db";
 import { looksGroww, readHoldings, reportOwner, saveHoldings, type Holdings, type ReportOwner } from "@/lib/holdings-import";
@@ -23,7 +23,7 @@ export default function ReportImportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ text: string; dividends?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [owner, setOwner] = useState<ReportOwner>({ source: "person", ids: [], name: null });
@@ -60,7 +60,7 @@ export default function ReportImportPage() {
         const freshSet = new Set(fresh);
         return setParsed({ type: "dividends", rows: d.rows.map((r) => ({ ...r, duplicate: !freshSet.has(r) })) });
       }
-      throw new Error("This is not a holdings statement or dividend report. For order history use Import trades or Mutual fund import.");
+      throw new Error("This is not a holdings statement or dividend report. Choose the file again on the Data page, which finds the right page for it.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -75,7 +75,7 @@ export default function ReportImportPage() {
     try {
       if (parsed.type === "holdings") {
         await saveHoldings(parsed, file?.name ?? "", owner);
-        setDone(`${parsed.rows.length} holdings saved. They show on Portfolio.`);
+        setDone({ text: `${parsed.rows.length} holdings saved.` });
       } else {
         const uid = await userId();
         // Check again just before saving.
@@ -88,7 +88,7 @@ export default function ReportImportPage() {
           if (error) throw new Error(error.message);
         }
         await db().from("imports").insert({ user_id: uid, source: "dividend_report", file_name: file?.name ?? "", rows_imported: fresh.length, rows_skipped: parsed.rows.length - fresh.length });
-        setDone(`${fresh.length} dividends added${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} already here` : ""}.`);
+        setDone({ text: `${fresh.length} dividends added${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} already here` : ""}.`, dividends: true });
         await rememberOwner(db(), uid, owner.source, owner);
       }
       setParsed(null);
@@ -102,32 +102,19 @@ export default function ReportImportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Holdings and dividend reports</h1>
-        <p className="text-sm opacity-70">
-          Upload a <b>holdings statement</b> (stocks or mutual funds) or a <b>dividend report</b> in Excel or CSV, for example from Groww → Profile → Reports. The
-          file is read in your browser only.
-        </p>
+        <h1 className="text-2xl font-semibold">Check holdings or dividends</h1>
+        <p className="text-sm opacity-70">Check the list, then save. The file is read in your browser only.</p>
       </div>
-      <Card>
-        <Field label="Report file (.xlsx or CSV)">
-          <input type="file" accept=".xlsx,.xls,.csv,text/csv" className={inputCls} onChange={(e) => e.target.files?.[0] && void read(e.target.files[0])} disabled={busy} />
-        </Field>
-      </Card>
       <ErrorNote error={error} />
-      {done && (
-        <p className="rounded-lg bg-emerald-600/10 p-2 text-sm">
-          {done}{" "}
-          <Link href={parsed?.type === "dividends" ? "/app/dividends" : "/app/portfolio"} className="underline">
-            Open
-          </Link>
-        </p>
-      )}
+      {done && <Saved text={done.text} href={done.dividends ? "/app/dividends" : "/app/portfolio"} link={done.dividends ? "See Dividend" : "View portfolio"} />}
+      {!file && <NoFile what="a holdings statement or dividend report" help="groww" />}
+      {busy && !parsed && <p role="status" className="text-sm opacity-70">Reading {file?.name}…</p>}
       {conflict && (
         <OwnerConflict
           source={owner.source}
           onResolved={(how) => {
             setConflict(false);
-            if (how === "skip") setDone("Nothing was added. The saved data is unchanged.");
+            if (how === "skip") setDone({ text: "Nothing was added. The saved data is unchanged." });
             else if (file) void read(file);
           }}
         />

@@ -2,12 +2,13 @@
 
 import { markDuplicates } from "@kuberflow/core";
 import { useState } from "react";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import AddCard from "@/components/add-card";
+import { ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { BROKER_CHOICES, SEGMENTS } from "@/lib/bulk";
 import { db, listTrades, today, userId } from "@/lib/db";
 
 /** Add one trade by hand (or a holding you already own, as a Buy on its purchase date). */
-export default function TradeEntry() {
+export default function TradeEntry({ onAdded }: { onAdded: () => void }) {
   const empty = { date: today(), broker: "zerodha", segment: "EQ", symbol: "", isin: "", side: "BUY", qty: "", price: "" };
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
@@ -48,6 +49,7 @@ export default function TradeEntry() {
       });
       if (error) throw new Error(error.message);
       setMsg(`Saved: ${f.side === "BUY" ? "bought" : "sold"} ${qty} ${row.symbol}.`);
+      onAdded();
       setF({ ...empty, date: f.date, broker: f.broker, segment: f.segment });
     } catch (err) {
       setError((err as Error).message);
@@ -57,7 +59,7 @@ export default function TradeEntry() {
   }
 
   return (
-    <Card title="Add a trade by hand">
+    <AddCard title="Add a trade by hand">
       <p className="text-sm opacity-80">For a share or fund you already hold, add it as a Buy on the date you bought it.</p>
       <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-4">
         <Field label="Date">
@@ -107,6 +109,6 @@ export default function TradeEntry() {
         </div>
       </form>
       <ErrorNote error={error} />
-    </Card>
+    </AddCard>
   );
 }

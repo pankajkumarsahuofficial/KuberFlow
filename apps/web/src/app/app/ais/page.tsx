@@ -4,7 +4,8 @@ import { usePendingFile } from "@/lib/pending-file";
 import { aisIncomeFromItems, parseAisLines, type AisIncome, type AisCategory, type AisResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
+import { NoFile } from "@/components/import-step";
+import { Card, ErrorNote, btnCls, ghostBtnCls } from "@/components/ui";
 import { loadAisIncome, removeAisIncome, saveAisIncome, type SavedAis } from "@/lib/ais-income";
 import { fyOf, today } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
@@ -35,13 +36,6 @@ export default function AisPage() {
     setPassword(pw);
     setAuto(true);
   });
-  useEffect(() => {
-    if (!auto || !file) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
-    setAuto(false);
-    void read({ preventDefault() {} } as React.FormEvent);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
-  }, [auto, file]);
   const [ais, setAis] = useState<AisResult | null>(null);
   const [mine, setMine] = useState<TaxData | null>(null);
   /** AIS figures already used in My tax, by year. */
@@ -73,8 +67,7 @@ export default function AisPage() {
     }
   }
 
-  async function read(e: React.FormEvent) {
-    e.preventDefault();
+  async function read() {
     if (!file) return;
     setBusy(true);
     setError(null);
@@ -94,6 +87,14 @@ export default function AisPage() {
     }
   }
 
+  useEffect(() => {
+    if (!auto || !file) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Data page
+    setAuto(false);
+    void read();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
+  }, [auto, file]);
+
   const income = ais ? aisIncomeFromItems(ais.items) : [];
   const sold = mine ? [...mine.realised, ...mine.otherRealised].reduce((n, g) => n + g.sellValue, 0) : 0;
   const rows: [string, number, number | null, string][] = ais
@@ -102,49 +103,22 @@ export default function AisPage() {
         ["TDS deducted", ais.tds, mine ? mine.tdsPaid + mine.dividendIncome.raw.pageTds : null, "/app/form16"],
         ["Dividend", headSum(income, "dividend"), mine ? mine.dividendIncome.own : null, "/app/dividends"],
         ["Interest", headSum(income, "savings") + headSum(income, "deposit") + headSum(income, "refund"), mine ? mine.interestIncome.raw.bank : null, "/app/money"],
-        ["Shares / MF sold (sale value)", ais.totals.securitiesSold, mine ? sold : null, "/app/portfolio/import"],
+        ["Shares / MF sold (sale value)", ais.totals.securitiesSold, mine ? sold : null, "/app/portfolio"],
       ]
     : [];
   const off = (a: number, b: number | null) => b !== null && Math.abs(a - b) > Math.max(100, Math.abs(a) * 0.01);
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">AIS check</h1>
+      <h1 className="text-2xl font-semibold">Check AIS</h1>
       <p className="text-sm opacity-70">
-        Your Annual Information Statement (AIS) shows what employers, banks, brokers and companies reported to the Income Tax Department. Upload
-        the AIS PDF and KuberFloww compares it with your figures, so you can fix gaps before filing your ITR.
+        Your Annual Information Statement (AIS) shows what employers, banks, brokers and companies reported to the Income Tax Department. Use its interest, dividend and TDS in My tax,
+        and see where it differs from your figures. The PDF and password stay inside your browser; only the amounts you use are saved, with the payer names.
       </p>
-      <Card title="How to get the AIS PDF">
-        <ol className="list-decimal pl-5 text-sm opacity-80">
-          <li>
-            Log in at{" "}
-            <a className="underline" href="https://www.incometax.gov.in" target="_blank" rel="noreferrer">
-              incometax.gov.in
-            </a>{" "}
-            and open <b>Annual Information Statement (AIS)</b> from the menu.
-          </li>
-          <li>Choose the financial year, open the AIS tile and download the <b>PDF</b>.</li>
-          <li>The password is your PAN in small letters followed by your date of birth (DDMMYYYY), like abcde1234f01011990.</li>
-        </ol>
-        <p className="mt-2 text-xs opacity-60">The PDF and password stay inside your browser. Only if you tap Use in My tax are the interest, dividend and TDS amounts saved, with the payer names.</p>
-      </Card>
       <ErrorNote error={error} />
 
-      <Card title="Upload">
-        <form onSubmit={read} className="grid gap-3 sm:grid-cols-3">
-          <Field label="AIS PDF">
-            <input type="file" accept="application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </Field>
-          <Field label="PDF password">
-            <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <div className="flex items-end">
-            <button className={btnCls} disabled={!file || busy}>
-              {busy ? "Reading..." : "Read AIS"}
-            </button>
-          </div>
-        </form>
-      </Card>
+      {!file && <NoFile what="your AIS PDF" help="ais" />}
+      {busy && !ais && file && <p role="status" className="text-sm opacity-70">Reading {file.name}…</p>}
 
       {ais?.fy && income.length > 0 && (
         <Card

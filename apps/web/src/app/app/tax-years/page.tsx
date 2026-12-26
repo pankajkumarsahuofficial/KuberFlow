@@ -161,8 +161,8 @@ export default function TaxYearsPage() {
             </li>
             <li>Remember brokerage, STT and exit loads; skip a step if the charges are more than the tax saved.</li>
           </ol>
-          <Link href="/app/harvest" className="mt-3 inline-block text-sm font-medium underline">
-            See the exact shares and amounts on Save tax →
+          <Link href="/app/tax-plan#harvest" className="mt-3 inline-block text-sm font-medium underline">
+            See the exact shares and amounts on Tax plan →
           </Link>
         </Card>
       )}

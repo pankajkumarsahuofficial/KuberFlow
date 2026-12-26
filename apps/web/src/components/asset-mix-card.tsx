@@ -150,9 +150,9 @@ export default function AssetMixCard({
                     aria-hidden
                   />
                   {l.label}
-                  <span className="opacity-50">({l.items.length})</span>
+                  <span className="opacity-70">({l.items.length})</span>
                 </span>
-                <span className="tabular-nums">
+                <span className="shrink-0 whitespace-nowrap tabular-nums">
                   {formatINR(l.valuePaise)}{" "}
                   <span className="inline-block w-14 text-right opacity-60">
                     {(l.share * 100).toFixed(1)}%

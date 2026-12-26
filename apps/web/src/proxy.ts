@@ -29,6 +29,8 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && !isTemporaryAuthError(error) && request.nextUrl.pathname.startsWith("/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    // After login the page that was asked for opens, not always Home.
+    url.search = request.nextUrl.pathname === "/app" ? "" : `?${new URLSearchParams({ next: request.nextUrl.pathname + request.nextUrl.search })}`;
     return NextResponse.redirect(url);
   }
   // Someone still logged in never needs the login form.

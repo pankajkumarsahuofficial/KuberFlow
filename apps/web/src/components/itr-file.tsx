@@ -487,7 +487,7 @@ export function ItrFile(p: ItrFileProps) {
         <li>
           Compare the figures with your AIS and Form 26AS (
           <Link href="/app/ais" className="underline">
-            AIS check
+            Check AIS
           </Link>
           ).
         </li>

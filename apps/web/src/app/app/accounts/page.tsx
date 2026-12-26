@@ -4,6 +4,7 @@ import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { ACCOUNT_LABEL, balances, db, listAccounts, listTxns, userId, type Account, type AccountKind } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { accountsBulk } from "@/lib/bulk";
 
@@ -71,7 +72,7 @@ export default function AccountsPage() {
           ))}
         </ul>
       </Card>
-      <Card title="New account">
+      <AddCard title="New account">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-4 sm:items-end">
           <Field label="Name">
             <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="HDFC savings" required />
@@ -91,7 +92,7 @@ export default function AccountsPage() {
           <button className={btnCls}>Add</button>
         </form>
         <p className="mt-2 text-xs opacity-60">Enter credit card or loan dues as a negative number, e.g. -25000.</p>
-      </Card>
+      </AddCard>
       <BulkUpload {...accountsBulk()} onDone={() => void load()} />
     </div>
   );
