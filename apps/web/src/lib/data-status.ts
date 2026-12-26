@@ -23,7 +23,7 @@ export interface Source {
 export const SOURCES: Source[] = [
   {
     name: "Upstox",
-    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"]],
+    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:upstox", "hold:upstox"],
     what: "Shares, mutual funds and 3 years of trades",
     fetch: { label: "Fetch", href: "/api/upstox/connect" },
@@ -31,7 +31,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Zerodha",
-    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"]],
+    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:zerodha", "hold:zerodha"],
     what: "Holdings and today's trades; older trades from the tradebook",
     fetch: { label: "Fetch", href: "/api/zerodha/connect", needs: "zerodha" },
@@ -85,7 +85,7 @@ export const SOURCES: Source[] = [
     ] as [string, string, string, string[]][]
   ).map(([name, what, steps, marks]): Source => ({
     name,
-    pages: marks[0] === "dividend_report" ? [["/app/dividends", "Dividend"], ["/app/tax", "My tax"]] : [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"]],
+    pages: marks[0] === "dividend_report" ? [["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]] : [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     what,
     till:
       marks[0] === "mf_report"
@@ -104,7 +104,7 @@ export const SOURCES: Source[] = [
   })),
   {
     name: "Kotak Neo",
-    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"]],
+    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:kotak"],
     what: "Trades (Kotak's API needs MPIN, which KuberFloww never asks for)",
     open: { label: "Open Kotak Neo", href: "https://neo.kotaksecurities.com/" },
@@ -113,7 +113,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "All mutual funds (CAS)",
-    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"]],
+    pages: [["/app/portfolio", "Portfolio"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["trades:cas"],
     what: "Every fund from every app, in one statement",
     open: { label: "Open MF Central", href: "https://www.mfcentral.com/" },
@@ -133,7 +133,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Income tax AIS",
-    pages: [["/app/ais", "AIS"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"]],
+    pages: [["/app/ais", "AIS"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     what: "Interest, dividend and TDS that banks and companies reported, for your tax",
     open: {
       label: "Open income tax portal",
@@ -145,7 +145,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Form 16",
-    pages: [["/app/form16", "Form 16"], ["/app/tax", "My tax"]],
+    pages: [["/app/form16", "Form 16"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["form16"],
     what: "Salary and TDS from your employer",
     steps: "Get the PDF from your employer's HR/payroll portal.",
@@ -153,7 +153,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "CG e-Kosh salary statement",
-    pages: [["/app/salary", "Salary"], ["/app/tax", "My tax"]],
+    pages: [["/app/salary", "Salary"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["salary"],
     what: "Month-wise pay, GPF/NPS, income tax deducted (Chhattisgarh government employees)",
     open: {
@@ -166,7 +166,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Bank account",
-    pages: [["/app/money", "Expenses"], ["/app/income", "Income sorting"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"]],
+    pages: [["/app/money", "Expenses"], ["/app/income", "Income sorting"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"], ["/app/itr", "ITR filing"]],
     till: ["bank"],
     what: "Spending and income",
     steps:

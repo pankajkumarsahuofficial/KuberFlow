@@ -165,15 +165,15 @@ export function computeTax(input: TaxInput, regime: Regime): TaxResult {
   carryForward.stcl += shortLoss;
 
   // 4. F&O (non-speculative business) loss: any head except salary.
-  //    Used against the highest-taxed income first: other income, then STCG, then LTCG.
+  //    Same head first (sec 70), so an intraday profit; then the highest-taxed income: other income, STCG, LTCG.
   if (fno < 0) {
     let loss = -fno;
-    const useOther = Math.min(loss, pos(other));
-    other -= useOther;
-    loss -= useOther;
     const useIntraday = Math.min(loss, intraday);
     intraday -= useIntraday;
     loss -= useIntraday;
+    const useOther = Math.min(loss, pos(other));
+    other -= useOther;
+    loss -= useOther;
     carryForward.fno = offAny(loss);
     fno = 0;
   }
