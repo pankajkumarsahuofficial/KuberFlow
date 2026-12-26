@@ -72,7 +72,7 @@ export function TicketsTab({
 
   const sel = (key: keyof typeof f, opts: [string, string][], all: string) => (
     <select
-      className={`${inputCls} w-auto`}
+      className={`${inputCls} !w-auto`}
       value={f[key]}
       onChange={(e) => setF({ ...f, [key]: e.target.value })}
     >
@@ -111,7 +111,7 @@ export function TicketsTab({
           "Any priority",
         )}
         <input
-          className={`${inputCls} w-48`}
+          className={`${inputCls} !w-48`}
           placeholder="Search"
           value={f.q}
           onChange={(e) => setF({ ...f, q: e.target.value })}

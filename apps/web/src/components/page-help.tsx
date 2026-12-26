@@ -22,8 +22,8 @@ export default function PageHelp() {
     IMPORT_HELP[path] ??
     PAGES.filter((p) => (p.href === "/app" ? path === "/app" : path === p.href || path.startsWith(`${p.href}/`))).sort((a, b) => b.href.length - a.href.length)[0]?.id;
   return (
-    <Link href={anchor ? `/app/help#${anchor}` : "/app/help"} className="text-sm opacity-70 hover:opacity-100" title="How to use this page">
-      ? Help
+    <Link href={anchor ? `/app/help#${anchor}` : "/app/help"} className="whitespace-nowrap rounded-lg px-1.5 py-1 text-sm opacity-80 hover:opacity-100" title="How to use this page" aria-label="Help for this page">
+      ?<span className="hidden sm:inline"> Help</span>
     </Link>
   );
 }

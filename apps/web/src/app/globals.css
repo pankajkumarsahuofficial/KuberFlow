@@ -8,7 +8,7 @@
 
 :root {
   --background: #f8faf9;
-  --foreground: #14201b;
+  --foreground: #0c1511;
 }
 
 @theme inline {
@@ -28,4 +28,20 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Text buttons and fold-out headings are too low to hit with a finger; give them room on touch screens. */
+@media (pointer: coarse) {
+  main button.underline,
+  main button.text-xs,
+  main a.text-xs,
+  main summary,
+  header button.underline {
+    padding-block: 0.375rem;
+  }
+}
+
+/* The day red is too dark to read on the night background. */
+[data-theme="dark"] .text-red-600 {
+  color: var(--color-red-400);
 }

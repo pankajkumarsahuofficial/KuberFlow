@@ -140,8 +140,8 @@ export default function IncomePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Income sorting</h1>
-        <select aria-label="Financial year" className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+        <h1 className="text-2xl font-semibold">Sort income</h1>
+        <select aria-label="Financial year" className={`${inputCls} !w-36`} value={fy} onChange={(e) => setFy(e.target.value)}>
           {years.map((y) => (
             <option key={y} value={y}>
               FY {y}

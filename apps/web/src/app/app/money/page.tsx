@@ -95,7 +95,7 @@ export default function MoneyPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Expenses and income</h1>
-        <input type="month" className={`${inputCls} w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />
+        <input type="month" aria-label="Month" className={`${inputCls} !w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />
       </div>
       <ErrorNote error={error} />
       <div className="grid grid-cols-3 gap-3 text-sm">

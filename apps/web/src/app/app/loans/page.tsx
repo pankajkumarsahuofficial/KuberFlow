@@ -88,7 +88,7 @@ function LoanCard({ v, onChange, setError }: { v: LoanView; onChange: () => void
       {!v.loan.closed && next && (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Field label="Prepay an extra amount ₹">
-            <input inputMode="decimal" className={`${inputCls} w-40`} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
+            <input inputMode="decimal" className={`${inputCls} !w-40`} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
           </Field>
           {saving && (
             <p className="pb-2 text-sm">

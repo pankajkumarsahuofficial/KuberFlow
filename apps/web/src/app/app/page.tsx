@@ -95,7 +95,7 @@ export default function Dashboard() {
           <p className="text-sm opacity-70">Net worth (accounts)</p>
           <p className="text-2xl font-semibold tabular-nums">{formatINR(s.netWorth)}</p>
           <Link href="/app/accounts" className="text-xs underline opacity-70">
-            {s.accounts} accounts
+            {s.accounts} {s.accounts === 1 ? "account" : "accounts"}
           </Link>
         </Card>
         <Card>

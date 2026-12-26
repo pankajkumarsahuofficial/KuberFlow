@@ -181,7 +181,7 @@ export const SOURCES: Source[] = [
   {
     name: "Bank account",
     card: "bank",
-    pages: [["/app/money", "Expenses"], ["/app/income", "Income sorting"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"]],
+    pages: [["/app/money", "Expenses"], ["/app/income", "Sort income"], ["/app/dividends", "Dividend"], ["/app/tax", "My tax"]],
     till: ["bank"],
     what: "Spending and income",
     steps:

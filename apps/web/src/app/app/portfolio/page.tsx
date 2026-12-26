@@ -174,7 +174,7 @@ export default function PortfolioPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Portfolio and P&amp;L</h1>
         <div className="flex flex-wrap gap-2">
-          <select className={`${inputCls} w-32`} value={fy} onChange={(e) => setFy(e.target.value)}>
+          <select aria-label="Financial year" className={`${inputCls} !w-36`} value={fy} onChange={(e) => setFy(e.target.value)}>
             {view.years.map((y) => (
               <option key={y} value={y}>
                 FY {y}
@@ -255,7 +255,7 @@ export default function PortfolioPage() {
 
       <Card title={`Charges (FY ${fy})`}>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[34rem] text-sm [&_td+td]:pl-3 [&_th+th]:pl-3">
             <thead className="text-left text-xs opacity-60">
               <tr>
                 <th className="py-1">Type</th>
@@ -280,6 +280,7 @@ export default function PortfolioPage() {
                       <input
                         inputMode="decimal"
                         className={`${inputCls} ml-auto w-28 text-right`}
+                        aria-label={`Exact charges for ${label}`}
                         placeholder="optional"
                         value={exact[b] ?? ""}
                         onChange={(e) => setExact({ ...exact, [b]: e.target.value.replace(/[^\d.]/g, "") })}
@@ -348,7 +349,7 @@ export default function PortfolioPage() {
           <p className="text-sm opacity-60">No open holdings.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm [&_td+td]:pl-3 [&_th+th]:pl-3">
               <thead className="text-left text-xs opacity-60">
                 <tr>
                   <th className="py-1">Share</th>
@@ -371,7 +372,7 @@ export default function PortfolioPage() {
                       <td className={`text-right tabular-nums ${price[k] ? tone(h.qty * price[k] - h.cost) : "opacity-40"}`}>
                         {price[k] ? rs(h.qty * price[k]) : "-"}
                       </td>
-                      <td className="text-right tabular-nums">{h.first}</td>
+                      <td className="whitespace-nowrap text-right tabular-nums">{h.first}</td>
                     </tr>
                   ))}
               </tbody>

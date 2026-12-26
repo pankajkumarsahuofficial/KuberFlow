@@ -124,7 +124,11 @@ export default function SourceCard({
   const [message, setMessage] = useState(result?.message ?? null);
 
   const sources = SOURCES.filter((s) => s.card === card.id);
-  const dates = sources.map((s) => ({ s, ...sourceDates(s, status) }));
+  const dates = sources.map((s) => {
+    const { when, till } = sourceDates(s, status);
+    // Fund trades are kept together whatever file they came from, so on another card they prove nothing.
+    return { s, when, till: when || card.id === "cas" || !s.till?.includes("trades:cas") ? till : undefined };
+  });
   const kinds = RECORD_KINDS.filter((k) => card.records?.includes(k.id));
   const files = kinds.flatMap((k) => {
     const f = records?.filter((r) => k.file.test(r.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -144,8 +148,7 @@ export default function SourceCard({
         <div className="min-w-0">
           <h3 className="font-medium">{card.name}</h3>
           <p className={`text-xs ${!when && !till ? "opacity-70" : old ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
-            {when ? `${old ? "Old: last" : "Last"} updated ${nice(when)}` : till ? "Added by hand" : "Nothing here yet"}
-            {till && `, data till ${nice(till)}`}
+            {when ? `${old ? "Old: last" : "Last"} updated ${nice(when)}${till ? `, data till ${nice(till)}` : ""}` : till ? `Data till ${nice(till)}` : "Nothing here yet"}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

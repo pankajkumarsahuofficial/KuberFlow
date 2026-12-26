@@ -270,7 +270,7 @@ export default function HarvestPanel({
                         <input
                           aria-label={`Price of ${name(s)}`}
                           inputMode="decimal"
-                          className={`${inputCls} w-28`}
+                          className={`${inputCls} !w-28`}
                           value={prices.values[s] ?? ""}
                           onChange={(e) => setPrices({ ...prices, values: { ...prices.values, [s]: e.target.value.replace(/[^\d.]/g, "") } })}
                           onBlur={() => savePrice(s)}

@@ -283,7 +283,7 @@ export default function SyncPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Data</h1>
+        <h1 className="text-2xl font-semibold">Data: fetch and upload</h1>
         <p className="text-sm opacity-70">
           All your data comes in here. Tap <b>Fetch</b> where it is shown. For the rest, open the site, download the report and choose the file
           below: KuberFloww works out what it is. Anything already saved is skipped.
@@ -407,7 +407,7 @@ export default function SyncPage() {
                           type="password"
                           autoComplete="off"
                           placeholder="PDF password"
-                          className={`${inputCls} w-36`}
+                          className={`${inputCls} !w-36`}
                           value={pw[q.id] ?? ""}
                           onChange={(e) =>
                             setPw({ ...pw, [q.id]: e.target.value })

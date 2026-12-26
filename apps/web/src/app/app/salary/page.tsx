@@ -93,7 +93,7 @@ export default function SalaryPage() {
       )}
       {/* Only once the saved months are known, so a file never replaces them unasked. */}
       {loaded && <SalaryStatementImport existing={slips.map((s) => s.month)} onDone={() => void load()} />}
-      <AddCard title="Payslip" right={<input type="month" className={`${inputCls} w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />}>
+      <AddCard title="Payslip" right={<input type="month" aria-label="Month" className={`${inputCls} !w-auto`} value={month} onChange={(e) => setMonth(e.target.value)} />}>
         <form onSubmit={save} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">{EARN.map(field)}</div>
           <div className="grid gap-3 sm:grid-cols-3">{DED.map(field)}</div>

@@ -245,7 +245,7 @@ export default function ImportPage() {
         name: holder,
       });
       setDone(
-        `${chosen.length} entries imported.${chosen.some((r) => r.kind === "income" && !r.categoryId) ? " Some money received has no category yet: open Income sorting to add it to your tax." : ""}`,
+        `${chosen.length} entries imported.${chosen.some((r) => r.kind === "income" && !r.categoryId) ? " Some money received has no category yet: open Sort income to add it to your tax." : ""}`,
       );
       setRows([]);
     } catch (e) {
@@ -339,7 +339,7 @@ export default function ImportPage() {
                 </span>
                 <span className="min-w-0 flex-1 truncate">{r.description}</span>
                 <select
-                  className={`${inputCls} w-36`}
+                  className={`${inputCls} !w-36`}
                   value={r.categoryId}
                   onChange={(e) => chooseCategory(i, e.target.value)}
                 >

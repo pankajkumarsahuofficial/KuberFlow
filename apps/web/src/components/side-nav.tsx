@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { DATA_STEPS } from "@/lib/flow";
 import { useCanUseRecords, useIsAdmin } from "@/lib/support";
 
@@ -104,17 +105,30 @@ const pill = (on: boolean) =>
     ? "bg-emerald-700/15 font-medium text-emerald-800 dark:text-emerald-300"
     : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10";
 
+/** Scrolls a sideways menu row so that the open page's link is in view. */
+function useShowActive(path: string) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-current]");
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
+  return row;
+}
+
 /** Top ribbon with the main menu. Scrolls sideways on phones; the installed phone app uses BottomNav instead. */
 export function TopNav() {
   const path = useMenuPath();
   const groups = useGroups(useIsAdmin());
   const [title] = currentGroup(path, groups);
+  const row = useShowActive(title);
   return (
-    <nav className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 max-md:app:hidden dark:border-white/10">
+    <nav ref={row} aria-label="Sections" className="print:hidden relative flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 max-md:app:hidden dark:border-white/10">
       {groups.map(([t, items]) => (
         <Link
           key={t}
           href={items[0]![0]}
+          aria-current={t === title ? "true" : undefined}
           className={`shrink-0 rounded-lg px-3 py-1.5 text-sm ${pill(t === title)}`}
         >
           {t}
@@ -182,11 +196,13 @@ export default function SideNav() {
   const path = useMenuPath();
   const admin = useIsAdmin();
   const [title, items] = currentGroup(path, useGroups(admin));
+  const row = useShowActive(path);
   const links = (cls: string, items: [string, string][]) =>
     items.map(([href, label]) => (
       <Link
         key={href}
         href={href}
+        aria-current={bestHref(path, items) === href ? "page" : undefined}
         className={`${cls} rounded-lg px-3 py-1.5 text-sm ${pill(bestHref(path, items) === href)}`}
       >
         {label}
@@ -200,7 +216,7 @@ export default function SideNav() {
         </div>
         <div className="flex flex-col gap-0.5">{links("", items)}</div>
       </aside>
-      <div className="print:hidden flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">
+      <div ref={row} className="print:hidden relative flex gap-1 overflow-x-auto border-b border-black/10 px-2 py-1.5 md:hidden dark:border-white/10">
         {links("shrink-0", items)}
         {/* The app's bottom bar has no Admin tab, so admins reach it from the Account row. */}
         {admin && title === "Account" && links("hidden shrink-0 app:block", ADMIN_GROUP[1])}

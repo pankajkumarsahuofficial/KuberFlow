@@ -76,6 +76,7 @@ export default function BudgetsPage() {
                     className={`${inputCls} max-w-40`}
                     inputMode="decimal"
                     placeholder="Budget ₹"
+                    aria-label={`Budget for ${c.name}`}
                     value={edit[c.id] ?? ""}
                     onChange={(e) => setEdit((x) => ({ ...x, [c.id]: e.target.value.replace(/[^\d.]/g, "") }))}
                   />
@@ -90,7 +91,7 @@ export default function BudgetsPage() {
       </AddCard>
       <Card title="New category">
         <form onSubmit={addCategory} className="flex gap-2">
-          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="e.g. Education" required />
+          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="e.g. Education" aria-label="Category name" required />
           <button className={btnCls}>Add</button>
         </form>
       </Card>

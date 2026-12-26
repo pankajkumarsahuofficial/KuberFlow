@@ -138,10 +138,11 @@ export default function SettingsPage() {
         </p>
         <div className="flex flex-wrap gap-2">
           <input
-            className={`${inputCls} w-40`}
+            className={`${inputCls} !w-40`}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             placeholder="DELETE"
+            aria-label="Type DELETE to confirm"
           />
           <button
             className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"

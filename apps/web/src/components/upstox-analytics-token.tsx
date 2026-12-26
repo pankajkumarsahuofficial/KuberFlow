@@ -69,7 +69,7 @@ export default function UpstoxAnalyticsToken({ bare = false, onSaved }: { bare?:
         </div>
       )}
       <form onSubmit={save} className="mt-3 flex flex-wrap gap-3">
-        <input type="password" autoComplete="off" className={`${inputCls} min-w-0 flex-1`} placeholder="Paste analytics token" value={token} onChange={(e) => setToken(e.target.value)} required />
+        <input type="password" autoComplete="off" className={`${inputCls} min-w-0 flex-1`} placeholder="Paste analytics token" aria-label="Analytics token" value={token} onChange={(e) => setToken(e.target.value)} required />
         <button className={btnCls} disabled={busy}>
           {saved ? "Replace" : "Save"}
         </button>
