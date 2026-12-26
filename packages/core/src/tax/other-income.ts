@@ -11,13 +11,16 @@
 import { aisCategory, type AisItem } from "./ais";
 import type { PortalAis } from "../portal";
 
-export type AisHead = "dividend" | "savings" | "deposit";
+/** refund: interest on an income tax refund. deposit: FD, RD, bonds and any other interest. */
+export type AisHead = "dividend" | "savings" | "deposit" | "refund";
 export interface AisIncome {
   head: AisHead;
   source: string;
   amount: number;
   /** Tax the payer deducted. */
   tds: number;
+  /** TAN of the payer, when the AIS shows it. */
+  tan?: string;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -33,23 +36,26 @@ function payer(head: AisHead, source: string): string {
 
 /** The AIS often lists one payment twice, under TDS and under SFT. For each payer the larger of the two parts counts. */
 function onePerPayer(rows: (AisIncome & { part: "TDS" | "SFT" })[]): AisIncome[] {
-  const by = new Map<string, { head: AisHead; source: string; TDS: number; SFT: number; tds: number }>();
+  const by = new Map<string, { head: AisHead; source: string; TDS: number; SFT: number; tds: number; tan?: string }>();
   for (const r of rows) {
     const source = payer(r.head, r.source);
     const key = `${r.head}|${source.toUpperCase()}`;
-    const g = by.get(key) ?? { head: r.head, source, TDS: 0, SFT: 0, tds: 0 };
+    const g = by.get(key) ?? { head: r.head, source, TDS: 0, SFT: 0, tds: 0, tan: undefined };
+    // A group of funds has no single TAN.
+    if (source !== FUNDS) g.tan ??= r.tan ?? /\(([A-Z]{4}\d{5}[A-Z])\)/.exec(r.source)?.[1];
     g[r.part] += r.amount;
     g.tds += r.tds;
     by.set(key, g);
   }
-  return [...by.values()].map((g) => ({ head: g.head, source: g.source, amount: r2(Math.max(g.TDS, g.SFT)), tds: r2(g.tds) })).filter((g) => g.amount > 0 || g.tds > 0);
+  return [...by.values()].map((g) => ({ head: g.head, source: g.source, amount: r2(Math.max(g.TDS, g.SFT)), tds: r2(g.tds), ...(g.tan ? { tan: g.tan } : {}) })).filter((g) => g.amount > 0 || g.tds > 0);
 }
 
-/** Savings interest has its own head; every other kind (FD, RD, bonds, tax refund) goes with deposits. */
+/** Savings and tax refund interest have their own heads; every other kind (FD, RD, bonds) goes with deposits. */
 function headOf(code: string, what: string): AisHead | null {
   const c = aisCategory(code, what);
   if (c === "dividend") return "dividend";
   if (c !== "interest") return null;
+  if (/refund/i.test(what)) return "refund";
   return /saving/i.test(what) || /\(SB\)/.test(code) ? "savings" : "deposit";
 }
 
@@ -58,7 +64,7 @@ export function aisIncomeFromItems(items: AisItem[]): AisIncome[] {
   return onePerPayer(
     items.flatMap((i) => {
       const head = headOf(i.code, i.description);
-      return head ? [{ head, source: i.source, amount: i.amount, tds: i.tds, part: i.code.startsWith("TDS") ? ("TDS" as const) : ("SFT" as const) }] : [];
+      return head ? [{ head, source: i.source, tan: i.tan, amount: i.amount, tds: i.tds, part: i.code.startsWith("TDS") ? ("TDS" as const) : ("SFT" as const) }] : [];
     }),
   );
 }
@@ -143,6 +149,15 @@ export interface CountedDividend {
   /** page: Dividend page. bank: a Money entry. ais: only the tax department has it, so there is no payment date. */
   from: "page" | "bank" | "ais";
 }
+/** One deductor, as Schedule TDS of the ITR asks for it. */
+export interface TdsRow {
+  deductor: string;
+  tan: string | null;
+  head: "dividend" | "interest";
+  /** The year's income on which the tax was cut. */
+  gross: number;
+  tds: number;
+}
 export interface BankDividend {
   date: string;
   note: string;
@@ -153,6 +168,7 @@ export interface DividendIncome {
   rows: CountedDividend[];
   total: number;
   tds: number;
+  tdsRows: TdsRow[];
   /** Bank entries left out because the Dividend page has the same payout. */
   repeats: { date: string; note: string; amount: number; same: string }[];
   /** Each place by itself, before anything is left out. */
@@ -219,11 +235,19 @@ export function mergeDividends(page: Omit<CountedDividend, "from">[], bank: Bank
   if (left.length && aisLeft.length) add(aisLeft.map((a) => a.source).join(", "), beyond(left, sum(aisLeft, (a) => a.amount), sum(aisLeft, (a) => a.tds)));
   else for (const a of aisLeft) add(a.source, { gross: a.amount, tds: a.tds });
 
+  const cut = [
+    ...list.map((a, i) => {
+      const mine = own.filter((_, k) => at[k] === i);
+      return { deductor: a.source, tan: a.tan ?? null, gross: Math.max(a.amount, sum(mine, (o) => o.amount)), tds: Math.max(a.tds, sum(mine, (o) => o.tds)) };
+    }),
+    ...own.flatMap((o, k) => (at[k] === -1 ? [{ deductor: o.text, tan: null, gross: o.amount, tds: o.tds }] : [])),
+  ];
   const out = [...rows, ...extra];
   return {
     rows: out,
     total: r2(sum(out, (r) => r.gross)),
     tds: r2(sum(out, (r) => r.tds)),
+    tdsRows: cut.filter((c) => c.tds > 0).map((c) => ({ ...c, head: "dividend", gross: r2(c.gross) })),
     repeats: [...same].map(([i, j]) => ({ date: bank[i]!.date, note: bank[i]!.note, amount: bank[i]!.amount, same: page[j]!.symbol })),
     raw: {
       page: r2(sum(page, (p) => p.gross)),
@@ -243,23 +267,41 @@ export interface BankInterest {
   amount: number;
   kind: "savings" | "deposit";
 }
+/** An FD's interest for the whole year at its rate. */
+export interface ExpectedInterest {
+  /** Bank, or the name given to the FD. */
+  bank: string;
+  amount: number;
+}
 export interface InterestIncome {
   savings: number;
+  /** FD, RD and all other interest, including `refund` and `expected`. */
   deposit: number;
   total: number;
-  /** Tax the banks deducted, from the AIS. */
+  /** Interest on an income tax refund. */
+  refund: number;
+  /** Still to come this year on saved FDs. 0 unless expected interest was given. */
+  expected: number;
+  /** Tax the banks deducted, from the AIS, and `expectedTds`. */
   tds: number;
+  expectedTds: number;
+  /** Tax already cut, by bank; without `expectedTds`. */
+  tdsRows: TdsRow[];
   /** Each place by itself. */
-  raw: { bank: number; ais: number };
+  raw: { bank: number; ais: number; fd: number };
   /** AIS interest that may or may not be the same as entries here; it was counted once. */
   unsure: number;
 }
 
-export function mergeInterest(own: BankInterest[], ais: AisIncome[]): InterestIncome {
+/** A bank deducts 10% once its interest for the year crosses this (section 194A, now 393; ₹1 lakh from age 60, which the tax engine does not cover). */
+export const BANK_TDS_LIMIT = 50_000;
+const BANK_TDS_RATE = 0.1;
+
+export function mergeInterest(own: BankInterest[], ais: AisIncome[], fds: ExpectedInterest[] = []): InterestIncome {
   // One line per bank: which account a narration means is often unclear, so savings and FD of a bank are compared together.
   const banks = new Map<string, { source: string; amount: number; tds: number; savings: number }>();
   for (const a of ais) {
-    if (a.head === "dividend") continue;
+    if (a.head === "dividend" || a.head === "refund") continue;
     const b = banks.get(a.source.toUpperCase()) ?? { source: a.source, amount: 0, tds: 0, savings: 0 };
     b.amount += a.amount;
     b.tds += a.tds;
@@ -271,7 +313,9 @@ export function mergeInterest(own: BankInterest[], ais: AisIncome[]): InterestIn
   const at = pair(items, list);
   let savings = 0;
   let deposit = 0;
-  const larger = (mine: BankInterest[], theirs: { amount: number; savings: number }[]) => {
+  /** Deposit interest counted so far, with whose it is; `named` when the AIS gives the bank. */
+  const counted: { text: string; amount: number; tds: number; named: boolean }[] = [];
+  const larger = (mine: BankInterest[], theirs: typeof list) => {
     const got = sum(mine, (o) => o.amount);
     const told = sum(theirs, (t) => t.amount);
     // Rupee rounding in the AIS is not extra income.
@@ -279,18 +323,53 @@ export function mergeInterest(own: BankInterest[], ais: AisIncome[]): InterestIn
     const sav = useAis ? sum(theirs, (t) => t.savings) : sum(mine, (o) => (o.kind === "savings" ? o.amount : 0));
     savings += sav;
     deposit += (useAis ? told : got) - sav;
+    if (useAis || (theirs.length === 1 && mine.length))
+      theirs.forEach((t) => counted.push({ text: t.source, amount: useAis ? t.amount - t.savings : got - sav, tds: t.tds, named: true }));
+    else mine.filter((o) => o.kind === "deposit").forEach((o) => counted.push({ text: o.text, amount: o.amount, tds: 0, named: false }));
     return Math.min(got, told);
   };
   list.forEach((b, i) => {
     if (at.includes(i)) larger(own.filter((_, k) => at[k] === i), [b]);
   });
   const unsure = larger(own.filter((_, k) => at[k] === -1), list.filter((_, i) => !at.includes(i)));
+
+  // Saved FDs: what is still to come at each bank, beyond the deposit interest already counted for it.
+  const same = (a: string, b: string) => nameScore(a, b) > 0 || nameScore(b, a) > 0;
+  const perBank: ExpectedInterest[] = [];
+  for (const f of fds) {
+    const at = perBank.find((p) => p.bank.toUpperCase() === f.bank.toUpperCase() || same(p.bank, f.bank));
+    if (at) at.amount += f.amount;
+    else perBank.push({ ...f });
+  }
+  const free = new Set(counted);
+  let expected = 0;
+  let expectedTds = 0;
+  for (const f of perBank) {
+    const mine = [...free].filter((c) => same(c.text, f.bank));
+    mine.forEach((c) => free.delete(c));
+    const got = sum(mine, (c) => c.amount);
+    expected += Math.max(0, f.amount - got);
+    const year = Math.max(f.amount, got);
+    if (year > BANK_TDS_LIMIT) expectedTds += Math.max(0, year * BANK_TDS_RATE - sum(mine, (c) => c.tds));
+  }
+  // An FD entry without a bank's name may be interest of one of these FDs.
+  expected = Math.max(0, expected - sum([...free].filter((c) => !c.named), (c) => c.amount));
+  const refunds = ais.filter((a) => a.head === "refund");
+  const refund = sum(refunds, (a) => a.amount);
+  deposit += refund + expected;
+
   return {
     savings: r2(savings),
     deposit: r2(deposit),
     total: r2(savings + deposit),
-    tds: r2(sum(list, (b) => b.tds)),
-    raw: { bank: r2(sum(own, (o) => o.amount)), ais: r2(sum(list, (b) => b.amount)) },
+    refund: r2(refund),
+    expected: r2(expected),
+    tds: r2(sum(list, (b) => b.tds) + sum(refunds, (a) => a.tds) + expectedTds),
+    expectedTds: r2(expectedTds),
+    tdsRows: ais
+      .filter((a) => a.head !== "dividend" && a.tds > 0)
+      .map((a) => ({ deductor: a.source, tan: a.tan ?? null, head: "interest", gross: a.amount, tds: a.tds })),
+    raw: { bank: r2(sum(own, (o) => o.amount)), ais: r2(sum(list, (b) => b.amount) + refund), fd: r2(sum(fds, (f) => f.amount)) },
     unsure: r2(unsure),
   };
 }

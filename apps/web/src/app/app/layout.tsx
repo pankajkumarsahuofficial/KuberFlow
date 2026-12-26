@@ -5,6 +5,7 @@ import PinLock from "@/components/pin-lock";
 import ThemeToggle from "@/components/theme-toggle";
 import SideNav, { BottomNav, TopNav } from "@/components/side-nav";
 import GrowwAutoImport from "@/components/groww-auto-import";
+import DataFrom from "@/components/data-from";
 import PortalAutoImport from "@/components/portal-auto-import";
 import QueueBanner from "@/components/queue-banner";
 import SignOutButton from "@/components/sign-out-button";
@@ -61,7 +62,12 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Suspense fallback={null}>
             <SideNav />
           </Suspense>
-          <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 py-6">{children}</main>
+          <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 py-6">
+            <Suspense fallback={null}>
+              <DataFrom />
+            </Suspense>
+            {children}
+          </main>
         </div>
         <Suspense fallback={null}>
           <BottomNav />

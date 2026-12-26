@@ -32,8 +32,8 @@ AZ877)
   it("counts a payment listed under both TDS and SFT once, and keeps its TDS", () => {
     expect(ais.tds).toBe(1201);
     expect(aisIncomeFromItems(ais.items)).toEqual([
-      div("STATE BANK OF INDIA", 12000, 1200),
-      { head: "deposit", source: "INDIAN CLEARING CORPORATION LIMITED", amount: 5, tds: 1 },
+      { ...div("STATE BANK OF INDIA", 12000, 1200), tan: "MUMS12345F" },
+      { head: "deposit", source: "INDIAN CLEARING CORPORATION LIMITED", amount: 5, tds: 1, tan: "MUMI12345F" },
       div("Mutual funds", 252),
       div("HAPPIEST MINDS TECHNOLOGIES PRIVATE LIMITED", 16),
       { head: "savings", source: "IDBI BANK LIMITED", amount: 98, tds: 0 },
@@ -49,7 +49,7 @@ AZ877)
       ["SFT", "Interest from savings bank", "STATE BANK OF INDIA", "", "789", ""],
       ["SFT", "Purchase of mutual fund", "Some Mutual Fund", "", "1100", ""],
     ])!;
-    expect(aisIncomeFromPortal(portal)).toEqual([div("ITC LIMITED", 500, 50), { head: "savings", source: "STATE BANK OF INDIA", amount: 789, tds: 0 }]);
+    expect(aisIncomeFromPortal(portal)).toEqual([{ ...div("ITC LIMITED", 500, 50), tan: "KOLI12345A" }, { head: "savings", source: "STATE BANK OF INDIA", amount: 789, tds: 0 }]);
   });
 });
 
@@ -111,6 +111,26 @@ describe("mergeInterest", () => {
   it("works with only one side", () => {
     expect(mergeInterest([{ text: "Bank FD INT", amount: 50, kind: "deposit" }], []).deposit).toBe(50);
     expect(mergeInterest([], [sbi]).savings).toBe(789);
+  });
+});
+
+describe("saved FDs", () => {
+  const fd = (bank: string, amount: number) => ({ bank, amount });
+  it("adds only what is still to come at that bank, and the TDS it will cut", () => {
+    const paid = [{ text: "SBI FD INT", amount: 20000, kind: "deposit" as const }];
+    expect(mergeInterest(paid, [], [fd("State Bank of India", 70000)])).toMatchObject({ deposit: 70000, expected: 50000, expectedTds: 7000, tds: 7000 });
+    const ais: AisIncome[] = [{ head: "deposit", source: "STATE BANK OF INDIA", amount: 35000, tds: 3500 }];
+    expect(mergeInterest(paid, ais, [fd("SBI", 70000)])).toMatchObject({ deposit: 70000, expected: 35000, expectedTds: 3500, tds: 7000 });
+  });
+  it("adds up the FDs of one bank for the TDS limit, not those of different banks", () => {
+    expect(mergeInterest([], [], [fd("SBI", 30000), fd("SBI", 30000)]).expectedTds).toBe(6000);
+    expect(mergeInterest([], [], [fd("SBI", 30000), fd("IDBI Bank", 30000)]).expectedTds).toBe(0);
+  });
+  it("takes FD interest without a bank's name as part of the estimate", () => {
+    expect(mergeInterest([{ text: "Bank FD INT", amount: 500, kind: "deposit" }], [], [fd("SBI", 7000)]).deposit).toBe(7000);
+  });
+  it("keeps tax refund interest apart, inside the deposit figure", () => {
+    expect(mergeInterest([], [{ head: "refund", source: "INCOME TAX DEPARTMENT", amount: 120, tds: 0 }])).toMatchObject({ refund: 120, deposit: 120, total: 120 });
   });
 });
 

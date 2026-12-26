@@ -24,7 +24,7 @@ const CAT_LABEL: Record<AisCategory, string> = {
 const add = (rows: AisIncome[], of: (r: AisIncome) => number) => rows.reduce((n, r) => n + of(r), 0);
 const headSum = (rows: AisIncome[], head: AisIncome["head"]) => add(rows, (r) => (r.head === head ? r.amount : 0));
 const inWords = (rows: AisIncome[]) =>
-  `savings interest ${inr(headSum(rows, "savings"))}, other interest ${inr(headSum(rows, "deposit"))}, dividend ${inr(headSum(rows, "dividend"))}, TDS on these ${inr(add(rows, (r) => r.tds))}`;
+  `savings interest ${inr(headSum(rows, "savings"))}, other interest ${inr(headSum(rows, "deposit") + headSum(rows, "refund"))}, dividend ${inr(headSum(rows, "dividend"))}, TDS on these ${inr(add(rows, (r) => r.tds))}`;
 
 export default function AisPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -101,7 +101,7 @@ export default function AisPage() {
         ["Salary", ais.totals.salary, mine ? mine.input.salary : null, "/app/form16"],
         ["TDS deducted", ais.tds, mine ? mine.tdsPaid + mine.dividendIncome.raw.pageTds : null, "/app/form16"],
         ["Dividend", headSum(income, "dividend"), mine ? mine.dividendIncome.own : null, "/app/dividends"],
-        ["Interest", headSum(income, "savings") + headSum(income, "deposit"), mine ? mine.interestIncome.raw.bank : null, "/app/money"],
+        ["Interest", headSum(income, "savings") + headSum(income, "deposit") + headSum(income, "refund"), mine ? mine.interestIncome.raw.bank : null, "/app/money"],
         ["Shares / MF sold (sale value)", ais.totals.securitiesSold, mine ? sold : null, "/app/portfolio/import"],
       ]
     : [];

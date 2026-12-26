@@ -49,6 +49,14 @@ export function assetValue(a: AssetLike, on: string): { value: number; estimated
   return { value: Number(a.invested_paise), estimated: a.kind !== "property" && a.kind !== "other" };
 }
 
+/** Interest an FD earns between two dates (both included), compounded every quarter. 0 without a rate and start date. */
+export function fdInterest(a: AssetLike, from: string, to: string): number {
+  if (a.kind !== "fd" || !a.rate || !a.start_date) return 0;
+  const before = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const at = (on: string) => (on < a.start_date! ? Number(a.invested_paise) : assetValue({ ...a, current_value_paise: null, units: null }, on).value);
+  return at(to) - at(before);
+}
+
 export type PremiumFrequency = "monthly" | "quarterly" | "half_yearly" | "yearly" | "single";
 
 const MONTHS: Record<PremiumFrequency, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12, single: 0 };

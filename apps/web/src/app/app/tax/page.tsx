@@ -62,10 +62,11 @@ function OtherIncomeNote({ data }: { data: TaxData }) {
   return (
     <div className="pb-1 text-xs opacity-70">
       <p>
-        Interest: bank entries {inr(i.raw.bank)}, AIS {inr(i.raw.ais)}.
+        Interest: bank entries {inr(i.raw.bank)}, AIS {inr(i.raw.ais)}
+        {i.expected >= 1 && <>, still to come on saved FDs {inr(i.expected)}</>}.
         Dividend: Dividend page {inr(d.raw.page)}, bank entries{" "}
         {inr(d.raw.bank)}, AIS {inr(d.raw.ais)}. The same money is counted once.
-        {data.otherTds > 0 && <> TDS on these: {inr(data.otherTds)}.</>}{" "}
+        {data.otherTds > 0 && <> TDS on these: {inr(data.otherTds)}{i.expectedTds >= 1 && ` (${inr(i.expectedTds)} of it still to be cut by banks)`}.</>}{" "}
         <Link href="/app/ais" className="underline">
           {data.ais ? "See AIS" : "Add your AIS"}
         </Link>
@@ -181,6 +182,15 @@ export default function MyTaxPage() {
         .
       </p>
       <ErrorNote error={error} />
+      {data.unsorted >= 1 && (
+        <p className="rounded-lg bg-amber-500/15 p-2 text-sm">
+          {inr(data.unsorted)} received in your accounts is not sorted yet, so
+          it is not in this tax.{" "}
+          <Link href="/app/income" className="underline">
+            Say what it is
+          </Link>
+        </p>
+      )}
       <p className="text-xs opacity-60">
         Salary source:{" "}
         {data.salarySource === "form16" ? (
@@ -267,10 +277,12 @@ export default function MyTaxPage() {
         </div>
         <p className="mt-2 text-xs opacity-60">
           Before setting off losses and before Chapter VI-A deductions. Rent,
-          freelance and business income come from Money entries in categories
-          named like &quot;Rent received&quot;, &quot;Freelance&quot; or
-          &quot;Business&quot;; interest with FD/RD in its description counts as
-          deposit interest.
+          freelance, business and other income come from bank entries as sorted
+          on{" "}
+          <Link href="/app/income" className="underline">
+            Income sorting
+          </Link>
+          ; interest with FD/RD in its description counts as deposit interest.
         </p>
       </Card>
 
@@ -302,6 +314,9 @@ export default function MyTaxPage() {
             value={data.interest}
           />
           <OtherIncomeNote data={data} />
+          {data.receipts.other > 0 && (
+            <Line label="Other taxable income" value={data.receipts.other} href="/app/income" />
+          )}
           <Line
             label="Shares STCG"
             value={i.stcgEquity ?? 0}

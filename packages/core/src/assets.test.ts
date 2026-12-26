@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetValue, nextPremiumDate, yearlyPremium } from "./assets";
+import { assetValue, fdInterest, nextPremiumDate, yearlyPremium } from "./assets";
 
 describe("assets", () => {
   it("uses the entered value first", () => {
@@ -25,5 +25,14 @@ describe("premiums", () => {
   it("works out a yearly amount", () => {
     expect(yearlyPremium(1000, "monthly")).toBe(12000);
     expect(yearlyPremium(1000, "half_yearly")).toBe(2000);
+  });
+});
+
+describe("fdInterest", () => {
+  const fd = { kind: "fd" as const, invested_paise: 10_000_000, current_value_paise: null, rate: 7, start_date: "2026-04-01", maturity_date: "2027-09-30" };
+  it("gives the interest of one year, and only up to maturity", () => {
+    expect(fdInterest(fd, "2026-04-01", "2027-03-31") / 100).toBeCloseTo(7164, -1);
+    expect(fdInterest(fd, "2028-04-01", "2029-03-31")).toBe(0);
+    expect(fdInterest({ ...fd, rate: null }, "2026-04-01", "2027-03-31")).toBe(0);
   });
 });

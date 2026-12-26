@@ -42,7 +42,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/import",
         title: "Bank import",
         what: "Reads your bank statement file and adds the entries for you, with categories guessed from the narration.",
-        steps: ["Download the statement as CSV (see Where to get your reports below).", "Choose the account, upload the file, check the categories and import. Entries already added are skipped."],
+        steps: ["Download the statement as CSV (see Where to get your reports below).", "Choose the account, upload the file, check the categories and import. Entries already added are skipped.", "A category you choose for a payer is remembered for their next entries."],
       },
       {
         id: "insights",
@@ -113,7 +113,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "FD, gold, property",
         what: "Investments outside demat: FD, RD, PPF, EPF, NPS, Sukanya, gold, silver, SGB, bonds and real estate. They add to your net worth, and maturities show on Home.",
         steps: [
-          "Add each one with the amount invested. For an FD also add the rate and dates; the interest is estimated for you.",
+          "Add each one with the amount invested. For an FD also add the bank, rate and dates: the year's interest, and the TDS the bank will cut, are then part of My tax and Tax plan.",
           "For gold and silver, enter grams and the price per gram. For SGBs and listed bonds, add the NSE symbol to get the price automatically.",
           "For PPF, EPF, NPS and property, tap Update value now and then. Put the home loan on the Loans page so net worth subtracts it.",
         ],
@@ -203,6 +203,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "Past losses",
         what: "Losses from earlier years (from that year's ITR) that you can set off against this year's gains.",
         steps: ["Enter the year, type of loss and the amount still left. The app applies the set-off rules and shows when each loss expires."],
+      },
+      {
+        id: "income",
+        href: "/app/income",
+        title: "Income sorting",
+        what: "Money that came into your bank accounts, grouped by payer and income tax head: salary, house property, business or profession, other sources, or not income.",
+        steps: ["Choose once what a payer's money is, such as Rent received or Freelance.", "Their other entries, and the ones you import later, are sorted the same way and counted in My tax by that head's rule."],
       },
       {
         id: "ais",

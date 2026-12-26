@@ -14,6 +14,8 @@ export interface AisItem {
   category: AisCategory;
   /** Tax deducted on this item, where detail rows show it. */
   tds: number;
+  /** TAN of the deductor, on TDS items. */
+  tan?: string;
 }
 
 export interface AisResult {
@@ -84,7 +86,8 @@ export function parseAisLines(lines: string[]): AisResult {
       const amount = amts.at(-1)!;
       const descEnd = rest.search(/\s[A-Z][A-Z0-9 .&,'-]{3,}\s*\(|\s\d/);
       const description = (descEnd > 0 ? rest.slice(0, descEnd) : rest).trim();
-      items.push({ code, description, source: sourceOf(rest, L[n - 1] ?? ""), amount, category: aisCategory(code, description), tds: 0 });
+      const tan = /\(([A-Z]{4}\d{5}[A-Z])\)/.exec(rest)?.[1];
+      items.push({ code, description, source: sourceOf(rest, L[n - 1] ?? ""), amount, category: aisCategory(code, description), tds: 0, ...(tan ? { tan } : {}) });
       continue;
     }
     // TDS detail rows (amount paid, TDS deducted, TDS deposited), quarter first or date first:

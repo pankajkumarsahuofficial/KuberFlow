@@ -9,6 +9,7 @@ import {
   markBankDuplicates,
   parseBankPdfLines,
   parseBankTable,
+  payerOf,
   type BankRow,
 } from "@kuberflow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { pdfLines } from "@/lib/pdf";
 import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
 import { OwnerConflict } from "@/components/clear-data";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { incomeChoices, learnedCategories, realCategories } from "@/lib/income-sorting";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import {
   db,
@@ -182,11 +184,14 @@ export default function ImportPage() {
       setConflict(true);
       return;
     }
+    // What the person chose for this payer before wins over the guess from the words.
+    const learned = await learnedCategories();
     const byName = new Map(cats.map((c) => [`${c.kind}|${c.name}`, c.id]));
     setRows(
       markBankDuplicates(found, saved).map((r) => ({
         ...r,
         categoryId:
+          learned.get(`${r.kind}|${payerOf(r.description)}`) ??
           byName.get(`${r.kind}|${guessCategory(r.description, r.kind)}`) ?? "",
         include: !r.duplicate,
       })),
@@ -217,6 +222,7 @@ export default function ImportPage() {
         setRows([]);
         return;
       }
+      const real = await realCategories(chosen.map((r) => r.categoryId).filter(Boolean));
       const imp = await db()
         .from("imports")
         .insert({
@@ -240,7 +246,7 @@ export default function ImportPage() {
               amount_paise: r.amountPaise,
               txn_date: r.date,
               note: r.description.slice(0, 200),
-              category_id: r.categoryId || null,
+              category_id: real.get(r.categoryId) ?? null,
               import_id: imp.data.id,
             })),
           );
@@ -250,7 +256,9 @@ export default function ImportPage() {
         ids: accountNo ? [accountNo] : [],
         name: holder,
       });
-      setDone(`${chosen.length} entries imported.`);
+      setDone(
+        `${chosen.length} entries imported.${chosen.some((r) => r.kind === "income" && !r.categoryId) ? " Some money received has no category yet: open Income sorting to add it to your tax." : ""}`,
+      );
       setRows([]);
     } catch (e) {
       setError((e as Error).message);
@@ -261,6 +269,14 @@ export default function ImportPage() {
 
   const update = (i: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  /** A category chosen for one entry is used for the payer's other entries in this statement too. */
+  function chooseCategory(i: number, categoryId: string) {
+    const payer = payerOf(rows[i]!.description);
+    setRows((rs) =>
+      rs.map((r, j) => (j === i || (payer && r.kind === rs[i]!.kind && payerOf(r.description) === payer) ? { ...r, categoryId } : r)),
+    );
+  }
+  const incomeCats = incomeChoices(cats);
   const count = rows.filter((r) => r.include).length;
 
   return (
@@ -374,12 +390,13 @@ export default function ImportPage() {
                 <select
                   className={`${inputCls} w-36`}
                   value={r.categoryId}
-                  onChange={(e) => update(i, { categoryId: e.target.value })}
+                  onChange={(e) => chooseCategory(i, e.target.value)}
                 >
                   <option value="">Uncategorised</option>
-                  {cats
-                    .filter((c) => c.kind === r.kind)
-                    .map((c) => (
+                  {(r.kind === "income"
+                    ? incomeCats
+                    : cats.filter((c) => c.kind === r.kind)
+                  ).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>

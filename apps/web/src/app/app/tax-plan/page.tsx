@@ -260,14 +260,14 @@ export default function TaxPlanPage() {
             auto={auto.otherIncome ?? 0}
             typed={plan.otherIncome}
             onSave={(v) => save("otherIncome", v)}
-            hint="Found in KuberFloww so far. Add what is still to come, such as FD interest."
+            hint="Found in bank entries, dividends and the AIS, plus the full-year interest of the FDs you saved. A figure typed here replaces all of it."
           />
           <Figure
             label="TDS for the full year (₹)"
             auto={base.tds}
             typed={plan.tds}
             onSave={(v) => save("tds", v)}
-            hint="Found so far in payslips, Form 16 and dividends. Add bank TDS."
+            hint="Found so far in payslips, Form 16, dividends and the AIS, plus what banks will cut on saved FDs."
           />
           <Figure
             label="Employer's NPS contribution in salary (₹)"

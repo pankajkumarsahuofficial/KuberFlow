@@ -25,7 +25,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Expenses", url: "/app/money", icons: shortcutIcon },
       { name: "Portfolio", url: "/app/portfolio", icons: shortcutIcon },
       { name: "My tax", url: "/app/tax", icons: shortcutIcon },
-      { name: "Sync everything", short_name: "Sync", url: "/app/sync", icons: shortcutIcon },
+      { name: "Data", short_name: "Data", url: "/app/sync", icons: shortcutIcon },
     ],
     share_target: {
       action: "/share-target",
