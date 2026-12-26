@@ -10,6 +10,7 @@ export * from "./gains/lot-check";
 export * from "./broker/tradebook";
 export * from "./tax/harvest";
 export * from "./tax/plan";
+export * from "./tax/next-year";
 export * from "./tax/itr";
 export * from "./gains/charges";
 export * from "./reminders";
@@ -51,3 +52,6 @@ export { ITR_DUE_DATES_2026, LAST_BELATED_2026, LAST_REVISED_2026, type ItrFigur
 export * from "./tax-records";
 export * from "./owner";
 export * from "./portal";
+export * from "./checks/form26as";
+export * from "./checks/gains-report";
+export * from "./checks/double-check";

@@ -1,10 +1,12 @@
 "use client";
 
-import { advanceTax, applyPlan, compareRegimes, formatINR, RULES, taxPlan, toPaise, type PlanKey, type TaxResult } from "@kuberflow/core";
+import { advanceTax, applyPlan, compareRegimes, formatINR, nextYear, RULES, taxPlan, toPaise, type PlanKey, type TaxResult } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LegalWays, NextYear, WhatIf } from "@/components/next-year-plan";
+import { Figure } from "@/components/plan-figure";
 import HarvestPanel, { useHarvest, usePrices } from "@/components/harvest-panel";
-import { Bar, Card, ErrorNote, ghostBtnCls, inputCls } from "@/components/ui";
+import { Bar, Card, ErrorNote, ghostBtnCls } from "@/components/ui";
 import { db, fyOf, today } from "@/lib/db";
 import { loadPlanBase, savePlan, type PlanBase } from "@/lib/tax-data";
 
@@ -12,38 +14,6 @@ const inr = (n: number) => formatINR(toPaise(Math.round(n)));
 const nice = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 const LIMIT = RULES.new.rebateIncomeLimit;
-
-/** A plan figure: the automatic value until the user types one. Saved on leaving the box. */
-function Figure({ label, hint, auto, typed, onSave }: { label: string; hint: React.ReactNode; auto: number; typed: number | undefined; onSave: (v: number | null) => Promise<void> }) {
-  const [text, setText] = useState<string | null>(null);
-  const shown = text ?? String(Math.round(typed ?? auto));
-  async function commit() {
-    if (text === null) return;
-    const v = text === "" ? null : Number(text);
-    if (v !== (typed ?? null) && !(typed === undefined && v === Math.round(auto))) await onSave(v);
-    setText(null);
-  }
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <label className="flex flex-col gap-1">
-        <span className="opacity-80">{label}</span>
-        <input inputMode="numeric" className={inputCls} value={shown} onChange={(e) => setText(e.target.value.replace(/\D/g, ""))} onBlur={() => void commit()} />
-      </label>
-      <span className="text-xs opacity-70">
-        {typed !== undefined ? (
-          <>
-            Your figure.{" "}
-            <button className="underline" onClick={() => void onSave(null)}>
-              Use automatic ({inr(auto)})
-            </button>
-          </>
-        ) : (
-          hint
-        )}
-      </span>
-    </div>
-  );
-}
 
 function Computation({ rows }: { rows: [string, number, number, ("total" | "minus")?][] }) {
   return (
@@ -117,6 +87,7 @@ export default function TaxPlanPage() {
   const c = compareRegimes(input);
   const best = c[c.better];
   const p = taxPlan(input);
+  const next = nextYear(input, { salary: plan.nextSalary, otherIncome: plan.nextOtherIncome, arrears: plan.nextArrears });
   const tds = plan.tds ?? base.tds;
   const adv = advanceTax(Number(fy.slice(0, 4)), best.totalTax - tds, payments, today());
   const due = best.totalTax - tds - adv.totalPaid;
@@ -173,7 +144,7 @@ export default function TaxPlanPage() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold">Tax plan (FY {fy})</h1>
-        <p className="text-sm opacity-70">This year&apos;s tax calculation, what to do before 31 March, and tax loss harvesting.</p>
+        <p className="text-sm opacity-70">This year&apos;s tax calculation, what to do before 31 March, tax loss harvesting, and a plan for next year.</p>
       </div>
       <ErrorNote error={error ?? priceError} />
       {noSalary && (
@@ -311,6 +282,9 @@ export default function TaxPlanPage() {
       ) : (
         !priceError && <p className="text-sm opacity-60">Loading today&apos;s prices...</p>
       )}
+      <WhatIf input={input} next={next.input} fy={fy} />
+      <NextYear input={input} plan={plan} next={next} fy={fy} onSave={save} />
+      <LegalWays input={input} next={next} fy={fy} />
       <p className="text-xs opacity-60">An estimate for a resident below 60, not tax advice. Please confirm with a CA before you file.</p>
     </div>
   );

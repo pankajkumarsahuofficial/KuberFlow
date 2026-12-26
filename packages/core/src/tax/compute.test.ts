@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { compareRegimes, computeTax } from "./compute";
 
+describe("surcharge marginal relief", () => {
+  it("just above 50 lakh, the extra tax is the income above 50 lakh", () => {
+    const at = computeTax({ salary: 5_075_000 }, "new");
+    const above = computeTax({ salary: 5_085_000 }, "new");
+    expect(at.surcharge).toBe(0);
+    expect(above.totalTax - at.totalTax).toBe(10_400); // 10,000 and 4% cess
+  });
+
+  it("does not change the tax well above the threshold", () => {
+    // 59.25L taxable: 3,00,000 + 30% of 35.25L = 13,57,500, 10% surcharge, 4% cess
+    expect(computeTax({ salary: 6_000_000 }, "new").totalTax).toBe(1_552_980);
+  });
+
+  it("works between two bands and with gains only", () => {
+    const gain = (n: number) => computeTax({ salary: 0, stcgEquity: n }, "new").totalTax;
+    expect(gain(10_010_000) - gain(10_000_000)).toBe(10_400);
+  });
+});
+
 describe("new regime, tax year 2026-27", () => {
   it("salary 12.75L pays zero tax (75k std deduction + 87A rebate)", () => {
     expect(computeTax({ salary: 1_275_000 }, "new").totalTax).toBe(0);
