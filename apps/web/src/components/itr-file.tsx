@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { today } from "@/lib/db";
-import { itrDetails, loadItrExtras, proofs80C, readReturnFile, toItrInput, type ItrExtras, type Typed } from "@/lib/itr-data";
+import { itrDetails, loadItrExtras, proofs80C, recordedReturns, readReturnFile, toItrInput, type ItrExtras, type Typed } from "@/lib/itr-data";
 import type { TaxData } from "@/lib/tax-data";
 
 /** Typed details stay on this device, per account. Bank accounts are never saved. */
@@ -78,6 +78,8 @@ export function ItrFile(p: ItrFileProps) {
   const [regime, setRegime] = useState(p.regime);
   const [schemas, setSchemas] = useState<Partial<Record<ItrFormName, Record<string, unknown>>>>({});
   const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(true);
+  const [lowerOk, setLowerOk] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,6 +90,11 @@ export function ItrFile(p: ItrFileProps) {
         const saved = localStorage.getItem(keyFor(x.uid));
         setTyped(saved ? (JSON.parse(saved) as Typed) : {});
         setExtras(x);
+        return recordedReturns(p.fy, x.profile).then((r) => {
+          if (!live) return;
+          setExtras((now) => ({ ...(now ?? x), returns: [...(now?.returns ?? []), ...r.returns], unread: r.unread }));
+          setReading(false);
+        });
       })
       .catch((e) => live && setError((e as Error).message));
     return () => {
@@ -125,9 +132,11 @@ export function ItrFile(p: ItrFileProps) {
   }, [extras, details, schema, form, regime, banks, p]);
 
   if (error && !extras) return <ErrorNote error={error} />;
-  if (!extras || !details) return <p className="text-sm opacity-60">Reading your earlier returns...</p>;
+  if (!extras || !details) return <p className="text-sm opacity-60">Loading...</p>;
 
   const { get } = details;
+  // Income below what the first return declared is nearly always data the app does not have yet.
+  const lower = details.income.filter((r) => (r.filed ?? 0) > r.used + 1);
   const save = (more: Typed) => {
     const next = Object.fromEntries(Object.entries({ ...typed, ...more }).filter(([, v]) => v !== ""));
     setTyped(next);
@@ -212,8 +221,15 @@ export function ItrFile(p: ItrFileProps) {
   const setBank = (i: number, b: Partial<ItrBank>) => setEditedBanks(banks.map((x, n) => (n === i ? { ...x, ...b } : x)));
   const refundAt = Math.max(0, banks.findIndex((b) => b.refund));
 
+  if (reading)
+    return (
+      <Card title="Your return (AY 2026-27)">
+        <p className="text-sm opacity-70">Reading your earlier returns from Tax records. This can take half a minute.</p>
+      </Card>
+    );
+
   return (
-    <Card title="Your return, ready to file (AY 2026-27)">
+    <Card title="Your return (AY 2026-27)">
       <p className="rounded-lg bg-sky-500/10 p-3 text-sm">
         {details.original ? (
           <>
@@ -257,6 +273,53 @@ export function ItrFile(p: ItrFileProps) {
           </select>
         </Field>
       </div>
+
+      <p className="mt-4 text-sm font-medium">Income in this file</p>
+      <div className="mt-1 overflow-x-auto">
+        <table className="w-full text-xs sm:text-sm">
+          <thead className="text-left text-xs opacity-60">
+            <tr>
+              <th className="py-1 font-normal">Kind</th>
+              <th className="px-1 text-right font-normal">In the app</th>
+              {details.original && <th className="px-1 text-right font-normal">First return</th>}
+              <th className="text-right font-normal">In this file ₹</th>
+            </tr>
+          </thead>
+          <tbody>
+            {details.income.map((r) => (
+              <tr key={r.key} className="border-t border-black/5 dark:border-white/10">
+                <td className="py-1">{r.label}</td>
+                <td className="px-1 text-right tabular-nums">{inr(r.app)}</td>
+                {details.original && <td className="px-1 text-right tabular-nums">{r.filed === undefined ? "" : inr(r.filed)}</td>}
+                <td className="py-1 text-right">
+                  <input
+                    aria-label={`${r.label} in this file`}
+                    inputMode="numeric"
+                    className={`${inputCls} !w-20 !px-1 !py-1 text-right tabular-nums sm:!w-32`}
+                    value={get(r.key) || String(Math.round(r.used))}
+                    onChange={(e) => set(r.key)(digits(e.target.value))}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {lower.length > 0 && (
+        <div className="mt-2 rounded-lg bg-amber-500/15 p-3 text-sm">
+          <p>
+            <strong>Lower than your first return:</strong> {lower.map((r) => `${r.label.toLowerCase()} by ${inr(r.filed! - r.used)}`).join(", ")}. If that
+            income was real, leaving it out is under-reporting.
+          </p>
+          <button className={`${ghostBtnCls} mt-2`} onClick={() => save(Object.fromEntries(lower.map((r) => [r.key, String(r.filed)])))}>
+            Use the first return&apos;s figures
+          </button>
+          <label className="mt-2 flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} />
+            I checked these with my papers or CA, and the lower figures are right
+          </label>
+        </div>
+      )}
 
       {f && result.stop.length === 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -306,7 +369,7 @@ export function ItrFile(p: ItrFileProps) {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button className={btnCls} disabled={!result || result.stop.length > 0 || result.wrong.length > 0} onClick={download}>
+        <button className={btnCls} disabled={!result || result.stop.length > 0 || result.wrong.length > 0 || (lower.length > 0 && !lowerOk)} onClick={download}>
           Download {form} file
         </button>
         <label className={`${ghostBtnCls} cursor-pointer focus-within:ring-2`}>
@@ -390,7 +453,7 @@ export function ItrFile(p: ItrFileProps) {
           Add a bank account
         </button>
 
-        {p.data.input.salary > 0 && (
+        {details.income[0]!.used > 0 && (
           <>
             <p className={section}>Employer</p>
             <div className={grid}>

@@ -7,6 +7,8 @@ export interface Trade {
   side: "BUY" | "SELL";
   qty: number;
   price: number;
+  /** Fund units ordered from the fund house: there is no intraday trading in them. */
+  fund?: boolean;
 }
 
 export type GainBucket = "INTRADAY" | "STCG" | "LTCG";
@@ -53,6 +55,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * Rule: for each symbol and day, buys and sells on the same day are first paired
  * as intraday (speculative). What is left goes through FIFO for delivery trades,
  * as Indian demat holdings are matched first-in-first-out.
+ * Fund units skip the first step: a redemption and an instalment on one day are two separate orders.
  */
 export function computeGains(trades: Trade[]): GainsReport {
   const realised: RealisedGain[] = [];
@@ -79,7 +82,7 @@ export function computeGains(trades: Trade[]): GainsReport {
     const avgBuy = buyQty ? buys.reduce((s, t) => s + t.qty * t.price, 0) / buyQty : 0;
     const avgSell = sellQty ? sells.reduce((s, t) => s + t.qty * t.price, 0) / sellQty : 0;
 
-    const intradayQty = Math.min(buyQty, sellQty);
+    const intradayQty = first.fund ? 0 : Math.min(buyQty, sellQty);
     if (intradayQty > 0) {
       realised.push({
         symbol,
@@ -95,6 +98,10 @@ export function computeGains(trades: Trade[]): GainsReport {
 
     const openLots = lots.get(symbol) ?? [];
     lots.set(symbol, openLots);
+
+    const netBuy = buyQty - intradayQty;
+    // Units bought the same day are the last to go.
+    if (first.fund && netBuy > 0) openLots.push({ symbol, buyDate: date, qty: netBuy, price: avgBuy });
 
     // Delivery sells first use older lots (FIFO); same-day net buys are added after.
     let toSell = sellQty - intradayQty;
@@ -120,8 +127,7 @@ export function computeGains(trades: Trade[]): GainsReport {
       unmatchedSells.push({ symbol, date, side: "SELL", qty: toSell, price: avgSell });
     }
 
-    const netBuy = buyQty - intradayQty;
-    if (netBuy > 0) openLots.push({ symbol, buyDate: date, qty: netBuy, price: avgBuy });
+    if (!first.fund && netBuy > 0) openLots.push({ symbol, buyDate: date, qty: netBuy, price: avgBuy });
   }
 
   const totals: Record<GainBucket, number> = { INTRADAY: 0, STCG: 0, LTCG: 0 };

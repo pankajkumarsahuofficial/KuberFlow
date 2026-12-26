@@ -33,5 +33,7 @@ describe("schedule112A", () => {
     );
     expect(rows).toEqual([{ isin: "INE009A01021", name: "INFY", qty: 20, salePrice: 1500, saleValue: 30_000, cost: 22_000, grandfathered: true, expenses: 0, gain: 8_000 }]);
     expect(schedule112ACsv(rows).split("\n")[1]).toBe("On or before 31st January 2018,INE009A01021,INFY,20,1500,30000,22000,,0,8000");
+    const newer = { ...rows[0]!, grandfathered: false, isin: "" };
+    expect(schedule112ACsv([newer, newer]).trim().split("\n").slice(1)).toEqual(["After 31st January 2018,INNOTREQUIRD,CONSOLIDATED,,,60000,44000,,0,16000"]);
   });
 });

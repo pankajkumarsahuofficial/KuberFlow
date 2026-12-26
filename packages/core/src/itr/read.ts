@@ -11,6 +11,18 @@ export interface FiledReturn {
   person: Partial<Omit<ItrPerson, "pan" | "aadhaar">>;
   employer?: Partial<ItrEmployer>;
   banks: ItrBank[];
+  /** Yearly income that return declared, where the file shows it. */
+  income?: FiledIncome;
+}
+export interface FiledIncome {
+  totalIncome?: number;
+  salary?: number;
+  savings?: number;
+  deposit?: number;
+  dividends?: number;
+  /** Taxable income that is neither savings nor deposit interest nor dividend. */
+  other?: number;
+  dividendQuarters?: number[];
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -90,6 +102,26 @@ export function readItrJson(json: unknown): FiledReturn | null {
     });
   }
   const status = find(json, "FilingStatus");
+  // ITR-1 and ITR-4 list other sources by a short code; ITR-2 and ITR-3 have a field for each.
+  const amount = (...names: string[]) => {
+    const t = text(json, ...names);
+    return t === "" || !Number.isFinite(Number(t)) ? undefined : Number(t);
+  };
+  const sources = find(json, "OthersIncDtlsOthSrc");
+  const coded = (codes: RegExp) =>
+    (Array.isArray(sources) ? sources : [])
+      .filter((r) => codes.test(text(r, "OthSrcNatureDesc")))
+      .reduce((n, r) => n + (Number(text(r, "OthSrcOthAmount")) || 0), 0);
+  const refund = amount("IntrstFrmIncmTaxRefund");
+  const term = amount("IntrstFrmTermDeposit");
+  const income: FiledIncome = Array.isArray(sources)
+    ? { savings: coded(/^SAV$/), deposit: coded(/^(IFD|TAX)$/), dividends: coded(/^DIV$/), other: coded(/^(?!SAV$|IFD$|TAX$|DIV$)/) }
+    : {
+        savings: amount("IntrstFrmSavingBank"),
+        deposit: term === undefined && refund === undefined ? undefined : (term ?? 0) + (refund ?? 0),
+        dividends: amount("DividendGross"),
+        other: amount("AnyOtherIncome"),
+      };
   const dob = text(info, "DOB");
   const employer = known({
     name: text(first, "NameOfEmployer") || text(deductor, "EmployerOrDeductorOrCollecterName"),
@@ -123,7 +155,36 @@ export function readItrJson(json: unknown): FiledReturn | null {
     }),
     ...(Object.keys(employer).length ? { employer } : {}),
     banks,
+    income: defined({ ...income, salary: amount("TotalGrossSalary", "GrossSalary"), totalIncome: amount("TotalIncome") }),
   };
+}
+
+/** Drops what a file does not say; a zero stays, because the return did say it. */
+const defined = (o: FiledIncome): FiledIncome => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+/** Income by head from the PDF of an ITR-1, and the total income from any acknowledgement. */
+function incomeInPdf(lines: string[]): FiledIncome {
+  const rupees = (s?: string) => (s === undefined ? undefined : Number(s.replace(/,/g, "")));
+  const match = (re: RegExp, from = lines) => rupees(from.map((l) => l.match(re)?.[1]).find((m) => m !== undefined));
+  const out: FiledIncome = {
+    totalIncome: match(/^Total Income\s+1A\s+([\d,]+)$/),
+    salary: match(/^B1\s+i\s+Gross Salary.*\s([\d,]+)$/),
+  };
+  const start = lines.findIndex((l) => /^B3\s+Income from Other Sources/i.test(l));
+  const all = match(/^B3\s+Income from Other Sources.*\s([\d,]+)$/i);
+  if (start < 0 || all === undefined) return defined(out);
+  const end = lines.findIndex((l, i) => i > start && /^Gross Total Income/i.test(l));
+  const part = lines.slice(start + 1, end < 0 ? start + 40 : end);
+  const deposit = part.findIndex((l) => /Interest from Deposit/i.test(l));
+  // A long name wraps around the row that holds the amount.
+  const depositAmount = deposit < 0 ? 0 : (match(/\s{2,}([\d,]+)$/, part.slice(deposit, deposit + 2)) ?? 0);
+  out.savings = match(/Interest from Saving.*\s{2,}([\d,]+)$/i, part) ?? 0;
+  out.deposit = depositAmount;
+  out.dividends = match(/^(?:\d+\s+)?Dividend\s{2,}([\d,]+)$/i, part) ?? 0;
+  out.other = Math.max(0, all - out.savings - out.deposit - out.dividends);
+  const quarters = part.flatMap((l) => l.match(/^\((?:i|ii|iii|iv|v)\)\s+(?:Up to|From) .*\s{2,}([\d,]+)$/)?.[1] ?? []).map((q) => rupees(q)!);
+  if (quarters.length === 5) out.dividendQuarters = quarters;
+  return defined(out);
 }
 
 /** Reads the text of a filed return's PDF or of its acknowledgement (ITR-V), as the portal prints them. */
@@ -194,11 +255,12 @@ export function readItrPdf(lines: string[]): FiledReturn | null {
     person,
     ...(Object.keys(employer).length ? { employer } : {}),
     banks,
+    income: incomeInPdf(lines),
   };
 }
 
 /** Joins what several files say, the newest year first. An address or a bank list is taken whole from one file. */
-export function mergeReturns(files: FiledReturn[]): Omit<FiledReturn, "fy" | "ack" | "filedOn"> {
+export function mergeReturns(files: FiledReturn[]): Omit<FiledReturn, "fy" | "ack" | "filedOn" | "income"> {
   const newest = [...files].sort((a, b) => (b.fy ?? "").localeCompare(a.fy ?? ""));
   // Names split differently in different files, so the parts of one name are not mixed either.
   const NAME = ["firstName", "middleName", "lastName"];
