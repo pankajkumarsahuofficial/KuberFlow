@@ -1,572 +1,433 @@
-import { buildItr2_2026, type Itr2Input } from "./itr2-2026";
+import {
+  challanTable,
+  creationInfo,
+  dateRange,
+  deductionProofs,
+  filedUnder,
+  formInfo,
+  interestAndFees,
+  otherTds2,
+  personalInfo,
+  pran,
+  review,
+  salaryTds,
+  taxesPaid,
+  verification,
+} from "./blocks";
+import { itrFigures, type ItrFigures } from "./figures";
+import { pos, sum, type ItrInput, type ItrOutput } from "./input";
+import { bankBlock, capGain, incomeSchedules, scheduleSI, viaRows } from "./itr2-2026";
+import { businessNotes, form10IEA, presumptiveBlocks, presumptiveLimits, split44AD } from "./itr14-2026";
 import { ZERO_BP, ZERO_BS, ZERO_PL } from "./itr3-zero";
 
-/** Business income for ITR-3: F&O (non-speculative) and intraday (speculative), no books of account. */
-export interface ItrBusiness {
-  /** F&O turnover (sum of absolute profit and loss per trade, plus option premium on sale). */
-  fnoTurnover: number;
-  /** F&O profit or loss after charges. */
-  fnoNet: number;
-  /** Charges deducted (brokerage, exchange fees, GST, stamp duty; not STT for F&O if not claimed). */
-  fnoCharges: number;
-  intradayTurnover: number;
-  /** Intraday profit or loss after charges. */
-  intradayNet: number;
-  /** Presumptive business / professional income (44AD / 44ADA), already worked out. */
-  presumptive: number;
-  /** Earlier years' losses still usable. */
-  bfNonSpec: number;
-  bfSpec: number;
-}
-
-export interface Itr3Input extends Itr2Input {
-  business: ItrBusiness;
-}
-
-export const ITR3_DUE_DATE_2026 = "2026-08-31";
-
-const int = (n: number) => Math.round(Number.isFinite(n) ? n : 0);
-const pos = (n: number) => Math.max(0, int(n));
+type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 
-type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
 /**
- * Builds the ITR-3 JSON (AY 2026-27, official schema) for an individual with F&O / intraday trading and no books of account.
- * Salary, house property, capital gains, other sources, deductions, TDS and challans come from the ITR-2 builder;
- * business income, the set-off of losses (CYLA, BFLA, CFL) and Part B are worked out here.
+ * ITR-3 for AY 2026-27 (official schema) for an individual with F&O or intraday trading, or presumptive business
+ * income next to capital gains. Trading goes through the Trading account (rows 12a to 12d) and the profit and loss
+ * account, presumptive income through rows 61 and 62.
  */
-export function buildItr3_2026(x: Itr3Input): {
-  json: unknown;
-  warnings: string[];
-} {
-  const base = buildItr2_2026({ ...x, dueDate: ITR3_DUE_DATE_2026 });
-  const j2 = (base.json as { ITR: { ITR2: Obj } }).ITR.ITR2;
-  const f = base.figures;
-  const b = x.business;
-  const warnings = base.warnings.filter((w) => !/Small differences/.test(w));
-  const old = x.regime === "old";
+export function buildItr3_2026(x: ItrInput): ItrOutput {
+  const f = itrFigures(x, "ITR-3");
+  const notes = review(x, f, "ITR-3");
+  const b = f.business;
+  const { ad, ada, a, p } = presumptiveBlocks(x);
+  const t = x.trading;
+  const fnoTurnover = pos(t?.fnoTurnover ?? 0);
+  const intradayTurnover = pos(t?.intradayTurnover ?? 0);
+  const charges = pos(t?.fnoCharges ?? 0);
+  const hasFno = fnoTurnover > 0 || b.fno !== 0;
+  const hasIntraday = intradayTurnover > 0 || b.intraday !== 0;
+  notes.stop.push(...presumptiveLimits(x));
+  businessNotes(x, f, notes);
+  const turnover = fnoTurnover + intradayTurnover;
+  if (turnover > 100_000_000)
+    notes.stop.push("Trading turnover is above ₹10 crore, so a tax audit (section 44AB) is needed. Please go to a CA.");
+  else if (hasFno || hasIntraday)
+    notes.warnings.push(
+      "Check with a CA whether you must keep books of account (section 44AA) for your trading. Keep the broker's P&L and contract notes as proof.",
+    );
+  if (b.total > 250_000 && !x.financials && !ad.length && !ada.length)
+    notes.missing.push("Balance sheet (Part A-BS), because business income is above ₹2.5 lakh. Fill it in the Offline Utility");
+  if (!hasFno && !hasIntraday && !ad.length && !ada.length)
+    notes.warnings.push("There is no business income in this data. ITR-2 is the usual form then.");
 
-  // ---------- Business head: intra-head set-off (sec 70) ----------
-  const fnoNet = int(b.fnoNet);
-  const specNet = int(b.intradayNet);
-  let nonSpec = fnoNet + int(b.presumptive);
-  let spec = specNet;
-  let intra = 0;
-  if (nonSpec < 0 && spec > 0) {
-    intra = Math.min(-nonSpec, spec);
-    nonSpec += intra;
-    spec -= intra;
-  }
-  const specLossCf = spec < 0 ? -spec : 0;
-  let specInc = Math.max(0, spec);
-  let busInc = Math.max(0, nonSpec);
-  const busLoss0 = nonSpec < 0 ? -nonSpec : 0;
-
-  // ---------- Current year loss set-off (sec 71): any head except salary ----------
-  let busLoss = busLoss0;
-  const take = (avail: number) => {
-    const u = Math.min(busLoss, pos(avail));
-    busLoss -= u;
-    return u;
+  // ---------- Trading account and P&L ----------
+  const fnoGross = b.fno + charges;
+  const trading = {
+    OperatingRevenueTotal: 0,
+    SalesGrossReceiptsTotal: 0,
+    TotRevenueFrmOperations: 0,
+    TardingAccTotCred: 0,
+    DirectExpenses: 0,
+    GrossProfitFrmBusProf: 0,
+    TurnoverIntradayTrd: intradayTurnover,
+    IncomeIntradayTrd: b.intraday,
+    TurnoverFutureTrd: fnoTurnover,
+    IncomeFutureTrd: fnoGross,
   };
-  const uOs = take(f.osHead);
-  const uHp = take(f.hp);
-  const uApp = take(f.appCur);
-  const uSt = take(f.stCur);
-  const uLt = take(f.ltCur);
-  const busLossCf = busLoss;
-  const cylUsed = uOs + uHp + uApp + uSt + uLt;
-  const os1 = f.osHead - uOs;
-  const hp1 = f.hp - uHp;
-  const app1 = f.appCur - uApp;
-  const st1 = f.stCur - uSt;
-  const lt1 = f.ltCur - uLt;
-
-  // ---------- Brought-forward losses (sec 72, 73, 74) ----------
-  const bfSpecOnSpec = Math.min(pos(b.bfSpec), specInc);
-  specInc -= bfSpecOnSpec;
-  const bfNsOnBus = Math.min(pos(b.bfNonSpec), busInc);
-  const bfNsOnSpec = Math.min(pos(b.bfNonSpec) - bfNsOnBus, specInc);
-  const busFinal = busInc - bfNsOnBus;
-  const specFinal = specInc - bfNsOnSpec;
-  const stcl = pos(x.broughtForward.stcl);
-  const ltcl = pos(x.broughtForward.ltcl);
-  const bfStOnSt = Math.min(stcl, st1);
-  const bfStOnLt = Math.min(stcl - bfStOnSt, lt1);
-  const bfLtOnLt = Math.min(ltcl, lt1 - bfStOnLt);
-  const stFinal = st1 - bfStOnSt;
-  const ltFinal = lt1 - bfStOnLt - bfLtOnLt;
-  const bfUsed =
-    bfSpecOnSpec + bfNsOnBus + bfNsOnSpec + bfStOnSt + bfStOnLt + bfLtOnLt;
-  busInc = Math.max(0, nonSpec); // before brought-forward, for Part B-TI
-  specInc = Math.max(0, spec);
-
-  // ---------- Part B-TI ----------
-  const cgTotal = f.stCur + f.appCur + f.ltCur;
-  const totalTI = f.salaryHead + f.hp + busInc + specInc + cgTotal + f.osHead;
-  const balance = totalTI - cylUsed;
-  const gti = balance - bfUsed;
-  const special = stFinal + ltFinal;
-  const viaWanted = int(
-    j2.ScheduleVIA?.DeductUndChapVIA?.TotalChapVIADeductions ?? 0,
-  );
-  const via = Math.min(viaWanted, Math.max(0, gti - special));
-  const totalIncome = gti - via;
-  const aggregate = totalIncome - special;
-
-  // ---------- Tax (from the app's tax engine, which includes business income) ----------
-  const t2 = j2.PartB_TTI;
-  const c2 = t2.ComputationOfTaxLiability;
-  const late = x.filingDate > ITR3_DUE_DATE_2026;
-  const fee234F = late
-    ? totalIncome > 500_000
-      ? 5_000
-      : totalIncome > 250_000
-        ? 1_000
-        : 0
-    : 0;
-  const i234A = int(c2.IntrstPay.IntrstPayUs234A);
-  const i234B = int(c2.IntrstPay.IntrstPayUs234B);
-  const liability = int(c2.NetTaxLiability);
-  const aggLiability = liability + i234A + i234B + fee234F;
-  const paid = int(t2.TaxPaid.TaxesPaid.TotalTaxesPaid);
-  const refund = Math.max(0, paid - aggLiability);
-  const balTax = Math.max(0, aggLiability - paid);
-
-  // ---------- P&L ----------
-  // The "no books of account" block only takes a profit, so an F&O loss goes through the regular P&L.
+  const books = b.fno + b.intraday;
   const pl = clone(ZERO_PL) as Obj;
-  if (fnoNet >= 0) {
-    pl.NoBooksOfAccPL = {
-      ...pl.NoBooksOfAccPL,
-      GrossReceipt: pos(b.fnoTurnover),
-      GrsRcptAccPayeeOrBankMode: pos(b.fnoTurnover),
-      GrsRcptOtherMode: 0,
-      GrossProfit: fnoNet + pos(b.fnoCharges),
-      Expenses: pos(b.fnoCharges),
-      NetProfit: fnoNet,
-      TotBusinessProfession: fnoNet,
+  pl.CreditsToPL = { ...pl.CreditsToPL, GrossProfitTrnsfFrmTrdAcc: b.intraday + fnoGross, TotCreditsToPL: b.intraday + fnoGross };
+  Object.assign(pl.DebitsToPL, { OtherExpenses: charges, PBIDTA: books, PBT: books });
+  if (charges > 0) pl.DebitsToPL.OtherExpensesDtls = [{ ExpenseNature: "Brokerage and exchange charges", Amount: charges }];
+  Object.assign(pl.TaxProvAppr, { ProfitAfterTax: books, AmtAvlAppr: books, ProprietorAccBalTrf: books });
+  if (ad.length) {
+    const s = split44AD(a);
+    pl.NatOfBus44AD = ad.map((r) => ({ NameOfBusiness: r.name.slice(0, 75), CodeAD: r.code }));
+    pl.PersumptiveInc44AD = {
+      GrsTrnOverOrReceipt: a.bank + a.cash,
+      GrsTrnOverBank: a.bank,
+      GrsTotalTrnOverInCash: a.cash,
+      GrsTrnOverAnyOthMode: 0,
+      TotPersumptiveInc44AD: a.income,
+      PersumptiveInc44AD6Per: s.six,
+      PersumptiveInc44AD8Per: s.eight,
     };
-  } else {
-    const gp = fnoNet + pos(b.fnoCharges);
-    pl.CreditsToPL = {
-      GrossProfitTrnsfFrmTrdAcc: gp,
-      ...pl.CreditsToPL,
-      TotCreditsToPL: gp,
-    };
-    Object.assign(pl.DebitsToPL, {
-      OtherExpenses: pos(b.fnoCharges),
-      PBIDTA: fnoNet,
-      PBT: fnoNet,
-    });
-    Object.assign(pl.TaxProvAppr, {
-      ProfitAfterTax: fnoNet,
-      AmtAvlAppr: fnoNet,
-      ProprietorAccBalTrf: fnoNet,
-    });
   }
-  pl.TurnverFrmSpecActivity = pos(b.intradayTurnover);
-  pl.NetIncomeFrmSpecActivity = specNet;
+  if (ada.length) {
+    pl.NatOfBus44ADA = ada.map((r) => ({ NameOfBusiness: r.name.slice(0, 75), CodeADA: r.code }));
+    pl.PersumptiveInc44ADA = {
+      GrsReceipt: p.bank + p.cash,
+      GrsTrnOverBank44ADA: p.bank,
+      GrsTotalTrnOverInCash44ADA: p.cash,
+      GrsTrnOverAnyOthMode44ADA: 0,
+      TotPersumptiveInc44ADA: p.income,
+    };
+  }
 
   // ---------- Schedule BP ----------
   const bp = clone(ZERO_BP) as Obj;
-  const ns0 = fnoNet + int(b.presumptive);
-  Object.assign(bp.BusinessIncOthThanSpec, {
-    ProfBfrTaxPL: ns0 + specNet,
-    NetPLFromSpecBus: specNet,
-    BalancePLOthThanSpecBus: ns0,
-    AdjustedPLOthThanSpecBus: ns0,
-    AdjustPLAfterDeprOthSpecInc: ns0,
-    TotAfterAddToPLDeprOthSpecInc: ns0,
-    PLAftAdjDedBusOthThanSpec: ns0,
-    NetPLAftAdjBusOthThanSpec: ns0,
-    NetPLBusOthThanSpec7A7B7C: ns0,
-    IncomeOtherThanRule: ns0,
+  const o = bp.BusinessIncOthThanSpec;
+  const deemed = b.ad + b.ada;
+  Object.assign(o, {
+    ProfBfrTaxPL: books + deemed,
+    NetPLFromSpecBus: b.intraday,
+    BalancePLOthThanSpecBus: b.fno,
+    AdjustedPLOthThanSpecBus: b.fno,
+    AdjustPLAfterDeprOthSpecInc: b.fno,
+    TotAfterAddToPLDeprOthSpecInc: b.fno,
+    PLAftAdjDedBusOthThanSpec: b.fno,
+    NetPLAftAdjBusOthThanSpec: b.nonSpecNet,
+    NetPLBusOthThanSpec7A7B7C: b.nonSpecNet,
+    IncomeOtherThanRule: b.nonSpecNet,
   });
-  Object.assign(bp.SpecBusinessInc, {
-    NetPLFrmSpecBus: specNet,
-    AdjustedPLFrmSpecuBus: specNet,
-  });
-  bp.IncChrgUnHdProftGain = busInc + specInc;
+  Object.assign(o.ProfitLossInclRefrdSec, { ProfitLossUs44AD: b.ad, ProfitLossUs44ADA: b.ada });
+  Object.assign(o.DeemedProfitBusUs, { Section44AD: b.ad, Section44ADA: b.ada, TotDeemedProfitBusUs: deemed });
+  Object.assign(bp.SpecBusinessInc, { NetPLFrmSpecBus: b.intraday, AdjustedPLFrmSpecuBus: b.intraday });
+  bp.IncChrgUnHdProftGain = b.total;
   bp.BusSetoffCurrYr = {
-    LossSetOffOnBusLoss: ns0 < 0 ? -ns0 : 0,
-    ...(intra > 0
+    LossSetOffOnBusLoss: Math.max(0, -b.nonSpecNet),
+    ...(b.intraday > 0
       ? {
           SpeculativeInc: {
-            IncOfCurYrUnderThatHead: pos(specNet),
-            BusLossSetoff: intra,
-            IncOfCurYrAfterSetOff: pos(specNet) - intra,
+            IncOfCurYrUnderThatHead: b.intraday,
+            BusLossSetoff: b.nonSpecOnSpec,
+            IncOfCurYrAfterSetOff: b.spec,
           },
         }
       : {}),
-    TotLossSetOffOnBus: intra,
-    LossRemainSetOffOnBus: busLoss0,
+    TotLossSetOffOnBus: b.nonSpecOnSpec,
+    LossRemainSetOffOnBus: b.busLoss,
   };
 
-  // ---------- CYLA / BFLA / CFL ----------
-  const cyl = (head: number, used?: number) => ({
-    IncCYLA: {
-      IncOfCurYrUnderThatHead: pos(head),
-      ...(used !== undefined ? { BusLossSetoff: used } : {}),
-      IncOfCurYrAfterSetOff: pos(head) - (used ?? 0),
-    },
+  const own = incomeSchedules(x, f);
+  const it = challanTable(f);
+  const tds1 = salaryTds(x, f);
+  const tds2 = otherTds2(f);
+  const tax = f.tax;
+  const fin = x.financials;
+  const presumptiveOnly = deemed > 0 && !hasFno && !hasIntraday;
+  const viaTotals = (n: number, last: number) => ({
+    TotPartBchapterVIA: n - last,
+    TotPartCchapterVIA: 0,
+    TotPartCAandDchapterVIA: last,
+    TotalChapVIADeductions: n,
   });
-  const bfl = (from: number, used?: number) => ({
-    IncBFLA: {
-      IncOfCurYrUndHeadFromCYLA: pos(from),
-      ...(used !== undefined ? { BFlossPrevYrUndSameHeadSetoff: used } : {}),
-      BFUnabsorbedDeprSetoff: 0,
-      BFAllUs35Cl4Setoff: 0,
-      IncOfCurYrAfterSetOffBFLosses: pos(from) - (used ?? 0),
-    },
-  });
-  const loss = (o: Partial<Record<string, number>>) => ({
-    LossSummaryDetail: {
-      TotalHPPTILossCF: 0,
-      BusLossOthThanSpecLossCF: 0,
-      LossFrmSpecBusCF: 0,
-      LossFrmSpecifiedBusCF: 0,
-      TotalSTCGPTILossCF: 0,
-      TotalLTCGPTILossCF: 0,
-      OthSrcLossRaceHorseCF: 0,
-      ...o,
-    },
-  });
+  const bank = (d: Record<string, number>) => (d.Section80TTA ?? 0) + (d.Section80TTB ?? 0);
+  const claimed = sum(Object.values(f.claimed), (n) => n);
 
-  const sched = toItr3Schedules(j2);
-
-  const fnoCode = b.fnoTurnover > 0 || fnoNet !== 0;
-  const intraCode = b.intradayTurnover > 0 || specNet !== 0;
-  const g1 = clone(j2.PartA_GEN1) as Obj;
-  const fs = g1.FilingStatus as Obj;
-  delete fs.OptOutNewTaxRegime;
-  Object.assign(fs, {
-    ReturnFileSec: late ? 12 : 11,
-    IncFrmBusOrProf: "Y",
-    ...(old ? { OptOldRegimeCurrAY: "Y" } : {}),
-    ForeignExchangeFlag: "N",
-    ItrFilingDueDate: ITR3_DUE_DATE_2026,
-  });
-  // keep the schema's key order loosely: ReturnFileSec first
-  g1.FilingStatus = fs;
-
-  const itr3: Obj = {
-    CreationInfo: j2.CreationInfo,
-    Form_ITR3: {
-      FormName: "ITR-3",
-      Description:
-        "For individuals and HUFs having income from profits and gains of business",
-      AssessmentYear: "2026",
-      SchemaVer: "Ver1.0",
-      FormVer: "Ver1.0",
-    },
-    PartA_GEN1: g1,
-    PartA_GEN2: {
-      AuditInfo: {
-        LiableSec44AAflg: "N",
-        IncDclrdUs: "N",
-        LiableSec44ABflg: "N",
-        LiableSec92Eflg: "N",
-        AccountAuditFlag: "N",
-      },
-      ...(fnoCode || intraCode
-        ? {
-            NatOfBus: {
-              NatureOfBusiness: [
-                ...(fnoCode
-                  ? [
-                      {
-                        Code: "21010",
-                        TradeName1: "Futures and options trading",
-                      },
-                    ]
-                  : []),
-                ...(intraCode
-                  ? [{ Code: "21009", TradeName1: "Intraday equity trading" }]
-                  : []),
-              ],
+  const json = {
+    ITR: {
+      ITR3: {
+        CreationInfo: creationInfo(x),
+        Form_ITR3: formInfo("ITR-3", "For individuals and HUFs having income from profits and gains of business"),
+        PartA_GEN1: {
+          PersonalInfo: { ...personalInfo(x), Status: "I" },
+          FilingStatus: {
+            ...filedUnder(x, f),
+            IncFrmBusOrProf: "Y",
+            Form10IEAEarlierAYOldRegime: "N",
+            F10IEACurrAYOldRegime: f.old ? "Y" : "N",
+            ...form10IEA(x, f),
+            SeventhProvisio139: "N",
+            ResidentialStatus: "RES",
+            ConditionsResStatus: "1",
+            HeldUnlistedEqShrPrYrFlg: "N",
+            ForeignExchangeFlag: "N",
+            FiiFpiFlag: "N",
+            ItrFilingDueDate: f.dueDate,
+          },
+        },
+        PartA_GEN2: {
+          AuditInfo: {
+            LiableSec44AAflg: "N",
+            IncDclrdUs: presumptiveOnly ? "Y" : "N",
+            ...(presumptiveOnly
+              ? {}
+              : turnover > 10_000_000
+                ? { TotalSalesExcOneCr: "Upto10CR", AgrOFAllAmtsRcvd: "Upto5Per", AgrOFAllPayMade: "Upto5Per" }
+                : { TotalSalesExcOneCr: "Upto1CR" }),
+            LiableSec44ABflg: "N",
+            LiableSec92Eflg: "N",
+            AccountAuditFlag: "N",
+          },
+          NatOfBus: {
+            NatureOfBusiness: [
+              ...(hasFno ? [{ Code: "21010", TradeName1: "Futures and options trading" }] : []),
+              ...(hasIntraday ? [{ Code: "21009", TradeName1: "Intraday equity trading" }] : []),
+              ...[...ad, ...ada].map((r) => ({ Code: r.code, TradeName1: (r.name || "Own business").slice(0, 125) })),
+            ],
+          },
+        },
+        PARTA_BS: {
+          ...clone(ZERO_BS),
+          ...(fin
+            ? {
+                NoBooksOfAccBS: {
+                  TotSundryDbtAmt: pos(fin.debtors),
+                  TotSundryCrdAmt: pos(fin.creditors),
+                  TotStkInTradAmt: pos(fin.stock),
+                  CashBalAmt: pos(fin.cash),
+                },
+              }
+            : {}),
+        },
+        ...(hasFno || hasIntraday ? { TradingAccount: trading } : {}),
+        PARTA_PL: pl,
+        ...toItr3Schedules(own),
+        ITR3ScheduleBP: bp,
+        ScheduleCYLA: cyla3(f),
+        ScheduleBFLA: bfla3(f),
+        ScheduleCFL: cfl3(x, f),
+        ScheduleVIA: {
+          UsrDeductUndChapVIA: { ...viaRows(f.claimed), ...pran(x, f), ...viaTotals(claimed, bank(f.claimed)) },
+          DeductUndChapVIA: { ...viaRows(f.allowed), ...viaTotals(f.via, bank(f.allowed)) },
+        },
+        ...deductionProofs(x, f),
+        ...(f.special > 0 ? { ScheduleSI: scheduleSI(f) } : {}),
+        "PartB-TI": {
+          Salaries: f.salary.head,
+          IncomeFromHP: f.house.head,
+          ProfBusGain: { ProfGainNoSpecBus: b.bus, ProfGainSpecBus: b.spec, ProfGainSpecifiedBus: 0, ProfIncome115BBF: 0, TotProfBusGain: b.total },
+          CapGain: capGain(f),
+          IncFromOS: { OtherSrcThanOwnRaceHorse: f.other.head, IncChargblSplRate: 0, FromOwnRaceHorse: 0, TotIncFromOS: f.other.head },
+          TotalTI: f.totalHeads,
+          CurrentYearLoss: f.cy.used,
+          BalanceAfterSetoffLosses: f.totalHeads - f.cy.used,
+          BroughtFwdLossesSetoff: f.bf.total,
+          GrossTotalIncome: f.gti,
+          IncChargeTaxSplRate111A112: f.special,
+          DeductionsUndSchVIADtl: { PartBchapterVIA: f.via, PartCchapterVIA: 0, TotDeductUndSchVIA: f.via },
+          DeductionsUnder10Aor10AA: 0,
+          TotalIncome: f.totalIncome,
+          IncChargeableTaxSplRates: f.special,
+          NetAgricultureIncomeOrOtherIncomeForRate: 0,
+          AggregateIncome: f.slabIncome,
+          LossesOfCurrentYearCarriedFwd: sum(Object.values(f.carry), (n) => n),
+          DeemedIncomeUs115JC: 0,
+        },
+        PartB_TTI: {
+          ComputationOfTaxLiability: {
+            TaxPayableOnDeemedTI: { TaxDeemedTISec115JC: 0, SurchargeOnAboveCrore: 0, EducationCess: 0, TotalTax: 0 },
+            TaxPayableOnTI: {
+              TaxAtNormalRatesOnAggrInc: tax.slab,
+              TaxAtSpecialRates: tax.special,
+              RebateOnAgriInc: 0,
+              TaxPayableOnTotInc: tax.onTotal,
+              Rebate87A: tax.rebate,
+              TaxPayableOnRebate: tax.afterRebate,
+              Surcharge25ofSI: 0,
+              Surcharge25ofSIBeforeMarginal: 0,
+              SurchargeOnAboveCroreBeforeMarginal: tax.surchargeBefore,
+              SurchargeOnAboveCrore: tax.surcharge,
+              TotalSurcharge: tax.surcharge,
+              EducationCess: tax.cess,
+              GrossTaxLiability: tax.liability,
             },
-          }
-        : {}),
-    },
-    PARTA_BS: clone(ZERO_BS),
-    PARTA_PL: pl,
-    ...(j2.ScheduleS ? { ScheduleS: j2.ScheduleS } : {}),
-    ...(j2.ScheduleHP ? { ScheduleHP: j2.ScheduleHP } : {}),
-    ITR3ScheduleBP: bp,
-    ...(sched.ScheduleCGFor23
-      ? { ScheduleCGFor23: sched.ScheduleCGFor23 }
-      : {}),
-    ...(sched.Schedule112A ? { Schedule112A: sched.Schedule112A } : {}),
-    ...(sched.ScheduleOS ? { ScheduleOS: sched.ScheduleOS } : {}),
-    ScheduleCYLA: {
-      HP: cyl(f.hp, uHp),
-      BusProfExclSpecProf: cyl(busInc),
-      SpeculativeInc: cyl(specInc),
-      STCG20Per: cyl(f.stCur, uSt),
-      STCG30Per: cyl(0, 0),
-      STCGAppRate: cyl(f.appCur, uApp),
-      STCGDTAARate: cyl(0, 0),
-      LTCG12_5Per: cyl(f.ltCur, uLt),
-      LTCGDTAARate: cyl(0, 0),
-      OthSrcExclRaceHorse: cyl(f.osHead, uOs),
-      TotalCurYr: {
-        TotHPlossCurYr: 0,
-        TotBusLoss: busLoss0,
-        TotOthSrcLossNoRaceHorse: 0,
-      },
-      TotalLossSetOff: {
-        TotHPlossCurYrSetoff: 0,
-        TotBusLossSetoff: cylUsed,
-        TotOthSrcLossNoRaceHorseSetoff: 0,
-      },
-      LossRemAftSetOff: {
-        BalHPlossCurYrAftSetoff: 0,
-        BalBusLossAftSetoff: busLossCf,
-        BalOthSrcLossNoRaceHorseAftSetoff: 0,
-      },
-    },
-    ScheduleBFLA: {
-      Salary: {
-        IncBFLA: {
-          IncOfCurYrUndHeadFromCYLA: f.salaryHead,
-          IncOfCurYrAfterSetOffBFLosses: f.salaryHead,
+            GrossTaxPayable: tax.liability,
+            CreditUS115JD: 0,
+            TaxPayAfterCreditUs115JD: tax.liability,
+            NetTaxLiability: tax.liability,
+            IntrstPay: { ...interestAndFees(f), TotalIntrstPay: f.interest.total },
+            AggregateTaxInterestLiability: f.due,
+          },
+          TaxPaid: { TaxesPaid: taxesPaid(f), BalTaxPayable: f.balance },
+          Refund: { RefundDue: f.refund, BankAccountDtls: bankBlock(x) },
+          AssetOutIndiaFlag: "NO",
         },
+        ...(it ? { ScheduleIT: it } : {}),
+        ...(tds1 ? { ScheduleTDS1: tds1 } : {}),
+        ...(tds2 ? { ScheduleTDS2: tds2 } : {}),
+        Verification: verification(x),
       },
-      HP: bfl(hp1, 0),
-      BusProfExclSpecProf: bfl(busInc, bfNsOnBus),
-      SpeculativeInc: bfl(specInc, bfSpecOnSpec + bfNsOnSpec),
-      STCG20Per: bfl(st1, bfStOnSt),
-      STCG30Per: bfl(0, 0),
-      STCGAppRate: bfl(app1, 0),
-      STCGDTAARate: bfl(0, 0),
-      LTCG12_5Per: bfl(lt1, bfStOnLt + bfLtOnLt),
-      LTCGDTAARate: bfl(0, 0),
-      OthSrcExclRaceHorse: {
-        IncBFLA: {
-          IncOfCurYrUndHeadFromCYLA: os1,
-          BFUnabsorbedDeprSetoff: 0,
-          BFAllUs35Cl4Setoff: 0,
-          IncOfCurYrAfterSetOffBFLosses: os1,
-        },
-      },
-      TotalBFLossSetOff: {
-        TotBFLossSetoff: bfUsed,
-        TotUnabsorbedDeprSetoff: 0,
-        TotAllUs35cl4Setoff: 0,
-      },
-      IncomeOfCurrYrAftCYLABFLA: gti,
     },
-    ScheduleCFL: {
-      TotalOfBFLossesEarlierYrs: loss({
-        BusLossOthThanSpecLossCF: pos(b.bfNonSpec),
-        LossFrmSpecBusCF: pos(b.bfSpec),
-        TotalSTCGPTILossCF: stcl,
-        TotalLTCGPTILossCF: ltcl,
-      }),
-      AdjTotBFLossInBFLA: loss({
-        BusLossOthThanSpecLossCF: bfNsOnBus + bfNsOnSpec,
-        LossFrmSpecBusCF: bfSpecOnSpec,
-        TotalSTCGPTILossCF: bfStOnSt + bfStOnLt,
-        TotalLTCGPTILossCF: bfLtOnLt,
-      }),
-      CurrentAYloss: loss({
-        BusLossOthThanSpecLossCF: busLossCf,
-        LossFrmSpecBusCF: specLossCf,
-        TotalSTCGPTILossCF: f.stclCf,
-        TotalLTCGPTILossCF: f.ltclCf,
-      }),
-      TotalLossCFSummary: loss({
-        BusLossOthThanSpecLossCF:
-          pos(b.bfNonSpec) - bfNsOnBus - bfNsOnSpec + busLossCf,
-        LossFrmSpecBusCF: pos(b.bfSpec) - bfSpecOnSpec + specLossCf,
-        TotalSTCGPTILossCF: stcl - bfStOnSt - bfStOnLt + f.stclCf,
-        TotalLTCGPTILossCF: ltcl - bfLtOnLt + f.ltclCf,
-      }),
-    },
-    ...(sched.ScheduleVIA ? { ScheduleVIA: sched.ScheduleVIA } : {}),
-    "PartB-TI": {
-      Salaries: f.salaryHead,
-      IncomeFromHP: f.hp,
-      ProfBusGain: {
-        ProfGainNoSpecBus: busInc,
-        ProfGainSpecBus: specInc,
-        ProfGainSpecifiedBus: 0,
-        ProfIncome115BBF: 0,
-        TotProfBusGain: busInc + specInc,
-      },
-      CapGain: j2["PartB-TI"].CapGain,
-      IncFromOS: j2["PartB-TI"].IncFromOS,
-      TotalTI: totalTI,
-      CurrentYearLoss: cylUsed,
-      BalanceAfterSetoffLosses: balance,
-      BroughtFwdLossesSetoff: bfUsed,
-      GrossTotalIncome: gti,
-      IncChargeTaxSplRate111A112: special,
-      DeductionsUndSchVIADtl: {
-        PartBchapterVIA: via,
-        PartCchapterVIA: 0,
-        TotDeductUndSchVIA: via,
-      },
-      DeductionsUnder10Aor10AA: 0,
-      TotalIncome: totalIncome,
-      AggregateIncome: aggregate,
-      DeemedIncomeUs115JC: 0,
-    },
-    PartB_TTI: {
-      ComputationOfTaxLiability: {
-        TaxPayableOnDeemedTI: {
-          TaxDeemedTISec115JC: 0,
-          SurchargeOnAboveCrore: 0,
-          EducationCess: 0,
-          TotalTax: 0,
-        },
-        TaxPayableOnTI: {
-          ...c2.TaxPayableOnTI,
-          Rebate87A: c2.Rebate87A,
-          TaxPayableOnRebate: c2.TaxPayableOnRebate,
-          Surcharge25ofSI: c2.Surcharge25ofSI,
-          SurchargeOnAboveCrore: c2.SurchargeOnAboveCrore,
-          Surcharge25ofSIBeforeMarginal: c2.Surcharge25ofSIBeforeMarginal,
-          SurchargeOnAboveCroreBeforeMarginal:
-            c2.SurchargeOnAboveCroreBeforeMarginal,
-          TotalSurcharge: c2.TotalSurcharge,
-          EducationCess: c2.EducationCess,
-          GrossTaxLiability: c2.GrossTaxLiability,
-        },
-        GrossTaxPayable: c2.GrossTaxPayable,
-        CreditUS115JD: 0,
-        TaxPayAfterCreditUs115JD: c2.TaxPayAfterCreditUs115JD,
-        NetTaxLiability: liability,
-        IntrstPay: {
-          IntrstPayUs234A: i234A,
-          IntrstPayUs234B: i234B,
-          IntrstPayUs234C: 0,
-          LateFilingFee234F: fee234F,
-        },
-        AggregateTaxInterestLiability: aggLiability,
-      },
-      TaxPaid: { TaxesPaid: t2.TaxPaid.TaxesPaid, BalTaxPayable: balTax },
-      Refund: { RefundDue: refund, BankAccountDtls: f.refundBank },
-      AssetOutIndiaFlag: "NO",
-    },
-    ...(j2.ScheduleIT ? { ScheduleIT: j2.ScheduleIT } : {}),
-    ...(j2.ScheduleTDS1 ? { ScheduleTDS1: j2.ScheduleTDS1 } : {}),
-    Verification: { ...j2.Verification, Date: x.filingDate },
   };
-
-  if (fnoNet < 0)
-    warnings.push(
-      "Your F&O shows a loss, so it is filled as a regular profit and loss account (books of account). Keep your broker's P&L and contract notes as your books.",
-    );
-  if (b.fnoTurnover > 10_00_00_000)
-    warnings.push(
-      "F&O turnover is above ₹10 crore: a tax audit (section 44AB) is needed, so this file cannot be used as it is.",
-    );
-  else if (fnoNet < 0 || busInc + specInc > 0)
-    warnings.push(
-      "If your total income is above the basic exemption, check with a CA whether books of account (44AA) or a tax audit applies to your trading.",
-    );
-  if (old && late)
-    warnings.push(
-      "A belated return with business income must use the new regime (Form 10-IEA was due by 31 August). Switch to the new regime.",
-    );
-  if (b.presumptive > 0)
-    warnings.push(
-      "Presumptive income (44AD / 44ADA) is included in business income; fill its details in Schedule BP of the Offline Utility.",
-    );
-  warnings.push(
-    "Check the balance sheet: with no books of account it is left at zero, which the Offline Utility accepts for the 'no account' case.",
-  );
-  return { json: { ITR: { ITR3: itr3 } }, warnings };
+  return { json, ...notes, figures: f };
 }
 
-/** The ITR-3 versions of schedules shared with ITR-2 differ in a few field names and required fields. */
-function toItr3Schedules(j2: Obj): Obj {
-  const out: Obj = {};
-  if (j2.ScheduleCGFor23) {
-    const cg = clone(j2.ScheduleCGFor23) as Obj;
-    const st = cg.ShortTermCapGainFor23 ?? {};
-    st.SlumpSaleInStcg = {
-      FMV11UAEii: 0,
-      FMV11UAEiii: 0,
-      FullConsideration: 0,
-      NetWorthOfDivision: 0,
-      CapgainonAssets: 0,
-    };
-    if (st.SaleOnOtherAssets) {
-      const { CapgainonAssets, ...rest } = st.SaleOnOtherAssets;
-      st.SaleOnOtherAssets = {
-        ...rest,
-        DeemedStcgOnAssets: 0,
-        ExemptionOrDednUs54: { ExemptionGrandTotal: 0 },
-        CapgainonAssets,
-      };
-    }
-    cg.ShortTermCapGainFor23 = st;
-    if (cg.LongTermCapGain23) cg.LongTermCapGain23.SlumpSaleInLtcgDtls = {};
-    cg.DeducClaimInfo = { TotDeductClaim: 0 };
-    if (cg.AccruOrRecOfCG)
-      cg.AccruOrRecOfCG.VDATrnsfGainsUnder30Per = {
-        DateRange: {
-          Upto15Of6: 0,
-          Upto15Of9: 0,
-          Up16Of9To15Of12: 0,
-          Up16Of12To15Of3: 0,
-          Up16Of3To31Of3: 0,
+function cyla3(f: ItrFigures) {
+  const a = f.cy.after;
+  const row = (income: number, left: number, key?: string, hp = true) => ({
+    IncCYLA: {
+      IncOfCurYrUnderThatHead: income,
+      ...(key && hp ? { HPlossCurYrSetoff: f.cy.hp[key] ?? 0 } : {}),
+      // A business loss may not reduce salary, and it was already set off inside the business head.
+      ...(key && !["salary", "bus", "spec"].includes(key) ? { BusLossSetoff: f.cy.bus[key] ?? 0 } : {}),
+      IncOfCurYrAfterSetOff: left,
+    },
+  });
+  const g = f.gains;
+  return {
+    Salary: row(f.salary.head, a.salary, "salary"),
+    HP: row(f.house.head, a.hp, "hp", false),
+    BusProfExclSpecProf: row(f.business.bus, a.bus, "bus"),
+    SpeculativeInc: row(f.business.spec, a.spec, "spec"),
+    STCG20Per: row(g.st20Left, a.st20, "st20"),
+    STCG30Per: row(0, 0, "none"),
+    STCGAppRate: row(g.app, a.app, "app"),
+    STCGDTAARate: row(0, 0, "none"),
+    LTCG12_5Per: row(g.lt, a.lt, "lt"),
+    LTCGDTAARate: row(0, 0, "none"),
+    OthSrcExclRaceHorse: row(f.other.head, a.os, "os"),
+    TotalCurYr: { TotHPlossCurYr: f.cy.hpLoss, TotBusLoss: f.business.busLoss, TotOthSrcLossNoRaceHorse: 0 },
+    TotalLossSetOff: {
+      TotHPlossCurYrSetoff: f.cy.hpLoss - f.carry.hp,
+      TotBusLossSetoff: f.business.busLoss - f.carry.business,
+      TotOthSrcLossNoRaceHorseSetoff: 0,
+    },
+    LossRemAftSetOff: { BalHPlossCurYrAftSetoff: f.carry.hp, BalBusLossAftSetoff: f.carry.business, BalOthSrcLossNoRaceHorseAftSetoff: 0 },
+  };
+}
+
+function bfla3(f: ItrFigures) {
+  const a = f.cy.after;
+  const none = { BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 };
+  const row = (n: number, used?: number) => ({
+    IncBFLA: {
+      IncOfCurYrUndHeadFromCYLA: n,
+      ...(used !== undefined ? { BFlossPrevYrUndSameHeadSetoff: used } : {}),
+      ...none,
+      IncOfCurYrAfterSetOffBFLosses: n - (used ?? 0),
+    },
+  });
+  return {
+    Salary: { IncBFLA: { IncOfCurYrUndHeadFromCYLA: a.salary, IncOfCurYrAfterSetOffBFLosses: a.salary } },
+    HP: row(a.hp, 0),
+    BusProfExclSpecProf: row(a.bus, f.bf.bus),
+    SpeculativeInc: row(a.spec, f.bf.spec),
+    STCG20Per: row(a.st20, f.bf.st20),
+    STCG30Per: row(0, 0),
+    STCGAppRate: row(a.app, f.bf.app),
+    STCGDTAARate: row(0, 0),
+    LTCG12_5Per: row(a.lt, f.bf.lt),
+    LTCGDTAARate: row(0, 0),
+    OthSrcExclRaceHorse: row(a.os),
+    TotalBFLossSetOff: { TotBFLossSetoff: f.bf.total, TotUnabsorbedDeprSetoff: 0, TotAllUs35cl4Setoff: 0 },
+    IncomeOfCurrYrAftCYLABFLA: f.gti,
+  };
+}
+
+/** Field of Schedule CFL (ITR-3) for a loss of that financial year. */
+const CFL3: Record<string, string> = {
+  "2017-18": "LossCFFromPrevYrToAY",
+  "2018-19": "LossCFCurrentAssmntYear",
+  "2019-20": "LossCFCurrentAssmntYear2021",
+  "2020-21": "LossCFCurrentAssmntYear2022",
+  "2021-22": "LossCFCurrentAssmntYear2023",
+  "2022-23": "LossCFCurrentAssmntYear2024",
+  "2023-24": "LossCFCurrentAssmntYear2025",
+  "2024-25": "LossCFCurrentAssmntYear2026",
+};
+
+function cfl3(x: ItrInput, f: ItrFigures) {
+  const total = (o: { hp?: number; ns: number; spec: number; st: number; lt: number }) => ({
+    LossSummaryDetail: {
+      TotalHPPTILossCF: o.hp ?? 0,
+      BusLossOthThanSpecLossCF: o.ns,
+      LossFrmSpecBusCF: o.spec,
+      LossFrmSpecifiedBusCF: 0,
+      TotalSTCGPTILossCF: o.st,
+      TotalLTCGPTILossCF: o.lt,
+      OthSrcLossRaceHorseCF: 0,
+    },
+  });
+  const p = f.past;
+  const u = f.bf.used;
+  const c = f.carry;
+  const years = x.pastLosses.filter((l) => l.filedOn && CFL3[l.fy] && pos(l.stcl) + pos(l.ltcl) + pos(l.speculative) + pos(l.nonSpeculative) > 0);
+  return {
+    ...Object.fromEntries(
+      years.map((l) => [
+        CFL3[l.fy]!,
+        {
+          CarryFwdLossDetail: {
+            DateOfFiling: l.filedOn,
+            TotalHPPTILossCF: 0,
+            BrtFwdBusLoss: pos(l.nonSpeculative),
+            AdjustAccTax115BACAmt: 0,
+            BusLossOthThanSpecLossCF: pos(l.nonSpeculative),
+            // Speculative losses last four years, so only the last four rows have the field.
+            ...(l.fy >= "2021-22" ? { LossFrmSpecBusCF: pos(l.speculative) } : {}),
+            LossFrmSpecifiedBusCF: 0,
+            TotalSTCGPTILossCF: pos(l.stcl),
+            TotalLTCGPTILossCF: pos(l.ltcl),
+          },
         },
-      };
-    out.ScheduleCGFor23 = cg;
+      ]),
+    ),
+    TotalOfBFLossesEarlierYrs: total({ ns: p.nonSpeculative, spec: p.speculative, st: p.stcl, lt: p.ltcl }),
+    AdjTotBFLossInBFLA: total({ ns: u.nonSpeculative, spec: u.speculative, st: u.stcl, lt: u.ltcl }),
+    CurrentAYloss: total({ hp: c.hp, ns: c.business, spec: c.speculative, st: c.stcl, lt: c.ltcl }),
+    TotalLossCFSummary: total({
+      hp: c.hp,
+      ns: p.nonSpeculative - u.nonSpeculative + c.business,
+      spec: p.speculative - u.speculative + c.speculative,
+      st: p.stcl - u.stcl + c.stcl,
+      lt: p.ltcl - u.ltcl + c.ltcl,
+    }),
+  };
+}
+
+/** The ITR-3 versions of the schedules shared with ITR-2 differ in a few field names and required fields. */
+function toItr3Schedules(own: Obj): Obj {
+  const out = clone(own);
+  const cg = out.ScheduleCGFor23;
+  cg.ShortTermCapGainFor23.SlumpSaleInStcg = { FMV11UAEii: 0, FMV11UAEiii: 0, FullConsideration: 0, NetWorthOfDivision: 0, CapgainonAssets: 0 };
+  Object.assign(cg.ShortTermCapGainFor23.SaleOnOtherAssets, { DeemedStcgOnAssets: 0, ExemptionOrDednUs54: { ExemptionGrandTotal: 0 } });
+  cg.LongTermCapGain23.SlumpSaleInLtcgDtls = {};
+  const na = cg.LongTermCapGain23.SaleofAssetNADtls.SaleofAssetNA;
+  if (na) {
+    delete na.DeductionUs54F;
+    na.ExemptionOrDednUs54 = { ExemptionGrandTotal: 0 };
   }
-  if (j2.Schedule112A) {
-    const a = clone(j2.Schedule112A) as Obj;
-    delete a.TotalBalance112A;
-    a.Schedule112ADtls = (a.Schedule112ADtls ?? []).map((r: Obj) => {
-      const { LTCGBeforelowerB1B2, ...rest } = r;
-      return { ...rest, LTCGBeforelower6and11: LTCGBeforelowerB1B2 };
-    });
-    out.Schedule112A = a;
+  cg.DeducClaimInfo = { TotDeductClaim: 0 };
+  cg.AccruOrRecOfCG.VDATrnsfGainsUnder30Per = dateRange([]);
+  if (out.Schedule112A) {
+    delete out.Schedule112A.TotalBalance112A;
+    out.Schedule112A.Schedule112ADtls = out.Schedule112A.Schedule112ADtls.map(({ LTCGBeforelowerB1B2, ...r }: Obj) => ({
+      ...r,
+      LTCGBeforelower6and11: LTCGBeforelowerB1B2,
+    }));
   }
-  if (j2.ScheduleOS) {
-    const os = renameKey(
-      clone(j2.ScheduleOS),
-      "Upto15Of9",
-      "Up16Of6To15Of9",
-    ) as Obj;
-    const inc = os.IncOthThanOwnRaceHorse;
-    if (inc) {
-      inc.DividendOthThan22e = inc.DividendGross ?? 0;
-      inc.Dividend22e = 0;
-    }
-    out.ScheduleOS = os;
-  }
-  if (j2.ScheduleVIA) {
-    const via = clone(j2.ScheduleVIA) as Obj;
-    for (const k of ["UsrDeductUndChapVIA", "DeductUndChapVIA"]) {
-      const v = via[k] ?? {};
-      const tot = int(v.TotalChapVIADeductions ?? 0);
-      via[k] = {
-        ...v,
-        TotPartBchapterVIA: tot,
-        TotPartCchapterVIA: 0,
-        TotPartCAandDchapterVIA: 0,
-        TotalChapVIADeductions: tot,
-      };
-    }
-    out.ScheduleVIA = via;
-  }
+  out.ScheduleOS = renameKey(out.ScheduleOS, "Upto15Of9", "Up16Of6To15Of9");
   return out;
 }
 
 function renameKey(o: unknown, from: string, to: string): unknown {
-  if (Array.isArray(o)) return o.map((x) => renameKey(x, from, to));
+  if (Array.isArray(o)) return o.map((v) => renameKey(v, from, to));
   if (o && typeof o === "object")
-    return Object.fromEntries(
-      Object.entries(o as Obj).map(([k, v]) => [
-        k === from ? to : k,
-        renameKey(v, from, to),
-      ]),
-    );
+    return Object.fromEntries(Object.entries(o as Obj).map(([k, v]) => [k === from ? to : k, renameKey(v, from, to)]));
   return o;
 }
