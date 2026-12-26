@@ -152,6 +152,22 @@ export function mergeHoldings<T extends MixHolding>(rows: T[]): { held: T[]; lef
   return { held, leftOut };
 }
 
+/**
+ * Groww's API gives the average buy price, not the market price. Its holdings get the price of the latest
+ * other statement that lists the same security; without one, the buy price stays.
+ */
+export function atMarketPrice<T extends MixHolding & { qty: number }>(rows: T[]): T[] {
+  const priced = new Map<string, T>();
+  for (const r of rows) {
+    if (r.source === "groww" || !r.isin || !(r.qty > 0) || !(r.valuePaise > 0)) continue;
+    if ((priced.get(r.isin)?.asOn ?? "") < r.asOn) priced.set(r.isin, r);
+  }
+  return rows.map((r) => {
+    const p = r.source === "groww" ? priced.get(r.isin) : undefined;
+    return p ? { ...r, valuePaise: Math.round((p.valuePaise / p.qty) * r.qty) } : r;
+  });
+}
+
 export interface MixLine {
   cls: AssetClass;
   label: string;
