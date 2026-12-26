@@ -166,8 +166,8 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "tax-plan",
         href: "/app/tax-plan",
         title: "Tax plan",
-        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, and which holdings to sell to save tax.",
-        steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves."],
+        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, which holdings to sell to save tax, and a plan for next year.",
+        steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves.", "Before you sell or get extra income, type the amount under 'What if' to see its tax this year and next year.", "Check next year's salary under 'Next year'. The rates there are this year's until the Budget changes them."],
       },
       {
         id: "tax",
