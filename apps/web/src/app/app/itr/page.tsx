@@ -2,6 +2,7 @@
 
 import {
   ITR_QUARTERS,
+  ITR_DUE_DATES_2026,
   RULES,
   byQuarter,
   chooseItr,
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui";
 import { fyOf, today } from "@/lib/db";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
-import { Itr2Export } from "@/components/itr2-export";
+import { ItrFile } from "@/components/itr-file";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -62,8 +63,8 @@ function Quarters({ values }: { values: number[] }) {
 export default function ItrPage() {
   const thisFy = fyOf(today());
   const lastFy = fyOf(`${Number(thisFy.slice(0, 4)) - 1}-06-01`);
-  // From April to the filing deadline people file for last year, so that is the default.
-  const [fy, setFy] = useState(today().slice(5) <= "09-30" ? lastFy : thisFy);
+  // All through a year the return to file or to correct is last year's.
+  const [fy, setFy] = useState(lastFy);
   const [data, setData] = useState<TaxData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,14 +84,18 @@ export default function ItrPage() {
   const startYear = Number(fy.slice(0, 4));
   const i = data.input;
   const result = compareRegimes(i);
-  const regime = result.better;
+  // The file with the official format exists only for AY 2026-27; other years show the figures to type in.
+  const hasFile = fy === "2025-26";
+  // After the due date a return can only be in the new regime.
+  const oldClosed = hasFile && today() > ITR_DUE_DATES_2026["ITR-3"];
+  const regime = oldClosed ? "new" : result.better;
   const r = result[regime];
   const choice = chooseItr(
     {
       totalIncome: r.totalIncome,
       stcg: i.stcgEquity ?? 0,
       ltcg: i.ltcgEquity ?? 0,
-      hasOtherGains: data.otherRealised.length > 0,
+      hasOtherGains: data.otherRealised.length > 0 || data.debtMfGain !== 0,
       intraday: i.intradayIncome ?? 0,
       fno: i.fnoIncome ?? 0,
       hasBusinessTrades: data.hasBusinessTrades,
@@ -173,8 +178,8 @@ export default function ItrPage() {
       </h1>
 
       <p className="rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10 print:hidden">
-        KuberFloww prepares your ITR: which form to use, what goes in each
-        schedule, and the 112A CSV. You file the return yourself on{" "}
+        KuberFloww picks the form, fills its schedules and makes the file. You
+        log in, upload and verify it yourself on{" "}
         <a
           href="https://www.incometax.gov.in"
           target="_blank"
@@ -206,13 +211,14 @@ export default function ItrPage() {
               {regime === "new" ? "New (default)" : "Old"}
             </p>
             <p className="text-xs opacity-60">
-              {inr(result.saving)} less than the other
+              {oldClosed ? "The old regime closed on the due date" : `${inr(result.saving)} less than the other`}
             </p>
           </div>
           <div>
             <p className="text-xs opacity-60">Due date</p>
             <p className="text-lg font-semibold">{choice.dueDate}</p>
           </div>
+          {!hasFile && (
           <div>
             <p className="text-xs opacity-60">
               {due >= 0 ? "Balance payable" : "Refund"}
@@ -223,6 +229,7 @@ export default function ItrPage() {
               {inr(Math.abs(due))}
             </p>
           </div>
+          )}
         </div>
         <p className="mt-2 text-sm opacity-80">{choice.why}</p>
         {regime === "old" && choice.form === "ITR-3" && (
@@ -238,6 +245,23 @@ export default function ItrPage() {
           </p>
         )}
       </Card>
+
+      {hasFile ? (
+        <div className="print:hidden">
+          <ItrFile
+            form={choice.form}
+            fy={fy}
+            data={data}
+            regime={regime}
+            rows112A={rows112A}
+            expenseRate={capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0}
+          />
+        </div>
+      ) : (
+        <p className="rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10">
+          The forms for FY {fy} are not published yet, so there is no file to download. The schedules below fill up through the year.
+        </p>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Schedule S: Salary">
@@ -367,6 +391,7 @@ export default function ItrPage() {
           </Card>
         )}
 
+        {!hasFile && (
         <Card title="Tax computation">
           <Row label="Total income" value={r.totalIncome} />
           <Row
@@ -410,6 +435,7 @@ export default function ItrPage() {
             </p>
           )}
         </Card>
+        )}
       </div>
 
       {rows112A.length > 0 && (
@@ -472,25 +498,7 @@ export default function ItrPage() {
         </Card>
       )}
 
-      {fy === "2025-26" && (
-        <div className="print:hidden">
-          <Itr2Export
-            form={choice.form}
-            fy={fy}
-            data={data}
-            regime={regime}
-            tax={r}
-            rows112A={rows112A}
-            stcgQ={stcgQ}
-            ltcgQ={ltcgQ}
-            divQ={divQ}
-            otherTds={data.otherTds}
-            expenseRate={
-              capSale > 0 ? data.charges.deductible.DELIVERY / capSale : 0
-            }
-          />
-        </div>
-      )}
+      {!hasFile && (
       <Card title="How to file (step by step)">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>
@@ -540,6 +548,7 @@ export default function ItrPage() {
           change deductions on the <Link href="/app/tax">My tax</Link> page.
         </p>
       </Card>
+      )}
     </div>
   );
 }
