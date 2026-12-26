@@ -1,6 +1,6 @@
 "use client";
 
-import { broughtForwardFor, isElssName, PLAN_KEYS, type PlanFigures, type PlanKey, type OtherFund, computeFno, computeGains, fromPaise, payslipMonths, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds, mergeDividends, mergeInterest, type CountedDividend, type DividendIncome, type InterestIncome, fdInterest, incomeKind, type AssetLike, type TdsRow } from "@kuberflow/core";
+import { broughtForwardFor, isElssName, PLAN_KEYS, type PlanFigures, type PlanKey, type OtherFund, computeFno, computeGains, fromPaise, payslipMonths, type LossEntry, type LossKind, fySplit, type OldRegimeDeductions, type OpenLot, type RealisedGain, type TaxInput, splitOtherFunds, mergeDividends, mergeInterest, type CountedDividend, type DividendIncome, type InterestIncome, fdInterest, incomeKind, type AssetLike, type TdsRow, payerOf, readableNarration } from "@kuberflow/core";
 import { loadAisIncome, type SavedAis } from "@/lib/ais-income";
 import { chargesFor, loadExactCharges, type FyCharges } from "@/lib/charges";
 import { loadLoans } from "@/lib/loans";
@@ -193,14 +193,20 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     const ids = new Set(cats.filter((c) => c.kind === "income" && re.test(c.name)).map((c) => c.id));
     return txns.filter((t) => t.category_id && ids.has(t.category_id));
   };
+  /** Only the bank's own interest is savings interest: a payout, or interest from a named company, is not (sec 80TTA). */
+  const isDeposit = (note: string) => /\b(fd|rd|td|term|deposit|fixed|recurring|payout)\b/i.test(note) || payerOf(note) !== "";
   const catName = new Map(cats.map((c) => [c.id, c.name]));
   const unsorted = fromPaise(txns.filter((t) => !incomeKind(catName.get(t.category_id ?? "") ?? "")).reduce((n, t) => n + t.amount_paise, 0));
   const accountName = new Map((accounts.data ?? []).map((a) => [a.id as string, a.name as string]));
+  // Bond interest that a depository passes on does not say whose bond it is, so it counts as unnamed.
+  const named = (note: string) => !/^(|CENTRAL|NATIONAL.*)$/.test(payerOf(note));
   const interestIncome = mergeInterest(
     inCategory(/interest|byaj/i).map((t) => ({
-      text: `${accountName.get(t.account_id) ?? ""} ${t.note ?? ""}`,
+      // The account's bank says who paid only when the narration names nobody.
+      text: `${named(t.note ?? "") ? "" : (accountName.get(t.account_id) ?? "")} ${readableNarration(t.note ?? "")}`,
       amount: fromPaise(t.amount_paise),
-      kind: /\b(fd|rd|td|term|deposit|fixed|recurring)\b/i.test(t.note ?? "") ? ("deposit" as const) : ("savings" as const),
+      kind: isDeposit(readableNarration(t.note ?? "")) ? ("deposit" as const) : ("savings" as const),
+      named: named(t.note ?? ""),
     })),
     ais?.rows ?? [],
     fds.map((f) => ({ bank: f.institution || f.name, amount: fromPaise(fdInterest(f, from, to)) })).filter((f) => f.amount > 0),
@@ -215,7 +221,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   };
   const dividendIncome = mergeDividends(
     (divs.data ?? []).map((d) => ({ pay_date: d.pay_date, symbol: d.symbol, gross: fromPaise(Number(d.gross_paise)), tds: fromPaise(Number(d.tds_paise ?? 0)) })),
-    inCategory(/dividend/i).map((t) => ({ date: t.txn_date, note: t.note ?? "", amount: fromPaise(t.amount_paise) })),
+    inCategory(/dividend/i).map((t) => ({ date: t.txn_date, note: readableNarration(t.note ?? ""), amount: fromPaise(t.amount_paise) })),
     ais?.rows ?? [],
     fy,
   );
@@ -227,7 +233,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     .map((t) => {
       const key = t.isin || t.symbol;
       if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
-      return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
+      return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" };
     });
   const elss = new Set(trades.filter((t) => t.segment === "MF" && isElssName(t.symbol)).map((t) => t.isin || t.symbol));
   const mfKeys = new Set(trades.filter((t) => t.segment === "MF").map((t) => t.isin || t.symbol));
@@ -238,7 +244,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const otherSum = (b: "STCG" | "LTCG") => otherReal.filter((g) => g.bucket === b).reduce((n, g) => n + g.gain, 0);
   // Debt mutual funds: gains are added to slab income.
   const debt = computeGains(
-    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" })),
   );
   const debtMfGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
   const fyGains = { INTRADAY: 0, STCG: 0, LTCG: 0 };

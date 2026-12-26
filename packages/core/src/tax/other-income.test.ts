@@ -108,6 +108,13 @@ describe("mergeInterest", () => {
   it("takes interest in an account without a bank's name as possibly the same", () => {
     expect(mergeInterest([{ text: "Bank INTEREST CREDIT", amount: 800, kind: "savings" }], [sbi, idbi])).toMatchObject({ total: 13704, unsure: 800 });
   });
+  it("counts interest from a named company by itself, beside AIS interest and the FD estimate", () => {
+    const bond = { text: "Bank ACHCr CHEMMANUR CREDITS", amount: 1496, kind: "deposit" as const, named: true };
+    expect(mergeInterest([bond], [sbi])).toMatchObject({ total: 789 + 1496, deposit: 1496, unsure: 0 });
+    expect(mergeInterest([bond], [], [{ bank: "SBI", amount: 7000 }])).toMatchObject({ deposit: 8496, expected: 7000 });
+    // Once the AIS has that company, it is counted once.
+    expect(mergeInterest([bond], [{ head: "deposit", source: "CHEMMANUR CREDITS AND INVESTMENTS LIMITED", amount: 1496, tds: 0 }]).total).toBe(1496);
+  });
   it("works with only one side", () => {
     expect(mergeInterest([{ text: "Bank FD INT", amount: 50, kind: "deposit" }], []).deposit).toBe(50);
     expect(mergeInterest([], [sbi]).savings).toBe(789);

@@ -266,6 +266,8 @@ export interface BankInterest {
   text: string;
   amount: number;
   kind: "savings" | "deposit";
+  /** The narration names who paid it, for example a company whose bond it is, so it is not taken for some other payer's interest. */
+  named?: boolean;
 }
 /** An FD's interest for the whole year at its rate. */
 export interface ExpectedInterest {
@@ -325,13 +327,16 @@ export function mergeInterest(own: BankInterest[], ais: AisIncome[], fds: Expect
     deposit += (useAis ? told : got) - sav;
     if (useAis || (theirs.length === 1 && mine.length))
       theirs.forEach((t) => counted.push({ text: t.source, amount: useAis ? t.amount - t.savings : got - sav, tds: t.tds, named: true }));
-    else mine.filter((o) => o.kind === "deposit").forEach((o) => counted.push({ text: o.text, amount: o.amount, tds: 0, named: false }));
+    else mine.filter((o) => o.kind === "deposit").forEach((o) => counted.push({ text: o.text, amount: o.amount, tds: 0, named: o.named ?? false }));
     return Math.min(got, told);
   };
   list.forEach((b, i) => {
     if (at.includes(i)) larger(own.filter((_, k) => at[k] === i), [b]);
   });
-  const unsure = larger(own.filter((_, k) => at[k] === -1), list.filter((_, i) => !at.includes(i)));
+  // Interest from a payer that the AIS does not have counts by itself; the rest may be what the AIS shows under another name.
+  const alone = own.filter((o, k) => at[k] === -1 && o.named);
+  larger(alone, []);
+  const unsure = larger(own.filter((o, k) => at[k] === -1 && !o.named), list.filter((_, i) => !at.includes(i)));
 
   // Saved FDs: what is still to come at each bank, beyond the deposit interest already counted for it.
   const same = (a: string, b: string) => nameScore(a, b) > 0 || nameScore(b, a) > 0;

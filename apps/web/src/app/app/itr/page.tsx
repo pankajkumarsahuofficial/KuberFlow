@@ -203,7 +203,7 @@ export default function ItrPage() {
       <Card>
         <div className="grid gap-3 sm:grid-cols-4">
           <div>
-            <p className="text-xs opacity-60">Aapka form</p>
+            <p className="text-xs opacity-60">Your form</p>
             <p className="text-2xl font-semibold">{choice.form}</p>
           </div>
           <div>
@@ -265,6 +265,8 @@ export default function ItrPage() {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
+        {!hasFile && (
+          <>
         <Card title="Schedule S: Salary">
           <Row
             label={
@@ -312,6 +314,8 @@ export default function ItrPage() {
             </>
           )}
         </Card>
+          </>
+        )}
 
         {data.otherRealised.length > 0 && (
           <Card title="Schedule CG: Gold, silver, overseas funds and bonds">
@@ -475,9 +479,7 @@ export default function ItrPage() {
                       )}
                     </td>
                     <td className="text-xs">
-                      {x.isin || (
-                        <span className="text-amber-700">Add ISIN</span>
-                      )}
+                      {x.isin || (x.grandfathered ? <span className="text-amber-700">Add ISIN</span> : "Not needed")}
                     </td>
                     <td className="text-right tabular-nums">{x.qty}</td>
                     <td className="text-right tabular-nums">
