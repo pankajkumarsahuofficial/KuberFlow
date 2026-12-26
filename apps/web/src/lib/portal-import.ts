@@ -1,6 +1,7 @@
 "use client";
 
-import { fromPaise, isEkoshFile, isPortalAisFile, parsePortalAis, planPortalSalary, readEkoshSalary, toPaise, type PortalAis, type SalaryMonth } from "@kuberflow/core";
+import { aisIncomeFromPortal, fromPaise, isEkoshFile, isPortalAisFile, parsePortalAis, planPortalSalary, readEkoshSalary, toPaise, type PortalAis, type SalaryMonth } from "@kuberflow/core";
+import { saveAisIncome } from "@/lib/ais-income";
 import { db, userId } from "@/lib/db";
 import { readTable } from "@/lib/read-table";
 import { listRecords, openRecord, type RecordFile } from "@/lib/tax-records";
@@ -73,6 +74,29 @@ export async function importPortalSalary(): Promise<SalaryImport | null> {
     out.kept.push(...plan.kept);
   }
   return out;
+}
+
+const AIS_SOURCE = "portal_ais";
+
+/** Uses the interest, dividend and TDS of a newly fetched AIS in the tax figures, once per file. Returns the years updated. */
+export async function importPortalAis(): Promise<string[]> {
+  const files = (await listRecords()).filter((f) => isPortalAisFile(f.name));
+  if (!files.length) return [];
+  const done = await db().from("imports").select("file_name").eq("source", AIS_SOURCE);
+  if (done.error) throw new Error(done.error.message);
+  const seen = new Set(done.data.map((d) => d.file_name as string));
+  const uid = await userId();
+  const years: string[] = [];
+  for (const fy of new Set(files.map((f) => f.fy))) {
+    const latest = await latestPortalAis(files, fy);
+    if (!latest || seen.has(latest.file.name)) continue;
+    const rows = aisIncomeFromPortal(latest.ais);
+    await saveAisIncome(fy, rows, latest.file.name);
+    const log = await db().from("imports").insert({ user_id: uid, source: AIS_SOURCE, file_name: latest.file.name, rows_imported: rows.length, rows_skipped: 0 });
+    if (log.error) throw new Error(log.error.message);
+    if (rows.length) years.push(fy);
+  }
+  return years;
 }
 
 /** The newest AIS read from the portal for one year. */

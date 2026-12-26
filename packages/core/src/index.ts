@@ -19,6 +19,7 @@ export * from "./loans";
 export * from "./tax/losses";
 export * from "./tax/form16";
 export * from "./tax/ais";
+export * from "./tax/other-income";
 export * from "./broker/bhav";
 export * from "./broker/upstox";
 export * from "./broker/upstox-pnl";

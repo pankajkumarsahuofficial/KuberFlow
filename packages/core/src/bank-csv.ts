@@ -148,7 +148,7 @@ export function parseBankTable(table: string[][]): BankParseResult {
 /** Keyword rules for the default categories created at sign-up. First match wins. */
 const RULES: Array<[RegExp, string]> = [
   [/salary|sal cr|payroll/i, "Salary"],
-  [/dividend|\bdiv\b/i, "Dividend"],
+  [/dividend|(?:\b|\d(?:st|nd|rd))(?:fin|final|int|interim|spl)?div(?:\b|\d)/i, "Dividend"],
   [/interest|int\.? ?(pd|cr)/i, "Interest"],
   [/\bemi\b|loan|bajaj fin|home ?loan/i, "EMI"],
   [/\brent\b|nobroker/i, "Rent"],

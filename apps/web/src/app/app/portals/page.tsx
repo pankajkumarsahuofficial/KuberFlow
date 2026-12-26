@@ -1,6 +1,6 @@
 "use client";
 
-import { RECORD_KINDS } from "@kuberflow/core";
+import { aisCategory, RECORD_KINDS } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import LoginId, { useLoginIds } from "@/components/login-id";
@@ -172,7 +172,13 @@ export default function PortalsPage() {
                       </td>
                       <td className="text-right tabular-nums">{inr(r.amount)}</td>
                       <td className="text-right">–</td>
-                      <td />
+                      <td className="pl-2 text-right text-xs">
+                        {r.amount > 0 && mine?.ais && ["interest", "dividend"].includes(aisCategory("", r.what)) && (
+                          <Link href="/app/tax" className="underline">
+                            Used in My tax
+                          </Link>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>

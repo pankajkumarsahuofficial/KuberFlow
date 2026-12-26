@@ -53,6 +53,36 @@ function Line({
 
 const formatRs = (n: number) => formatINR(toPaise(n));
 
+/** Where interest and dividend came from, since the same money can be in several places. */
+function OtherIncomeNote({ data }: { data: TaxData }) {
+  const d = data.dividendIncome;
+  const i = data.interestIncome;
+  const unsure = d.unsure + i.unsure;
+  if (!d.total && !i.total && !data.otherTds) return null;
+  return (
+    <div className="pb-1 text-xs opacity-70">
+      <p>
+        Interest: bank entries {inr(i.raw.bank)}, AIS {inr(i.raw.ais)}.
+        Dividend: Dividend page {inr(d.raw.page)}, bank entries{" "}
+        {inr(d.raw.bank)}, AIS {inr(d.raw.ais)}. The same money is counted once.
+        {data.otherTds > 0 && <> TDS on these: {inr(data.otherTds)}.</>}{" "}
+        <Link href="/app/ais" className="underline">
+          {data.ais ? "See AIS" : "Add your AIS"}
+        </Link>
+      </p>
+      {unsure >= 1 && (
+        <p className="text-amber-700 dark:text-amber-400">
+          {inr(unsure)} in the AIS could not be matched by name with your
+          entries, so it was taken as the same money.{" "}
+          <Link href="/app/ais" className="underline">
+            Check the names
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function MyTaxPage() {
   const [fy, setFy] = useState(fyOf(today()));
   const [annualise, setAnnualise] = useState(true);
@@ -113,7 +143,7 @@ export default function MyTaxPage() {
 
   const result = compareRegimes(data.input);
   const best = result[result.better];
-  const due = best.totalTax - data.tdsPaid - data.taxPaid;
+  const due = best.totalTax - data.tdsPaid - data.otherTds - data.taxPaid;
   const i = data.input;
   const d = i.deductions ?? {};
   const cf = best.carryForward;
@@ -143,8 +173,8 @@ export default function MyTaxPage() {
         </div>
       </div>
       <p className="text-sm opacity-70">
-        Built automatically from your payslips, trades, dividends and interest
-        entries.{" "}
+        Built automatically from your payslips, trades, dividends, bank entries
+        and AIS.{" "}
         <Link href="/tax" className="underline">
           Use the calculator to try your own numbers
         </Link>
@@ -197,7 +227,7 @@ export default function MyTaxPage() {
               {inr(Math.abs(due))}
             </p>
             <p className="text-xs opacity-60">
-              TDS deducted: {inr(data.tdsPaid)}
+              TDS deducted: {inr(data.tdsPaid + data.otherTds)}
               {data.taxPaid > 0 && <> · Tax paid: {inr(data.taxPaid)}</>} ·{" "}
               <Link href="/app/advance-tax" className="underline">
                 Advance tax
@@ -268,9 +298,10 @@ export default function MyTaxPage() {
           )}
           <Line label="Dividend" value={data.dividends} href="/app/dividends" />
           <Line
-            label="Interest (entries in the 'Interest' category)"
+            label="Interest"
             value={data.interest}
           />
+          <OtherIncomeNote data={data} />
           <Line
             label="Shares STCG"
             value={i.stcgEquity ?? 0}
