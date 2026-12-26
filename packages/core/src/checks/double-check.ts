@@ -167,6 +167,9 @@ function diffNote(mine: number, sources: Compared[], tolerance: number): string 
     .join(" ");
 }
 
+/** A missing amount up to this many rupees is shown, but not among the things to fix first. */
+const SMALL = 100;
+
 export function doubleCheck(f: CheckFacts): Check[] {
   const out: Check[] = [];
   const fyEnd = `${Number(f.fy.slice(0, 4)) + 1}-03-31`;
@@ -177,15 +180,18 @@ export function doubleCheck(f: CheckFacts): Check[] {
 
   const amount = (id: string, group: CheckGroup, title: string, mine: number, sources: Compared[], href: string, more: { tolerance?: number; note?: string; details?: string[] } = {}) => {
     const tolerance = more.tolerance ?? EXACT;
-    const status = judge(mine, sources, tolerance);
+    const judged = judge(mine, sources, tolerance);
+    const gap = Math.max(0, ...sources.map((s) => s.amount - (s.mine ?? mine)));
+    const small = judged === "missing" && gap <= SMALL;
+    const status = small ? "open" : judged;
     const taken = sources.find((s) => s.used);
     const own =
-      status !== "open"
+      status !== "open" || small
         ? diffNote(mine, sources, tolerance)
         : taken
           ? `Tax uses ${taken.name} for what your own entries do not have, and nothing else confirms that part.`
           : "No second source yet, so this figure is not verified.";
-    out.push({ id, group, title, status, mine, sources, note: [status === "none" ? "" : own, more.note].filter(Boolean).join(" "), details: more.details ?? [], href });
+    out.push({ id, group, title, status, mine, sources, note: [status === "none" ? "" : own, small ? "It is a small amount, but add it before filing so that the return agrees." : "", more.note].filter(Boolean).join(" "), details: more.details ?? [], href });
   };
   /** One head in AIS and 26AS. 26AS lists only what went through a TDS return, so it is final for salary alone. */
   const outside = (head: Exclude<ReportedHead, "ignore">): Compared[] =>

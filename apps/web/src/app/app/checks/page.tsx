@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, inputCls } from "@/components/ui";
 import { checkYears, loadChecks } from "@/lib/checks-data";
+import { fyOf, today } from "@/lib/db";
 import { useCanUseRecords } from "@/lib/support";
 
 const inr = (n: number) => `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n)).toLocaleString("en-IN")}`;
@@ -86,7 +87,8 @@ export default function ChecksPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [result, setResult] = useState<{ fy: string; checks: Check[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const fy = picked ?? years[0] ?? null;
+  // This year is always the first choice, so its checks need not wait for the list of years.
+  const fy = picked ?? fyOf(today());
 
   useEffect(() => {
     if (allowed === null) return;
@@ -125,7 +127,7 @@ export default function ChecksPage() {
           <label className="flex items-center gap-2 text-sm">
             Year
             <select className={inputCls} value={fy} onChange={(e) => setPicked(e.target.value)}>
-              {years.map((y) => (
+              {(years.length ? years : [fy]).map((y) => (
                 <option key={y} value={y}>
                   FY {y}
                 </option>
