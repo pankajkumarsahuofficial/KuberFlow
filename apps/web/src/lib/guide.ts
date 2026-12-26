@@ -212,6 +212,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         steps: ["Upload the AIS PDF with its password and fix anything marked Differs."],
       },
       {
+        id: "checks",
+        href: "/app/checks",
+        title: "Double check",
+        what: "Compares every income head and every data source with a second source, such as AIS, 26AS, Form 16, bank entries and your brokers' reports. Shows what is missing, different, saved twice or old.",
+        steps: ["Choose the year and fix what is marked in red first.", "Check yourself means that KuberFloww has nothing to compare that figure with."],
+      },
+      {
         id: "itr",
         href: "/app/itr",
         title: "ITR",

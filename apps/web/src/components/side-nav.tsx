@@ -42,6 +42,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Tax",
     [
       ["/app/tax-plan", "Tax plan"],
+      ["/app/checks", "Double check"],
       ["/app/tax", "My tax"],
       ["/app/tax-years", "Tax by year"],
       ["/app/harvest", "Save tax"],
