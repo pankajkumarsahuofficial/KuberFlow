@@ -229,7 +229,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         id: "itr",
         href: "/app/itr",
         title: "ITR",
-        what: "Which ITR form to file, the numbers for each schedule, the Schedule 112A file for share sales, and a step-by-step filing guide.",
+        what: "Picks your ITR form, fills its schedules, and makes a checked file for the income tax portal. Also for correcting a return you already filed.",
         steps: ["Open it when you file in June to August. Copy the numbers into the income tax portal or give the printout to your CA."],
       },
     ],
