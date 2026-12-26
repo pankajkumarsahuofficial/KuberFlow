@@ -1,459 +1,301 @@
-import { buildItr2_2026, type Itr2Input } from "./itr2-2026";
+import {
+  bankRows,
+  challanTable,
+  creationInfo,
+  dateRange,
+  deductionProofs,
+  exemptAllowances,
+  filedUnder,
+  formInfo,
+  hraTable,
+  interestAndFees,
+  otherTds1,
+  otherTds4,
+  personalInfo,
+  pran,
+  properties,
+  review,
+  salaryTds,
+  taxesPaid,
+  verification,
+} from "./blocks";
+import { itrFigures, type ItrFigures } from "./figures";
+import { inr, pos, presumptiveIncome, presumptiveMinimum, sum, type ItrInput, type ItrOutput } from "./input";
 
 /**
  * ITR-1 (Sahaj) and ITR-4 (Sugam) for AY 2026-27 (FY 2025-26), in the official e-filing JSON schemas.
- * The head-wise figures, tax, interest and taxes paid come from the ITR-2 builder, so all four forms
- * agree with each other. The official Offline Utility recomputes everything when the file is opened.
+ * The figures come from `itrFigures`, like those of ITR-2 and ITR-3, so all four forms agree with each other.
  */
 
-export const ITR1_DUE_DATE_2026 = "2026-07-31";
-export const ITR4_DUE_DATE_2026 = "2026-08-31";
-
-/** One presumptive business or profession (sec 44AD or 44ADA). */
-export interface PresumptiveBusiness {
-  section: "44AD" | "44ADA";
-  name: string;
-  /** Business code from the ITR list, e.g. 09028 (other retail trade) or 16019_1 (other profession). */
-  code: string;
-  /** Turnover or gross receipts received by bank, UPI or other digital modes. */
-  digitalReceipts: number;
-  /** Turnover or gross receipts received in cash. */
-  cashReceipts: number;
-  /** Income declared; raised to the legal minimum (6%/8% for 44AD, 50% for 44ADA) when lower. */
-  income: number;
+/** Why the person cannot use one of the two short forms. */
+function notAllowed(x: ItrInput, f: ItrFigures, bigger: string): string[] {
+  const g = f.gains;
+  const why: string[] = [];
+  const say = (t: string) => why.push(`${t} cannot be shown in ${f.form}. Use ${bigger}.`);
+  if (g.st20.sale || g.stApp.sale) say("Short-term gains and losses, and debt fund sales,");
+  if (g.ltFunds.sale || g.ltBonds.sale) say("Long-term gains on gold, funds or bonds (section 112)");
+  if (g.lt112AGain < 0) say("A long-term capital loss");
+  if (g.lt112AGain > 125_000) say("Long-term gains on shares above ₹1.25 lakh");
+  if (f.past.stcl + f.past.ltcl + sum(x.pastLosses, (l) => pos(l.speculative) + pos(l.nonSpeculative)) > 0) say("Losses of earlier years");
+  if (f.carry.hp > 0) say("A house property loss to carry forward");
+  if (f.totalIncome > 5_000_000) say("Total income above ₹50 lakh");
+  if (x.trading) say("F&O and intraday trading");
+  return why;
 }
 
-export interface Itr4Input extends Itr2Input {
-  businesses: PresumptiveBusiness[];
-}
+const VIA_KEYS = [
+  "Section80C", "Section80CCC", "Section80CCDEmployeeOrSE", "Section80CCD1B", "Section80CCDEmployer", "Section80D", "Section80DD",
+  "Section80DDB", "Section80E", "Section80G", "Section80GG", "Section80GGC", "Section80U", "Section80TTA", "Section80TTB", "AnyOthSec80CCH",
+];
 
-const int = (n: number) => Math.round(Number.isFinite(n) ? n : 0);
-const pos = (n: number) => Math.max(0, int(n));
-
-/** Smallest income the law allows for a presumptive business. */
-export function presumptiveMinimum(b: PresumptiveBusiness): number {
-  if (b.section === "44ADA")
-    return Math.ceil((pos(b.digitalReceipts) + pos(b.cashReceipts)) * 0.5);
-  return Math.ceil(pos(b.digitalReceipts) * 0.06 + pos(b.cashReceipts) * 0.08);
-}
-
-type Common = ReturnType<typeof common>;
-
-function common(
-  x: Itr2Input,
-  dueDate: string,
-  extraIncome: number,
-  form: "ITR-1" | "ITR-4",
-) {
-  const base = buildItr2_2026({ ...x, dueDate });
-  const warnings = [...base.warnings];
-  const f = base.figures;
-  const j = (base.json as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
-  const s = j.ScheduleS;
-  const ti = j["PartB-TI"];
-  const tti = j.PartB_TTI;
-  const c = tti.ComputationOfTaxLiability;
-  const old = x.regime === "old";
-  const p = x.person;
-
-  const ltcg = f.ltCur;
-  const gtiExLtcg = f.salaryHead + f.hp + f.osHead + extraIncome;
-  const usr = {
-    Section80C: old ? pos(x.deductions.sec80C) : 0,
-    Section80CCC: 0,
-    Section80CCDEmployeeOrSE: 0,
-    Section80CCD1B: old ? pos(x.deductions.sec80CCD1B) : 0,
-    Section80CCDEmployer: 0,
-    Section80D: old ? pos(x.deductions.sec80D) : 0,
-    Section80DD: 0,
-    Section80DDB: 0,
-    Section80E: old ? pos(x.deductions.sec80E) : 0,
-    Section80G: 0,
-    Section80GG: 0,
-    Section80GGC: 0,
-    Section80U: 0,
-    Section80TTA: 0,
-    Section80TTB: 0,
-    AnyOthSec80CCH: 0,
-    ...(form === "ITR-1" ? { Section80EE: 0, Section80GGA: 0 } : {}),
-  };
-  const allowed = {
-    ...usr,
-    ...(form === "ITR-1" ? { Section80EEA: 0, Section80EEB: 0 } : {}),
-    Section80C: Math.min(usr.Section80C, 150_000),
-    Section80CCD1B: Math.min(usr.Section80CCD1B, 50_000),
-    Section80D: Math.min(usr.Section80D, 100_000),
-  };
-  const sumOf = (o: Record<string, number>) =>
-    Object.values(o).reduce((a, b) => a + b, 0);
-  const via = Math.min(sumOf(allowed), gtiExLtcg);
-  const totalIncome = gtiExLtcg + ltcg - via;
-  if (totalIncome > 5_000_000)
-    warnings.push(
-      "Total income is above ₹50 lakh, so this form cannot be used. Use ITR-2 or ITR-3.",
-    );
-
-  // Late fee under 234F depends on total income, which includes business income here.
-  const late = x.filingDate > dueDate;
-  const fee234F = late
-    ? totalIncome > 500_000
-      ? 5_000
-      : totalIncome > 250_000
-        ? 1_000
-        : 0
-    : 0;
-  const ip = c.IntrstPay;
-  const interestTotal =
-    ip.IntrstPayUs234A + ip.IntrstPayUs234B + ip.IntrstPayUs234C + fee234F;
-  const onTotal = c.TaxPayableOnTI.TaxPayableOnTotInc as number;
-  const liability = c.NetTaxLiability as number;
-  const paid = f.advance + f.tds + f.self;
-  const due = liability + interestTotal;
-  const refund = Math.max(0, paid - due);
-  const balance = Math.max(0, due - paid);
-
-  const othSrc = [
-    ...(pos(x.interest.savings)
-      ? [{ OthSrcNatureDesc: "SAV", OthSrcOthAmount: pos(x.interest.savings) }]
-      : []),
-    ...(pos(x.interest.deposit)
-      ? [{ OthSrcNatureDesc: "IFD", OthSrcOthAmount: pos(x.interest.deposit) }]
-      : []),
-    ...(f.div
-      ? [
-          {
-            OthSrcNatureDesc: "DIV",
-            OthSrcOthAmount: f.div,
-            DividendInc: j.ScheduleOS.DividendIncUs115BBDA
-              ? {
-                  DateRange: {
-                    Upto15Of6: pos(x.dividendQuarters[0] ?? 0),
-                    Upto15Of9: pos(x.dividendQuarters[1] ?? 0),
-                    Up16Of9To15Of12: pos(x.dividendQuarters[2] ?? 0),
-                    Up16Of12To15Of3: pos(x.dividendQuarters[3] ?? 0),
-                    Up16Of3To31Of3: pos(x.dividendQuarters[4] ?? 0),
-                  },
-                }
-              : undefined,
-          },
-        ]
-      : []),
-  ];
-
-  const income = {
-    GrossSalary: s.TotalGrossSalary,
-    Salary: s.TotalGrossSalary,
+function incomeBlock(x: ItrInput, f: ItrFigures) {
+  const s = f.salary;
+  const o = f.other;
+  const first = f.form === "ITR-1";
+  const via = (d: Record<string, number>, extra: string[]) =>
+    Object.fromEntries([...VIA_KEYS, ...extra].map((k) => [k, d[k] ?? 0]));
+  const hp = properties(x, f);
+  const allowances = exemptAllowances(f);
+  const others = [
+    { OthSrcNatureDesc: "SAV", OthSrcOthAmount: o.savings },
+    { OthSrcNatureDesc: "IFD", OthSrcOthAmount: o.deposit },
+    { OthSrcNatureDesc: "TAX", OthSrcOthAmount: o.refundInterest },
+    { OthSrcNatureDesc: "DIV", OthSrcOthAmount: o.dividends, DividendInc: dateRange(f.quarters.dividends) },
+    { OthSrcNatureDesc: "OTH", OthSrcOthNatOfInc: "Commission and other income", OthSrcOthAmount: o.anyOther },
+  ].filter((r) => r.OthSrcOthAmount > 0);
+  return {
+    GrossSalary: s.gross,
+    Salary: s.gross,
     PerquisitesValue: 0,
     ProfitsInSalary: 0,
-    NetSalary: s.NetSalary,
-    DeductionUs16: s.DeductionUS16,
-    DeductionUs16ia: s.DeductionUnderSection16ia,
-    ProfessionalTaxUs16iii: s.ProfessionalTaxUs16iii,
-    IncomeFromSal: f.salaryHead,
-    TotalIncomeChargeableUnHP: f.hp,
-    IncomeOthSrc: f.osHead,
-    ...(othSrc.length ? { OthersInc: { OthersIncDtlsOthSrc: othSrc } } : {}),
+    ...(allowances ? { AllwncExemptUs10: { AllwncExemptUs10Dtls: allowances, TotalAllwncExemptUs10: s.exempt } } : {}),
+    NetSalary: s.net,
+    DeductionUs16: s.std + s.pt,
+    DeductionUs16ia: s.std,
+    ProfessionalTaxUs16iii: s.pt,
+    IncomeFromSal: s.head,
+    ...(hp.length ? { PropertyDetails: hp } : {}),
+    TotalIncomeChargeableUnHP: f.house.net,
+    IncomeOthSrc: o.head,
+    ...(others.length ? { OthersInc: { OthersIncDtlsOthSrc: others } } : {}),
     DeductionUs57iia: 0,
-    GrossTotIncome: gtiExLtcg,
-    GrossTotIncomeIncLTCG112A: gtiExLtcg + ltcg,
-    UsrDeductUndChapVIA: { ...usr, TotalChapVIADeductions: sumOf(usr) },
-    DeductUndChapVIA: { ...allowed, TotalChapVIADeductions: via },
-    TotalIncome: totalIncome,
-  };
-  if (s.AllwncExtentExemptUs10 > 0)
-    warnings.push(
-      "Old regime: enter the exempt allowances (HRA etc.) item by item in the Offline Utility; they are already taken off net salary.",
-    );
-  if (f.hp > 0)
-    warnings.push(
-      "Rent: add the property details (address, tenant) in the Offline Utility.",
-    );
-
-  const taxComputation = {
-    TotalTaxPayable: onTotal,
-    Rebate87A: c.Rebate87A,
-    TaxPayableOnRebate: c.TaxPayableOnRebate,
-    EducationCess: c.EducationCess,
-    GrossTaxLiability: c.GrossTaxLiability,
-    Section89: 0,
-    NetTaxLiability: liability,
-  };
-  const intrstPay = {
-    IntrstPayUs234A: ip.IntrstPayUs234A,
-    IntrstPayUs234B: ip.IntrstPayUs234B,
-    IntrstPayUs234C: ip.IntrstPayUs234C,
-    LateFilingFee234F: fee234F,
-  };
-
-  const challans = (j.ScheduleIT?.TaxPayment ?? []) as unknown[];
-  const tdsSal = j.ScheduleTDS1;
-
-  const ltcgRows = x.ltcgRows;
-  const ltcgBlock =
-    ltcgRows.length > 0
-      ? {
-          LTCG112A: {
-            TotSaleCnsdrn: int(ltcgRows.reduce((n, r) => n + r.saleValue, 0)),
-            TotCstAcqisn: int(
-              ltcgRows.reduce((n, r) => n + r.cost + r.expenses, 0),
-            ),
-            LongCap112A: Math.min(Math.max(0, ltcg), 125_000),
-          },
-        }
-      : {};
-  if (ltcg > 125_000)
-    warnings.push(
-      "Long-term gains are above ₹1.25 lakh, so this form cannot be used. Use ITR-2.",
-    );
-
-  return {
-    base,
-    warnings,
-    f,
-    p,
-    old,
-    late,
-    income,
-    taxComputation,
-    intrstPay,
-    interestTotal,
-    due,
-    paid,
-    refund,
-    balance,
-    challans,
-    tdsSal,
-    ltcgBlock,
-    tti,
-    creationInfo: j.CreationInfo,
-    personalInfo: j.PartA_GEN1.PersonalInfo,
-    verification: j.Verification,
-  };
-}
-
-function personal(c: Common, withStatus: boolean, employerNature?: string) {
-  const { Status, ...rest } = c.personalInfo;
-  return {
-    ...rest,
-    EmployerCategory: employerNature ?? "NA",
-    ...(withStatus ? { Status } : {}),
-  };
-}
-
-function taxPaidBlock(c: Common) {
-  return {
-    TaxesPaid: {
-      AdvanceTax: c.f.advance,
-      TDS: c.f.tds,
-      TCS: 0,
-      SelfAssessmentTax: c.f.self,
-      TotalTaxesPaid: c.paid,
+    GrossTotIncome: f.gti - f.final.lt,
+    GrossTotIncomeIncLTCG112A: f.gti,
+    UsrDeductUndChapVIA: {
+      ...via(f.claimed, first ? ["Section80EE", "Section80GGA"] : []),
+      ...pran(x, f),
+      TotalChapVIADeductions: sum(Object.values(f.claimed), (n) => n),
     },
-    BalTaxPayable: c.balance,
+    DeductUndChapVIA: {
+      ...via(f.allowed, first ? ["Section80EE", "Section80EEA", "Section80EEB", "Section80GGA"] : []),
+      TotalChapVIADeductions: f.via,
+    },
+    TotalIncome: f.totalIncome,
   };
 }
 
-function refundBlock(c: Common) {
-  const b = c.tti.Refund.BankAccountDtls;
+function rest(x: ItrInput, f: ItrFigures) {
+  const t = f.tax;
+  const hra = hraTable(f, true);
+  const rows = f.gains.rows112A;
   return {
-    RefundDue: c.refund,
-    BankAccountDtls: b.AddtnlBankDetails
-      ? { AddtnlBankDetails: b.AddtnlBankDetails }
-      : {},
+    computation: {
+      TotalTaxPayable: t.onTotal,
+      Rebate87A: t.rebate,
+      TaxPayableOnRebate: t.afterRebate,
+      EducationCess: t.cess,
+      GrossTaxLiability: t.liability,
+      Section89: 0,
+      NetTaxLiability: t.liability,
+      ...(f.form === "ITR-1" ? { TotalIntrstPay: f.interest.total } : {}),
+      IntrstPay: interestAndFees(f),
+      TotTaxPlusIntrstPay: f.due,
+    },
+    shared: {
+      TaxPaid: { TaxesPaid: taxesPaid(f), BalTaxPayable: f.balance },
+      Refund: { RefundDue: f.refund, BankAccountDtls: x.banks.length ? { AddtnlBankDetails: bankRows(x) } : {} },
+      ...deductionProofs(x, f),
+      ...(hra ? { ScheduleEA10_13A: hra } : {}),
+      ...(rows.length
+        ? {
+            LTCG112A: {
+              TotSaleCnsdrn: sum(rows, (r) => r.sale),
+              TotCstAcqisn: sum(rows, (r) => r.deductions),
+              LongCap112A: Math.min(f.final.lt, 125_000),
+            },
+          }
+        : {}),
+      Verification: verification(x, false),
+    },
   };
 }
 
-function tdsBlocks(c: Common, x: Itr2Input, othName: string) {
-  return {
-    ...(c.tdsSal ? { TDSonSalaries: c.tdsSal } : {}),
-    ...(pos(x.otherTds)
-      ? {
-          [othName]: { TotalTDSonOthThanSals: pos(x.otherTds) },
-        }
-      : {}),
-  };
-}
-
-function challanTotal(c: Common) {
-  return (c.challans as { Amt: number }[]).reduce((n, q) => n + q.Amt, 0);
-}
-
-export function buildItr1_2026(x: Itr2Input): {
-  json: unknown;
-  warnings: string[];
-} {
-  const c = common(x, ITR1_DUE_DATE_2026, 0, "ITR-1");
-  if (x.stcg.gain !== 0 || x.debtMf.gain !== 0)
-    c.warnings.push(
-      "Short-term gains or debt fund gains cannot be shown in ITR-1. Use ITR-2.",
-    );
-  if (
-    c.f.stclCf + c.f.ltclCf > 0 ||
-    x.broughtForward.stcl + x.broughtForward.ltcl > 0
-  )
-    c.warnings.push(
-      "Capital losses (this year or earlier) cannot be shown in ITR-1. Use ITR-2.",
-    );
+export function buildItr1_2026(x: ItrInput): ItrOutput {
+  const f = itrFigures(x, "ITR-1");
+  const notes = review(x, f, "ITR-1");
+  notes.stop.push(...notAllowed(x, f, "ITR-2"));
+  if (x.businesses?.length) notes.stop.push("Business or professional income cannot be shown in ITR-1. Use ITR-4 or ITR-3.");
+  const { computation, shared } = rest(x, f);
+  const it = challanTable(f);
+  const tds1 = salaryTds(x, f);
+  const tds2 = otherTds1(f);
   const json = {
     ITR: {
       ITR1: {
-        CreationInfo: c.creationInfo,
-        Form_ITR1: {
-          FormName: "ITR-1",
-          Description:
-            "For Indls having Income from Salary, Pension, family pension and Interest",
-          AssessmentYear: "2026",
-          SchemaVer: "Ver1.0",
-          FormVer: "Ver1.0",
-        },
-        PersonalInfo: personal(c, false, x.employer?.nature),
+        CreationInfo: creationInfo(x),
+        Form_ITR1: formInfo("ITR-1", "For Indls having Income from Salary, Pension, family pension and Interest"),
+        PersonalInfo: { ...personalInfo(x), EmployerCategory: x.employer?.nature ?? "NA" },
         FilingStatus: {
-          ReturnFileSec: c.late ? 12 : 11,
-          OptOutNewTaxRegime: c.old ? "Y" : "N",
+          ...filedUnder(x, f),
+          OptOutNewTaxRegime: f.old ? "Y" : "N",
           SeventhProvisio139: "N",
           AsseseeRepFlg: "N",
-          ItrFilingDueDate: ITR1_DUE_DATE_2026,
+          ItrFilingDueDate: f.dueDate,
         },
-        ITR1_IncomeDeductions: c.income,
-        ITR1_TaxComputation: {
-          ...c.taxComputation,
-          TotalIntrstPay: c.interestTotal,
-          IntrstPay: c.intrstPay,
-          TotTaxPlusIntrstPay: c.due,
-        },
-        TaxPaid: taxPaidBlock(c),
-        Refund: refundBlock(c),
-        ...tdsBlocks(c, x, "TDSonOthThanSals"),
-        ...(c.challans.length
-          ? {
-              TaxPayments: {
-                TaxPayment: c.challans,
-                TotalTaxPayments: challanTotal(c),
-              },
-            }
-          : {}),
-        ...c.ltcgBlock,
-        Verification: c.verification,
+        ITR1_IncomeDeductions: incomeBlock(x, f),
+        ITR1_TaxComputation: computation,
+        ...shared,
+        ...(tds1 ? { TDSonSalaries: tds1 } : {}),
+        ...(tds2 ? { TDSonOthThanSals: tds2 } : {}),
+        ...(it ? { TaxPayments: it } : {}),
       },
     },
   };
-  return { json, warnings: c.warnings };
+  return { json, ...notes, figures: f };
 }
 
-export function buildItr4_2026(x: Itr4Input): {
-  json: unknown;
-  warnings: string[];
-} {
-  const ad = x.businesses.filter((b) => b.section === "44AD");
-  const ada = x.businesses.filter((b) => b.section === "44ADA");
-  const incomeOf = (b: PresumptiveBusiness) =>
-    Math.max(pos(b.income), presumptiveMinimum(b));
-  const adDigital = ad.reduce((n, b) => n + pos(b.digitalReceipts), 0);
-  const adCash = ad.reduce((n, b) => n + pos(b.cashReceipts), 0);
-  const adIncome = ad.reduce((n, b) => n + incomeOf(b), 0);
-  const adaDigital = ada.reduce((n, b) => n + pos(b.digitalReceipts), 0);
-  const adaCash = ada.reduce((n, b) => n + pos(b.cashReceipts), 0);
-  const adaIncome = ada.reduce((n, b) => n + incomeOf(b), 0);
-  const business = adIncome + adaIncome;
+/** Turnover, receipts and income of the presumptive businesses, as ITR-4 and the P&L of ITR-3 show them. */
+export function presumptiveBlocks(x: ItrInput) {
+  const of = (s: string) => (x.businesses ?? []).filter((b) => b.section === s && pos(b.digitalReceipts) + pos(b.cashReceipts) > 0);
+  const ad = of("44AD");
+  const ada = of("44ADA");
+  const t = (rows: typeof ad) => ({
+    bank: sum(rows, (b) => pos(b.digitalReceipts)),
+    cash: sum(rows, (b) => pos(b.cashReceipts)),
+    income: sum(rows, presumptiveIncome),
+  });
+  return { ad, ada, a: t(ad), p: t(ada) };
+}
 
-  const c = common(x, ITR4_DUE_DATE_2026, business, "ITR-4");
-  if (x.businesses.some((b) => pos(b.income) < presumptiveMinimum(b)))
-    c.warnings.push(
-      "Business income was raised to the legal minimum (6% of digital and 8% of cash turnover under 44AD, 50% of receipts under 44ADA).",
-    );
-  if (adDigital + adCash > 30_000_000 || adaDigital + adaCash > 7_500_000)
-    c.warnings.push(
-      "Turnover is above the presumptive limit (₹3 crore for 44AD, ₹75 lakh for 44ADA). Use ITR-3.",
-    );
-  if (x.stcg.gain !== 0 || x.debtMf.gain !== 0)
-    c.warnings.push(
-      "Short-term gains or debt fund gains cannot be shown in ITR-4. Use ITR-3.",
-    );
-  if (c.old)
-    c.warnings.push(
-      "Old tax regime with business income needs Form 10-IEA. File it first and add its acknowledgement number in the Offline Utility.",
-    );
-  if (!x.businesses.length)
-    c.warnings.push("Add your business or profession details for ITR-4.");
+/** 6% and 8% parts of the 44AD income. Anything declared above the minimum goes with the larger receipts. */
+export function split44AD(a: { bank: number; cash: number; income: number }) {
+  const eight = Math.ceil((a.cash * 8) / 100);
+  const six = Math.ceil((a.bank * 6) / 100);
+  const extra = Math.max(0, a.income - six - eight);
+  return a.bank >= a.cash ? { six: six + extra, eight } : { six, eight: eight + extra };
+}
 
+/** Limits of the presumptive scheme: they are higher when at most 5% was received in cash. */
+export function presumptiveLimits(x: ItrInput): string[] {
+  const { a, p } = presumptiveBlocks(x);
+  const over = (r: { bank: number; cash: number }, base: number, digital: number) =>
+    r.bank + r.cash > (r.cash <= (r.bank + r.cash) * 0.05 ? digital : base);
+  return [
+    ...(over(a, 20_000_000, 30_000_000) ? ["Business turnover is above the 44AD limit (₹2 crore, or ₹3 crore when cash is at most 5%). An audit may be needed: ask a CA."] : []),
+    ...(over(p, 5_000_000, 7_500_000) ? ["Professional receipts are above the 44ADA limit (₹50 lakh, or ₹75 lakh when cash is at most 5%). An audit may be needed: ask a CA."] : []),
+  ];
+}
+
+export function buildItr4_2026(x: ItrInput): ItrOutput {
+  const f = itrFigures(x, "ITR-4");
+  const notes = review(x, f, "ITR-4");
+  notes.stop.push(...notAllowed(x, f, "ITR-3"), ...presumptiveLimits(x));
+  const { ad, ada, a, p } = presumptiveBlocks(x);
+  if (!ad.length && !ada.length) notes.stop.push("ITR-4 needs a business or profession taxed on presumed income (44AD or 44ADA).");
+  businessNotes(x, f, notes);
+  const { computation, shared } = rest(x, f);
+  const it = challanTable(f);
+  const tds1 = salaryTds(x, f);
+  const tds2 = otherTds4(f);
+  const s = split44AD(a);
+  const fin = x.financials;
   const json = {
     ITR: {
       ITR4: {
-        CreationInfo: c.creationInfo,
-        Form_ITR4: {
-          FormName: "ITR-4",
-          Description: "For presumptive income from business and profession",
-          AssessmentYear: "2026",
-          SchemaVer: "Ver1.0",
-          FormVer: "Ver1.0",
-        },
-        PersonalInfo: personal(c, true, x.employer?.nature),
+        CreationInfo: creationInfo(x),
+        Form_ITR4: formInfo("ITR-4", "For presumptive income from business and profession"),
+        PersonalInfo: { ...personalInfo(x), EmployerCategory: x.employer?.nature ?? "NA", Status: "I" },
         FilingStatus: {
-          ReturnFileSec: c.late ? 12 : 11,
-          Form10IEAEarlierAYOldRegime: "NA",
-          ...(c.old ? { F10IEACurrAYOldRegime: "Y" } : {}),
+          ...filedUnder(x, f),
+          Form10IEAEarlierAYOldRegime: "N",
+          F10IEACurrAYOldRegime: f.old ? "Y" : "N",
+          ...form10IEA(x, f),
           SeventhProvisio139: "N",
           AsseseeRepFlg: "N",
-          ItrFilingDueDate: ITR4_DUE_DATE_2026,
+          ItrFilingDueDate: f.dueDate,
         },
-        IncomeDeductions: {
-          IncomeFromBusinessProf: business,
-          ...c.income,
-        },
-        TaxComputation: {
-          ...c.taxComputation,
-          IntrstPay: c.intrstPay,
-          TotTaxPlusIntrstPay: c.due,
-        },
-        TaxPaid: taxPaidBlock(c),
-        Refund: refundBlock(c),
-        ...c.ltcgBlock,
-        Verification: c.verification,
+        IncomeDeductions: { IncomeFromBusinessProf: f.business.total, ...incomeBlock(x, f) },
+        TaxComputation: computation,
+        ...shared,
         ScheduleBP: {
           ...(ad.length
             ? {
-                NatOfBus44AD: ad.map((b) => ({
-                  NameOfBusiness: b.name.slice(0, 75),
-                  CodeAD: b.code,
-                })),
+                NatOfBus44AD: ad.map((b) => ({ NameOfBusiness: b.name.slice(0, 75), CodeAD: b.code })),
                 PersumptiveInc44AD: {
-                  GrsTotalTrnOver: adDigital + adCash,
-                  GrsTrnOverBank: adDigital,
-                  GrsTotalTrnOverInCash: adCash,
+                  GrsTotalTrnOver: a.bank + a.cash,
+                  GrsTrnOverBank: a.bank,
+                  GrsTotalTrnOverInCash: a.cash,
                   GrsTrnOverAnyOthMode: 0,
-                  PersumptiveInc44AD6Per: Math.ceil(adDigital * 0.06),
-                  PersumptiveInc44AD8Per: Math.ceil(adCash * 0.08),
-                  TotPersumptiveInc44AD: adIncome,
+                  PersumptiveInc44AD6Per: s.six,
+                  PersumptiveInc44AD8Per: s.eight,
+                  TotPersumptiveInc44AD: a.income,
                 },
               }
             : {}),
           ...(ada.length
             ? {
-                NatOfBus44ADA: ada.map((b) => ({
-                  NameOfBusiness: b.name.slice(0, 75),
-                  CodeADA: b.code,
-                })),
+                NatOfBus44ADA: ada.map((b) => ({ NameOfBusiness: b.name.slice(0, 75), CodeADA: b.code })),
                 PersumptiveInc44ADA: {
-                  GrsReceipt: adaDigital + adaCash,
-                  GrsTrnOverBank44ADA: adaDigital,
-                  GrsTotalTrnOverInCash44ADA: adaCash,
+                  GrsReceipt: p.bank + p.cash,
+                  GrsTrnOverBank44ADA: p.bank,
+                  GrsTotalTrnOverInCash44ADA: p.cash,
                   GrsTrnOverAnyOthMode44ADA: 0,
-                  TotPersumptiveInc44ADA: adaIncome,
+                  TotPersumptiveInc44ADA: p.income,
+                },
+              }
+            : {}),
+          PersumptiveInc44AE: { TotPersumInc44AE: 0, TotalPersumptiveInc: 0, IncChargeableUnderBus: f.business.total },
+          ...(fin
+            ? {
+                FinanclPartclrOfBusiness: {
+                  SundryCreditors: pos(fin.creditors),
+                  TotCapLiabilities: pos(fin.creditors),
+                  Inventories: pos(fin.stock),
+                  SundryDebtors: pos(fin.debtors),
+                  CashInHand: pos(fin.cash),
+                  TotalAssets: pos(fin.stock) + pos(fin.debtors) + pos(fin.cash),
                 },
               }
             : {}),
         },
-        ...(c.challans.length
-          ? {
-              ScheduleIT: {
-                TaxPayment: c.challans,
-                TotalTaxPayments: challanTotal(c),
-              },
-            }
-          : {}),
-        ...tdsBlocks(c, x, "TDSonOthThanSals"),
+        ...(it ? { ScheduleIT: it } : {}),
+        ...(tds1 ? { TDSonSalaries: tds1 } : {}),
+        ...(tds2 ? { TDSonOthThanSals: tds2 } : {}),
       },
     },
   };
-  return { json, warnings: c.warnings };
+  return { json, ...notes, figures: f };
+}
+
+export const form10IEA = (x: ItrInput, f: ItrFigures) => {
+  const g = x.proofs?.form10IEA;
+  return f.old && g?.date && /^[1-9][0-9]{14}$/.test(g.ack)
+    ? { F10IEADateCurrAYOldTax: g.date, F10IEAAckNoCurrAYOldTax: Number(g.ack) }
+    : {};
+};
+
+/** Questions that only a return with business income raises. */
+export function businessNotes(x: ItrInput, f: ItrFigures, notes: { missing: string[]; warnings: string[] }) {
+  const { ad, ada } = presumptiveBlocks(x);
+  for (const b of [...ad, ...ada]) {
+    if (!b.name) notes.missing.push(`Name of the ${b.section === "44AD" ? "business" : "profession"}`);
+    if (pos(b.income) < presumptiveMinimum(b))
+      notes.warnings.push(
+        `Income from ${b.name || "the business"} is taken at the legal minimum, ${inr(presumptiveMinimum(b))} (44AD: 6% of digital and 8% of cash turnover; 44ADA: 50% of receipts). If you earned more, the law asks you to show the real figure.`,
+      );
+  }
+  if ((ad.length || ada.length) && !x.financials)
+    notes.missing.push("Amounts on 31 March 2026: money owed to you, money you owe, stock and cash (enter 0 if none)");
+  if (f.old && !("F10IEADateCurrAYOldTax" in form10IEA(x, f)))
+    notes.missing.push("Form 10-IEA acknowledgement number and date. With business income the old regime needs this form, filed by the due date");
 }
