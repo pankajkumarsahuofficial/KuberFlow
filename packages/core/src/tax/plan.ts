@@ -1,8 +1,12 @@
 import { compareRegimes, computeTax, type TaxInput } from "./compute";
 import { OLD_REGIME_CAPS, RULES, type Regime } from "./rules-2026-27";
 
-/** Full-year figures the user can type over the ones KuberFloww works out. Rupees. */
-export const PLAN_KEYS = ["salary", "otherIncome", "employerNps", "tds"] as const;
+/**
+ * Full-year figures the user can type over the ones KuberFloww works out. Rupees.
+ * The `next...` ones are guesses about the year after. They are saved with the year they were typed in, so they
+ * never replace real figures once that next year has begun.
+ */
+export const PLAN_KEYS = ["salary", "otherIncome", "employerNps", "tds", "nextSalary", "nextOtherIncome", "nextArrears"] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 export type PlanFigures = Partial<Record<PlanKey, number>>;
 
