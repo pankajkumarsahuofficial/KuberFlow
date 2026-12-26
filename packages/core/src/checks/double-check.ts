@@ -206,6 +206,9 @@ export function doubleCheck(f: CheckFacts): Check[] {
   /** Until the year is final, a statement with 7 payments is compared with the first 7 payslips. */
   const covers = (r: Reported) => !final(r) && !f.form16 && r.salaryPayments > 0 && r.salaryPayments <= f.payslips.length;
   const firstSlips = (r: Reported, k: "gross" | "tds") => f.payslips.slice(0, r.salaryPayments).reduce((n, p) => n + p[k], 0);
+  /** AIS and 26AS take salary from TDS returns, so pay without any TDS can be absent from them. */
+  const untaxed = f.payslips.filter((p) => p.tds === 0).reduce((n, p) => n + p.gross, 0);
+  const untaxedGap = untaxed > 0 && f.reported.some((r) => !covers(r) && r.amounts.salary !== undefined && near(salary - r.amounts.salary, untaxed, EXACT));
   const [firstMonth, lastMonth] = f.payMonths;
   // A month's payslip is expected once the month after it has begun.
   const due = monthsBetween(firstMonth, lastMonth).filter((m) => m < f.today.slice(0, 7));
@@ -228,6 +231,7 @@ export function doubleCheck(f: CheckFacts): Check[] {
     {
       note: [
         f.form16 ? "Your figure is from Form 16." : f.payslips.length ? "Your figure is from payslips." : "",
+        untaxedGap ? `The gap equals the payslips that had no TDS (${inr(untaxed)}). AIS and 26AS can leave such pay out, but it is still taxable.` : "",
         ...f.reported.filter((r) => covers(r) && r.salaryPayments < f.payslips.length).map((r) => `The last ${f.payslips.length - r.salaryPayments} payslip(s) are not in ${r.name} yet, so they are not verified.`),
       ]
         .filter(Boolean)
