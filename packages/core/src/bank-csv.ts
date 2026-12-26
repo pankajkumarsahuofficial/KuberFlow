@@ -68,10 +68,10 @@ function iso(y: number, m: number, d: number): string | null {
 }
 
 /**
- * SBI breaks a narration at a fixed width, inside words too: "NEFT*...*EDE\r\nLWEISS MUTUA". Where the break was a space,
- * the next line starts with spaces, so the lines are joined with nothing in between.
+ * SBI breaks a narration at a fixed width, inside words too, and starts the next line with one extra space:
+ * "NEFT*...*EDE\r\n LWEISS MUTUA". A second space there, or one before the break, is a real one: "REVERSE\r\n  ATM WDL".
  */
-export const joinWrapped = (s: string) => s.replace(/ *\r?\n/g, (m) => (m.startsWith(" ") ? " " : "")).trim();
+export const joinWrapped = (s: string) => s.replace(/\r?\n ?/g, "").trim();
 
 /** A narration as a person would read it: one line, without the branch code SBI adds at the end. */
 export const readableNarration = (s: string) =>
