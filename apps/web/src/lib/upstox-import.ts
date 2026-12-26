@@ -1,4 +1,4 @@
-import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, tradeOverlap, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
+import { mapKiteHoldings, mapMfHoldings, mapUpstoxTrades, markDuplicates, splitBookings, tradeOverlap, upstoxWindows, type BrokerMfHolding, type KiteHolding, type UpstoxTrade } from "@kuberflow/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { OtherOwnerError, mayBeSaved, rememberOwner } from "@/lib/data-owner";
 
@@ -86,11 +86,13 @@ async function importUpstoxTrades(
     saved.filter((t) => t.broker === "upstox").map((t) => ({ date: t.trade_date, segment: t.segment, side: t.side, qty: t.qty, price: t.price })),
   );
   if (!(await mayBeSaved(supabase, userId, "upstox", { ...owner, overlap }))) throw new OtherOwnerError("upstox");
+  // Upstox lists a split as a sale and a purchase. Once the real purchases are saved, those entries would count the shares twice.
+  const booked = new Set(splitBookings(mapped.rows, saved.map((t) => ({ ...t, date: t.trade_date, qty: Number(t.qty), price: Number(t.price) }))).map((r) => r.tradeId));
   const rows = markDuplicates(
     mapped.rows,
     saved.map((t) => ({ broker: t.broker, tradeId: t.broker_trade_id, date: t.trade_date, symbol: t.symbol, isin: t.isin, side: t.side, qty: Number(t.qty), price: Number(t.price) })),
     "upstox",
-  ).filter((r) => !r.duplicate);
+  ).filter((r) => !r.duplicate && !booked.has(r.tradeId));
   const skipped = mapped.skipped + (mapped.rows.length - rows.length);
   const imp = await supabase
     .from("imports")
