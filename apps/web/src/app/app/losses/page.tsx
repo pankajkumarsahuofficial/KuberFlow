@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { lossesBulk } from "@/lib/bulk";
 
@@ -92,7 +93,7 @@ export default function LossesPage() {
         </p>
       </Card>
 
-      <Card title="Add a loss">
+      <AddCard title="Add a loss">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-4">
           <Field label="Year of the loss">
             <select className={inputCls} value={form.fy} onChange={(e) => setForm({ ...form, fy: e.target.value })}>
@@ -122,7 +123,7 @@ export default function LossesPage() {
             <button className={btnCls}>Add loss</button>
           </div>
         </form>
-      </Card>
+      </AddCard>
 
       <Card title="Your losses">
         {rows.length === 0 ? (

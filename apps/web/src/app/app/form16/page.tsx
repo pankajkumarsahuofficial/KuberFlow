@@ -4,7 +4,9 @@ import { usePendingFile } from "@/lib/pending-file";
 import { findPans, fromPaise, parseForm16Lines, toPaise } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import AddCard from "@/components/add-card";
 import { OwnerConflict } from "@/components/clear-data";
+import { FromFile } from "@/components/import-step";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, fyOf, today, userId } from "@/lib/db";
@@ -32,7 +34,7 @@ export default function Form16Page() {
   });
   useEffect(() => {
     if (!auto || !file) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Sync page
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- run once for a file handed over by the Data page
     setAuto(false);
     void read({ preventDefault() {} } as React.FormEvent);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read() uses the file and password just set
@@ -70,7 +72,7 @@ export default function Form16Page() {
     try {
       const lines = await pdfLines(file, password);
       if (lines.length < 5) {
-        setError("This PDF has no readable text (it looks like a scanned copy). Please download Form 16 from TRACES or your payroll portal as a normal PDF, or type the figures in below.");
+        setError("This PDF has no readable text (it looks like a scanned copy). Please download Form 16 from TRACES or your payroll portal as a normal PDF, or tap Type it in.");
         return;
       }
       const ids = findPans(lines);
@@ -82,11 +84,21 @@ export default function Form16Page() {
       if (d.grossSalary === null && d.tds === null) setError("Could not find figures in this PDF. Please type them in below from your Form 16.");
     } catch (err) {
       const msg = (err as Error).message;
-      setError((err as Error).name === "PasswordException" || /password/i.test(msg) ? (password ? "That password did not open the PDF. Form 16 from TRACES usually has no password; payroll ones often use PAN or date of birth." : "This PDF needs a password. Enter it and try again.") : msg);
+      setError((err as Error).name === "PasswordException" || /password/i.test(msg) ? "That password did not open the PDF. Choose it again on the Data page. Form 16 from TRACES usually has no password; payroll ones often use PAN or date of birth." : msg);
     } finally {
       setBusy(false);
     }
   }
+
+  const typeIn = useCallback(() => {
+    setPans([]);
+    setFile(null);
+    setForm({ ...blank, fy: fyOf(today()) });
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- "Add by hand" links straight to the form
+    if (window.location.hash === "#add") typeIn();
+  }, [typeIn]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -125,9 +137,9 @@ export default function Form16Page() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Form 16 import</h1>
+      <h1 className="text-2xl font-semibold">Form 16</h1>
       <p className="text-sm opacity-70">
-        Upload the Form 16 PDF from your employer. KuberFloww reads gross salary, exemptions, professional tax and TDS. Once a Form 16 is saved for a
+        Gross salary, exemptions, professional tax and TDS from your employer&apos;s Form 16. Once a Form 16 is saved for a
         year, <Link href="/app/tax" className="underline">My tax</Link> and <Link href="/app/itr" className="underline">ITR</Link> use it in place of
         your payslips. If you changed jobs, add one Form 16 per employer.
       </p>
@@ -135,24 +147,14 @@ export default function Form16Page() {
       <ErrorNote error={error} />
       {saved && <p className="text-sm text-emerald-700 dark:text-emerald-400">Saved. My tax now uses these figures.</p>}
 
-      <Card title="1. Choose the PDF">
-        <form onSubmit={read} className="grid gap-3 sm:grid-cols-3">
-          <Field label="Form 16 PDF">
-            <input type="file" accept="application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </Field>
-          <Field label="PDF password (only if it has one)">
-            <input type="password" autoComplete="off" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <div className="flex items-end gap-2">
-            <button className={btnCls} disabled={!file || busy}>
-              {busy ? "Reading..." : "Read Form 16"}
-            </button>
-            <button type="button" className={ghostBtnCls} onClick={() => { setPans([]); setForm({ ...blank, fy: fyOf(today()) }); }}>
-              Type it in
-            </button>
-          </div>
-        </form>
-      </Card>
+      {!form && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className={btnCls} disabled={busy} onClick={typeIn}>
+            {busy ? "Reading..." : "Type it in"}
+          </button>
+          <FromFile what="the PDF" />
+        </div>
+      )}
 
       {conflict && (
         <OwnerConflict
@@ -165,7 +167,7 @@ export default function Form16Page() {
         />
       )}
       {form && (
-        <Card title="2. Check and save">
+        <AddCard title={pans.length || file ? `Check and save${file ? `: ${file.name}` : ""}` : "Type in a Form 16"}>
           <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">
             <Field label="Financial year">
               <input className={inputCls} value={form.fy} onChange={(e) => setForm({ ...form, fy: e.target.value })} placeholder="2026-27" />
@@ -186,7 +188,7 @@ export default function Form16Page() {
             </div>
           </form>
           <p className="mt-2 text-xs opacity-60">Please match these against your Form 16 before saving. Layouts differ between employers.</p>
-        </Card>
+        </AddCard>
       )}
 
       <Card title="Saved Form 16s">

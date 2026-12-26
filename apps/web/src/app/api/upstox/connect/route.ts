@@ -5,7 +5,7 @@ import { STATE_COOKIE, upstoxConfig, upstoxRedirect } from "@/lib/upstox";
 /** Sends the user to Upstox's own login page. KuberFloww never sees the Upstox password or PIN. */
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
-  const back = new URL("/app/brokers", origin);
+  const back = new URL("/app/sync", origin);
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.redirect(new URL("/login", origin));

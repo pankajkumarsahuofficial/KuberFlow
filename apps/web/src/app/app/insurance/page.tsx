@@ -3,6 +3,7 @@
 import { formatINR, nextPremiumDate, toPaise, yearlyPremium, type PremiumFrequency } from "@kuberflow/core";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import { FREQUENCIES, POLICY_KINDS, insuranceBulk } from "@/lib/bulk";
@@ -130,7 +131,7 @@ export default function InsurancePage() {
         </Card>
       )}
 
-      <Card title="Add a policy">
+      <AddCard title="Add a policy">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <Field label="Type">
             <select className={inputCls} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
@@ -175,7 +176,7 @@ export default function InsurancePage() {
             <button className={btnCls}>Add policy</button>
           </div>
         </form>
-      </Card>
+      </AddCard>
 
       <BulkUpload {...insuranceBulk()} onDone={() => void load()} />
     </div>

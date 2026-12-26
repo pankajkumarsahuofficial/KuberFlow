@@ -7,6 +7,7 @@ import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/co
 import { balances, db, listAccounts, listTrades, listTxns, today, userId } from "@/lib/db";
 import { loadLoans } from "@/lib/loans";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { goalsBulk } from "@/lib/bulk";
 
@@ -151,12 +152,12 @@ export default function GoalsPage() {
             </div>
           </div>
           {!worth.priced && worth.invested > 0 && (
-            <p className="mt-2 text-xs opacity-60">Prices come from the last NSE close and AMFI NAV. Shares without a price can be entered on the &quot;Save tax&quot; page.</p>
+            <p className="mt-2 text-xs opacity-60">Prices come from the last NSE close and AMFI NAV. Shares without a price can be entered on the Tax plan page.</p>
           )}
         </Card>
       )}
 
-      <Card title="New goal">
+      <AddCard title="New goal">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-5">
           <Field label="Goal">
             <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Emergency fund" />
@@ -174,7 +175,7 @@ export default function GoalsPage() {
             <button className={`${btnCls} w-full`}>Add</button>
           </div>
         </form>
-      </Card>
+      </AddCard>
 
       {goals.map((g) => {
         const left = Math.max(0, g.target_paise - g.saved_paise);

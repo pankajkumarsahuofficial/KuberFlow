@@ -22,7 +22,7 @@ async function UserEmail() {
   }
   const email = String(data.claims.email ?? "");
   return (
-    <Link href="/app/profile" className="flex items-center gap-2 text-sm opacity-80 hover:opacity-100" title="Your profile">
+    <Link href="/app/profile" className="flex items-center gap-2 text-sm opacity-80 hover:opacity-100" title="Your account" aria-label="Your account">
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-xs font-semibold text-white">
         {email.slice(0, 1).toUpperCase() || "?"}
       </span>

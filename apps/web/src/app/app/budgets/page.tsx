@@ -4,6 +4,7 @@ import { formatINR, fromPaise, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, btnCls, inputCls } from "@/components/ui";
 import { db, listCategories, listTxns, today, userId, type Category } from "@/lib/db";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { budgetsBulk } from "@/lib/bulk";
 
@@ -56,7 +57,7 @@ export default function BudgetsPage() {
       <Card title="This month" right={<span className="text-sm tabular-nums">{formatINR(totalSpent)} / {formatINR(totalBudget)}</span>}>
         <Bar value={totalSpent} max={totalBudget} />
       </Card>
-      <Card title="Category wise">
+      <AddCard title="Category wise">
         <ul className="flex flex-col gap-4">
           {cats.map((c) => {
             const s = spent.get(c.id) ?? 0;
@@ -86,7 +87,7 @@ export default function BudgetsPage() {
             );
           })}
         </ul>
-      </Card>
+      </AddCard>
       <Card title="New category">
         <form onSubmit={addCategory} className="flex gap-2">
           <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="e.g. Education" required />

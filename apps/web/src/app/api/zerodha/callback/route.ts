@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const url = request.nextUrl;
   const origin = url.origin;
   const back = (status: string, extra: Record<string, string> = {}) => {
-    const u = new URL("/app/brokers", origin);
+    const u = new URL("/app/sync", origin);
     u.searchParams.set("zerodha", status);
     for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
     const res = NextResponse.redirect(u);

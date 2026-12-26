@@ -20,6 +20,7 @@ import {
   type TaxData,
 } from "@/lib/tax-data";
 import { incomeHeads } from "@/lib/tax-heads";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { deductionsBulk } from "@/lib/bulk";
 
@@ -168,8 +169,8 @@ export default function MyTaxPage() {
               </option>
             ))}
           </select>
-          <Link href="/app/harvest" className={btnCls}>
-            Save tax
+          <Link href="/app/tax-plan" className={btnCls}>
+            Tax plan
           </Link>
         </div>
       </div>
@@ -336,7 +337,7 @@ export default function MyTaxPage() {
           <Line label="Intraday" value={i.intradayIncome ?? 0} />
           <Line label="F&O" value={i.fnoIncome ?? 0} />
         </Card>
-        <Card title="Deductions (old regime only)">
+        <AddCard title="Deductions (old regime only)">
           <Line
             label="80C (includes PF and home loan principal)"
             value={d.sec80C ?? 0}
@@ -422,7 +423,7 @@ export default function MyTaxPage() {
               ))}
             </ul>
           )}
-        </Card>
+        </AddCard>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

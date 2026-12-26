@@ -5,7 +5,7 @@ import { ErrorNote, Wrap, btnCls, ghostBtnCls, inputCls } from "@/components/ui"
 import { db } from "@/lib/db";
 
 /** Lets the user save an Upstox Analytics Token (read-only, valid one year) so trades sync without logging in each time. */
-export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean }) {
+export default function UpstoxAnalyticsToken({ bare = false, onSaved }: { bare?: boolean; onSaved?: () => void }) {
   const [saved, setSaved] = useState<string | null>(null);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,8 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
     setBusy(false);
     if (error) return setError(error.message);
     setToken("");
-    setMsg("Saved. In step 2, open Fetch without login.");
+    setMsg("Saved. Fetch without login is now shown above.");
+    onSaved?.();
     await load();
   }
 
@@ -37,6 +38,7 @@ export default function UpstoxAnalyticsToken({ bare = false }: { bare?: boolean 
     const { error } = await db().rpc("delete_broker_credentials", { p_broker: "upstox_analytics" });
     if (error) return setError(error.message);
     setMsg("Removed.");
+    onSaved?.();
     await load();
   }
 

@@ -136,8 +136,8 @@ export default function Dashboard() {
       <Card title="Recent entries" right={<Link href="/app/money" className="text-sm underline">See all</Link>}>
         {s.recent.length === 0 ? (
           <p className="text-sm opacity-70">
-            No entries yet. <Link href="/app/money" className="underline">Add your first entry</Link> or{" "}
-            <Link href="/app/import" className="underline">import a bank statement</Link>.
+            No entries yet. <Link href="/app/sync#bank" className="underline">Bring in a bank statement</Link> or{" "}
+            <Link href="/app/add" className="underline">add an entry by hand</Link>.
           </p>
         ) : (
           <ul className="divide-y divide-black/5 text-sm dark:divide-white/10">

@@ -3,6 +3,7 @@
 import { formatINR, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { transactionsBulk } from "@/lib/bulk";
 import {
@@ -112,7 +113,7 @@ export default function MoneyPage() {
         </Card>
       </div>
 
-      <Card title="New entry">
+      <AddCard title="New entry">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <div className="flex gap-2 sm:col-span-3">
             {(["expense", "income", "transfer"] as const).map((k) => (
@@ -176,7 +177,7 @@ export default function MoneyPage() {
             </button>
           </div>
         </form>
-      </Card>
+      </AddCard>
 
       <Card title={`Entries (${txns.length})`}>
         {txns.length === 0 ? (

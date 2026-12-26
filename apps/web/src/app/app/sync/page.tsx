@@ -13,7 +13,7 @@ import {
 } from "@kuberflow/core";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   Card,
   ErrorNote,
@@ -21,10 +21,15 @@ import {
   ghostBtnCls,
   inputCls,
 } from "@/components/ui";
-import LoginId, { useLoginIds } from "@/components/login-id";
-import { SOURCES, loadDataStatus, sourceDates } from "@/lib/data-status";
-import PortalData from "@/components/portal-data";
-import type { LoginSite } from "@/lib/saved-data";
+import { newGrowwFiles } from "@/components/groww-auto-import";
+import { useLoginIds } from "@/components/login-id";
+import SourceCard, { GROUPS, fetchResult, type FetchResult } from "@/components/source-card";
+import { mayBeSaved } from "@/lib/data-owner";
+import { loadDataStatus, type DataStatus } from "@/lib/data-status";
+import { db, userId } from "@/lib/db";
+import { looksGroww, readHoldings, reportOwner, saveHoldings } from "@/lib/holdings-import";
+import { useCanUseRecords } from "@/lib/support";
+import { listRecords, openRecord, type RecordFile } from "@/lib/tax-records";
 import {
   folderSupported,
   markSeen,
@@ -70,16 +75,6 @@ const LABEL: Record<ImportKind, string> = {
 };
 const noQueue: QueueItem[] = [];
 
-/** Sources whose site has a login ID worth saving (shown once per site). */
-const LOGIN_SITE: Record<string, [LoginSite, string]> = {
-  Upstox: ["upstox", "Upstox"],
-  Zerodha: ["zerodha", "Zerodha"],
-  "Groww: share holdings (API)": ["groww", "Groww"],
-  "Kotak Neo": ["kotak", "Kotak Neo"],
-  "Income tax AIS": ["incometax", "Income tax portal"],
-  "CG e-Kosh salary statement": ["ekosh", "CG e-Kosh"],
-};
-
 /** Works out which import page a file belongs to. */
 async function detect(file: File, password: string): Promise<ImportKind> {
   if (/\.pdf$/i.test(file.name)) {
@@ -112,19 +107,26 @@ async function detect(file: File, password: string): Promise<ImportKind> {
   );
 }
 
-const fmtDate = (d: string) =>
-  new Date(d).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+/** A Groww holdings statement only replaces today's list, so it is saved without a second look. Null: it needs one. */
+async function saveGrowwHoldings(file: File): Promise<string | null> {
+  const table = await readTable(file);
+  if (!looksGroww(file.name, table)) return null;
+  const h = await readHoldings(table, true);
+  const owner = reportOwner(table, true);
+  if (!h?.rows.length || !(await mayBeSaved(db(), await userId(), owner.source, owner))) return null;
+  await saveHoldings(h, file.name, owner);
+  return `${h.rows.length} ${h.kind === "MF" ? "mutual funds" : "shares"} updated`;
+}
 
 export default function SyncPage() {
   const router = useRouter();
   const logins = useLoginIds();
-  const [last, setLast] = useState<Map<string, string>>(new Map());
-  const [saved, setSaved] = useState<Set<string>>(new Set());
-  const [cover, setCover] = useState<Map<string, string>>(new Map());
+  const canUseRecords = useCanUseRecords();
+  const [status, setStatus] = useState<DataStatus | null>(null);
+  const [records, setRecords] = useState<RecordFile[] | null>(null);
+  /** Groww holdings statements in Tax records that could not be saved by themselves. */
+  const [stored, setStored] = useState<RecordFile[]>([]);
+  const [results, setResults] = useState<Map<string, FetchResult>>(new Map());
   const [now, setNow] = useState(0);
   const queue = useSyncExternalStore(subscribeQueue, getQueue, () => noQueue);
   const [pw, setPw] = useState<Record<string, string>>({});
@@ -163,17 +165,47 @@ export default function SyncPage() {
     }
   }
 
-  useEffect(() => {
-    void loadDataStatus().then(
-      (st) => {
-        setLast(st.last);
-        setSaved(st.keys);
-        setCover(st.till);
-        setNow(Date.now());
-      },
-      (e) => setError((e as Error).message),
-    );
+  const loadStatus = useCallback(async () => {
+    const st = await loadDataStatus();
+    setStatus(st);
+    setNow(Date.now());
   }, []);
+  useEffect(() => {
+    // A broker's page sends the user back here with the result of the fetch in the address.
+    const q = new URLSearchParams(window.location.search);
+    const found = GROUPS.flatMap((g) => g.cards).flatMap((c): [string, FetchResult][] => {
+      const r = fetchResult(c.id, q);
+      return r ? [[c.id, r]] : [];
+    });
+    if (found.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the redirect result once
+      setResults(new Map(found));
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    void loadStatus()
+      .then(() => {
+        // The cards are on the page only now, too late for the browser's own jump to #bank and the like.
+        const id = found[0]?.[0] ?? window.location.hash.slice(1);
+        if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+      })
+      .catch((e) => setError((e as Error).message));
+  }, [loadStatus]);
+  useEffect(() => {
+    if (!canUseRecords) return;
+    // Extra information only: the page works without it.
+    void listRecords().then(setRecords, () => setRecords(null));
+    void newGrowwFiles().then(setStored, () => setStored([]));
+  }, [canUseRecords]);
+
+  async function addStored() {
+    setError(null);
+    try {
+      await addFiles(await Promise.all(stored.map(openRecord)));
+      setStored([]);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   /** Works out what each file is; files then wait in the list until imported. */
   async function addFiles(files: File[]) {
@@ -191,7 +223,7 @@ export default function SyncPage() {
     const fresh = items.filter(
       (i) => !known.has(`${i.file.name}|${i.file.lastModified}`),
     );
-    setQueue([...getQueue().filter((q) => q.status !== "opened"), ...fresh]);
+    setQueue([...getQueue().filter((q) => q.status !== "opened" && q.status !== "saved"), ...fresh]);
     setBusy(true);
     for (const it of fresh) await check(it, "");
     setBusy(false);
@@ -201,6 +233,14 @@ export default function SyncPage() {
     updateItem(it.id, { status: "checking", error: undefined });
     try {
       const kind = await detect(it.file, password);
+      if (kind === "holdings") {
+        const done = await saveGrowwHoldings(it.file);
+        if (done) {
+          updateItem(it.id, { kind, status: "saved", note: done });
+          void loadStatus();
+          return;
+        }
+      }
       updateItem(it.id, { kind, password, status: "ready" });
     } catch (e) {
       const msg = (e as Error).message;
@@ -245,63 +285,13 @@ export default function SyncPage() {
       <div>
         <h1 className="text-2xl font-semibold">Data</h1>
         <p className="text-sm opacity-70">
-          All fetching happens here, and every source shows how fresh it is and
-          where its data appears. Use <b>Fetch</b> where it is shown (no
-          file needed). For the rest, click <b>Open</b>, download the report on
-          that site, and drop the file in the box below: KuberFloww works out
-          what it is and imports it. Anything already imported is skipped.
+          All your data comes in here. Tap <b>Fetch</b> where it is shown. For the rest, open the site, download the report and choose the file
+          below: KuberFloww works out what it is. Anything already saved is skipped.
         </p>
       </div>
 
-      {canFolder && (
-        <Card title="Fastest: let KuberFloww pick up your downloads">
-          <p className="text-sm opacity-80">
-            Connect your Downloads folder once. Then: click <b>Open</b> on a
-            source below, download the report there, come back and press{" "}
-            <b>Import new downloads</b>. KuberFloww finds the new file and
-            imports it. Files are read in this browser only; nothing is
-            uploaded.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {folder ? (
-              <>
-                <button
-                  type="button"
-                  className={btnCls}
-                  onClick={() => void checkFolder()}
-                  disabled={busy}
-                >
-                  Import new downloads
-                </button>
-                <span className="text-xs opacity-60">Folder: {folder}</span>
-                <button
-                  type="button"
-                  className="text-xs underline opacity-70"
-                  onClick={() => void connectFolder()}
-                >
-                  change
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className={btnCls}
-                onClick={() => void connectFolder()}
-              >
-                Connect Downloads folder
-              </button>
-            )}
-          </div>
-          {found && found.length === 0 && (
-            <p className="mt-2 text-sm opacity-70">
-              No new reports in the last 3 days. Download one first, then try
-              again.
-            </p>
-          )}
-        </Card>
-      )}
-
-      <Card title="Or drop any downloaded file here">
+      <div id="upload" className="scroll-mt-4">
+      <Card title="Bring in files">
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -320,13 +310,10 @@ export default function SyncPage() {
           }`}
         >
           <span className="font-medium">
-            {busy
-              ? "Reading…"
-              : "Drop files, or click to choose (you can pick many at once)"}
+            {busy ? "Reading…" : "Choose files (many at once is fine)"}
           </span>
           <span className="mt-1 text-xs opacity-60">
-            Excel, CSV or PDF: tradebook, mutual fund report or CAS, NSDL/CDSL,
-            AIS, Form 16, bank statement
+            Excel, CSV or PDF: bank statement, tradebook, holdings, mutual fund report or CAS, NSDL/CDSL, AIS, Form 16, salary statement
           </span>
           <input
             type="file"
@@ -340,6 +327,37 @@ export default function SyncPage() {
             disabled={busy}
           />
         </label>
+        {canFolder && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {folder ? (
+              <>
+                <button type="button" className={ghostBtnCls} onClick={() => void checkFolder()} disabled={busy}>
+                  Pick up new downloads
+                </button>
+                <span className="text-xs opacity-70">Folder: {folder}</span>
+                <button type="button" className="text-xs underline opacity-70" onClick={() => void connectFolder()}>
+                  change
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={ghostBtnCls} onClick={() => void connectFolder()}>
+                  Connect Downloads folder
+                </button>
+                <span className="text-xs opacity-70">Once connected, one tap picks up every report you downloaded.</span>
+              </>
+            )}
+            {found && found.length === 0 && <span className="text-xs opacity-70">No new reports in the last 3 days.</span>}
+          </div>
+        )}
+        {stored.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <button type="button" className={ghostBtnCls} onClick={() => void addStored()} disabled={busy}>
+              Use Groww holdings from Tax records
+            </button>
+            <span className="text-xs opacity-70 break-all">{stored.map((f) => f.name).join(", ")}</span>
+          </div>
+        )}
         {queue.length > 0 && (
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2">
@@ -362,7 +380,7 @@ export default function SyncPage() {
                   className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="min-w-0 truncate">
-                    {q.status === "opened" ? "✓ " : ""}
+                    {q.status === "opened" || q.status === "saved" ? "✓ " : ""}
                     {q.file.name}
                     <span className="ml-2 text-xs opacity-70">
                       {q.status === "checking"
@@ -371,7 +389,9 @@ export default function SyncPage() {
                           ? `→ ${LABEL[q.kind!]}`
                           : q.status === "opened"
                             ? `${LABEL[q.kind!]}, opened`
-                            : q.error}
+                            : q.status === "saved"
+                              ? q.note
+                              : q.error}
                     </span>
                   </span>
                   <span className="flex shrink-0 gap-2">
@@ -432,126 +452,47 @@ export default function SyncPage() {
           saved.
         </p>
       </Card>
+      </div>
 
-      <Card title="Your sources">
-        <ul className="divide-y divide-black/5 dark:divide-white/10">
-          {SOURCES.map((s) => {
-            const { when, till } = sourceDates(s, { last, till: cover });
-            const ageDays = when
-              ? (now - new Date(when).getTime()) / 86_400_000
-              : Infinity;
-            const fresh = ageDays <= 7;
-            const canFetch =
-              s.fetch && (!s.fetch.needs || saved.has(s.fetch.needs));
-            return (
-              <li
-                key={s.name}
-                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium">
-                    {!when ? (
-                      <span className="mr-1 opacity-40" title="Not synced yet">
-                        ○
-                      </span>
-                    ) : fresh ? (
-                      <span
-                        className="mr-1 text-emerald-600"
-                        title="Synced in the last 7 days"
-                      >
-                        ✓
-                      </span>
-                    ) : (
-                      <span
-                        className="mr-1 text-amber-600"
-                        title="Older than 7 days"
-                      >
-                        ⚠
-                      </span>
-                    )}
-                    {s.name}
-                  </div>
-                  <div className="text-xs">
-                    {when ? (
-                      <span
-                        className={
-                          fresh
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-amber-700 dark:text-amber-400"
-                        }
-                      >
-                        Last synced {fmtDate(when)}
-                        {fresh ? "" : " · needs a re-sync"}
-                      </span>
-                    ) : (
-                      <span className="opacity-60">Not synced yet</span>
-                    )}
-                    {till && (
-                      <span className="opacity-70">
-                        {" "}
-                        · data till {fmtDate(till)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs opacity-70">{s.what}</div>
-                  <div className="text-xs">
-                    <span className="opacity-70">Shows on: </span>
-                    {s.pages.map(([href, label], i) => (
-                      <span key={href}>
-                        {i > 0 && ", "}
-                        <Link href={href} className="underline">
-                          {label}
-                        </Link>
-                      </span>
-                    ))}
-                  </div>
-                  {s.steps && (
-                    <div className="text-xs opacity-70">
-                      On the site: {s.steps}
-                    </div>
-                  )}
-                  {LOGIN_SITE[s.name] && (
-                    <LoginId
-                      site={LOGIN_SITE[s.name]![0]}
-                      name={LOGIN_SITE[s.name]![1]}
-                      store={logins}
-                    />
-                  )}
-                  {s.fetch && !canFetch && (
-                    <div className="text-xs opacity-70">
-                      To fetch without a file, save your API key on{" "}
-                      <Link href="/app/brokers" className="underline">
-                        Brokers
-                      </Link>
-                      .
-                    </div>
-                  )}
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  {canFetch && (
-                    <a href={s.fetch!.href} className={btnCls}>
-                      {when ? "Re-sync" : s.fetch!.label}
-                    </a>
-                  )}
-                  {s.open && (
-                    <a
-                      href={s.open.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={ghostBtnCls}
-                    >
-                      {when && !canFetch
-                        ? "Re-download ↗"
-                        : `${s.open.label} ↗`}
-                    </a>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <PortalData />
+      {!status && !error && (
+        <p role="status" className="text-sm opacity-70">
+          Loading your sources…
+        </p>
+      )}
+      {status &&
+        GROUPS.map((g) => (
+          <Card key={g.title} title={g.title}>
+            <ul className="-my-3 divide-y divide-black/5 dark:divide-white/10">
+              {g.cards.map((c) => (
+                <SourceCard
+                  key={c.id}
+                  card={c}
+                  status={status}
+                  now={now}
+                  logins={logins}
+                  records={records}
+                  result={results.get(c.id) ?? null}
+                  onKeys={() => void loadStatus()}
+                />
+              ))}
+            </ul>
+          </Card>
+        ))}
+      <p className="text-sm">
+        Something no file has?{" "}
+        <Link href="/app/add" className="underline">
+          Add it by hand
+        </Link>
+        . Then{" "}
+        <Link href="/app/income" className="underline">
+          sort your income
+        </Link>{" "}
+        and{" "}
+        <Link href="/app/checks" className="underline">
+          double check
+        </Link>
+        .
+      </p>
     </div>
   );
 }

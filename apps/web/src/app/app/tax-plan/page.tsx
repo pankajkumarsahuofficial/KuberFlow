@@ -278,7 +278,9 @@ export default function TaxPlanPage() {
       </Card>
 
       {report && prices ? (
-        <HarvestPanel data={data} report={report} prices={prices} setPrices={setPrices} />
+        <div id="harvest" className="flex scroll-mt-4 flex-col gap-4">
+          <HarvestPanel data={data} report={report} prices={prices} setPrices={setPrices} />
+        </div>
       ) : (
         !priceError && <p className="text-sm opacity-60">Loading today&apos;s prices...</p>
       )}

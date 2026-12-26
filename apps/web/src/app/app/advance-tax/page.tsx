@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { loadTaxData, type TaxData } from "@/lib/tax-data";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { taxPaymentsBulk } from "@/lib/bulk";
 
@@ -139,7 +140,7 @@ export default function AdvanceTaxPage() {
         </Card>
       )}
 
-      <Card title="Payments made">
+      <AddCard title="Payments made">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-4">
           <Field label="Date paid">
             <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
@@ -172,7 +173,7 @@ export default function AdvanceTaxPage() {
             </tbody>
           </table>
         )}
-      </Card>
+      </AddCard>
       <p className="text-xs opacity-60">An estimate, not tax advice. Interest is shown in simple form; the final figure comes when you file your ITR.</p>
       <BulkUpload {...taxPaymentsBulk()} onDone={() => void load()} />
     </div>

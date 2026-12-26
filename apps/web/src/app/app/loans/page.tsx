@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bar, Card, ErrorNote, Field, btnCls, ghostBtnCls, inputCls } from "@/components/ui";
 import { db, fyOf, today, userId } from "@/lib/db";
 import { LOAN_KINDS, loadLoans, type LoanKind, type LoanView } from "@/lib/loans";
+import AddCard from "@/components/add-card";
 import BulkUpload from "@/components/bulk-upload";
 import { loansBulk } from "@/lib/bulk";
 
@@ -179,7 +180,7 @@ export default function LoansPage() {
       {views.map((v) => (
         <LoanCard key={v.loan.id} v={v} onChange={load} setError={setError} />
       ))}
-      <Card title="Add a loan">
+      <AddCard title="Add a loan">
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-3">
           <Field label="Name">
             <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. SBI home loan" />
@@ -217,7 +218,7 @@ export default function LoansPage() {
             {preview > 0 && <span className="pb-2 text-sm">EMI will be about {rs(preview)}</span>}
           </div>
         </form>
-      </Card>
+      </AddCard>
       <BulkUpload {...loansBulk()} onDone={() => void load()} />
     </div>
   );

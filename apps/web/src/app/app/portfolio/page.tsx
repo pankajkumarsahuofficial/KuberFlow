@@ -12,6 +12,9 @@ import { Card, ErrorNote, btnCls, ghostBtnCls, inputCls } from "@/components/ui"
 import { BUCKETS, chargesFor, loadExactCharges, saveExactCharge } from "@/lib/charges";
 import { db, fyOf, isDebtMf, isEquityLike, listTrades, otherFundKinds, today, userId, type TradeRec } from "@/lib/db";
 import { HOLDINGS_CHANGED } from "@/lib/holdings-import";
+import BulkUpload from "@/components/bulk-upload";
+import TradeEntry from "@/components/trade-entry";
+import { tradesBulk } from "@/lib/bulk";
 import { eqSymbols, fetchCloses, fetchNavs } from "@/lib/nav";
 
 const rs = (n: number) => formatINR(toPaise(n));
@@ -178,14 +181,11 @@ export default function PortfolioPage() {
               </option>
             ))}
           </select>
-          <Link href="/app/portfolio/import" className={btnCls}>
-            Import trades
+          <Link href="/app/sync" className={btnCls}>
+            Fetch or upload
           </Link>
-          <Link href="/app/portfolio/mf-import" className={ghostBtnCls}>
-            Import mutual funds
-          </Link>
-          <Link href="/app/portfolio/statement-import" className={ghostBtnCls}>
-            Import NSDL/CDSL statement
+          <Link href="#add" className={ghostBtnCls}>
+            Add a trade
           </Link>
         </div>
       </div>
@@ -201,8 +201,8 @@ export default function PortfolioPage() {
         <Card>
           <p className="text-sm">
             No trades yet. Please{" "}
-            <Link href="/app/portfolio/import" className="underline">
-              import your broker tradebook
+            <Link href="/app/sync" className="underline">
+              fetch or upload them on the Data page
             </Link>
             .
           </p>
@@ -428,6 +428,8 @@ export default function PortfolioPage() {
           </ul>
         </Card>
       )}
+      <TradeEntry onAdded={reload} />
+      <BulkUpload {...tradesBulk()} onDone={() => void reload()} />
     </div>
   );
 }

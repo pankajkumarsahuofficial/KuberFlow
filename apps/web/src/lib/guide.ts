@@ -21,6 +21,44 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
     ],
   },
   {
+    title: "Data",
+    pages: [
+      {
+        id: "sync",
+        href: "/app/sync",
+        title: "Fetch & upload",
+        what: "The one place where data comes in: brokers, mutual funds, demat, bank, salary, Form 16 and the income tax portal. Each source shows how old its data is.",
+        steps: [
+          "Tap Fetch on Upstox or Zerodha and log in on their own page. For Zerodha, first save your own API key under its steps.",
+          "For the rest, tap Open, download the report there and choose the file under Bring in files. Many files at once is fine.",
+          "KuberFloww finds out what each file is and opens a page to check and save it. Nothing is added twice.",
+          "An AIS PDF is compared with your figures, and its interest, dividend and TDS can be used in My tax.",
+        ],
+      },
+      {
+        id: "add",
+        href: "/app/add",
+        title: "Add by hand",
+        what: "Everything that can be typed in, in one list. Each kind opens the page where it is kept.",
+        steps: ["Fetch or upload first, and type in only what is left.", "To add many at once, use the template at the end of that page."],
+      },
+      {
+        id: "income",
+        href: "/app/income",
+        title: "Sort income",
+        what: "Money that came into your bank accounts, grouped by payer and income tax head: salary, house property, business or profession, other sources, or not income.",
+        steps: ["Choose once what a payer's money is, such as Rent received or Freelance.", "Their other entries, and the ones you import later, are sorted the same way and counted in My tax by that head's rule."],
+      },
+      {
+        id: "checks",
+        href: "/app/checks",
+        title: "Double check",
+        what: "Compares every income head and every data source with a second source, such as AIS, 26AS, Form 16, bank entries and your brokers' reports. Shows what is missing, different, saved twice or old.",
+        steps: ["Choose the year and fix what is marked in red first.", "Check yourself means that KuberFloww has nothing to compare that figure with."],
+      },
+    ],
+  },
+  {
     title: "Money",
     pages: [
       {
@@ -35,14 +73,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/money",
         title: "Expenses",
         what: "Every expense, income and transfer. This is the base for budgets, insights and net worth.",
-        steps: ["Tap Add to enter an expense or income, pick the account and category.", "To save typing, import your bank statement instead (Bank import)."],
-      },
-      {
-        id: "import",
-        href: "/app/import",
-        title: "Bank import",
-        what: "Reads your bank statement file and adds the entries for you, with categories guessed from the narration.",
-        steps: ["Download the statement as CSV (see Where to get your reports below).", "Choose the account, upload the file, check the categories and import. Entries already added are skipped.", "A category you choose for a payer is remembered for their next entries."],
+        steps: ["Tap Add to enter an expense or income, pick the account and category.", "To save typing, bring in your bank statement on the Data page instead."],
       },
       {
         id: "insights",
@@ -90,21 +121,10 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "Portfolio",
         what: "Your shares, mutual funds and F&O: holdings, current value, and profit or loss split into intraday, short-term, long-term and F&O.",
         steps: [
-          "Import trades from your broker (Import trades button), or Connect Upstox.",
-          "Import mutual funds with your CAS statement (Import mutual funds).",
-          "Optional: import the NSDL/CDSL statement to check that nothing is missing.",
+          "Bring in your trades and mutual funds on the Data page.",
+          "Optional: add the NSDL/CDSL statement there too, to check that nothing is missing.",
+          "A single trade can be typed in at the end of this page.",
           "Prices fill in automatically from NSE closing prices and AMFI NAVs.",
-        ],
-      },
-      {
-        id: "brokers",
-        href: "/app/brokers",
-        title: "Brokers",
-        what: "Upstox and Zerodha: set up once, log in on their page, and your data comes in. Groww: log in on its page, download two holdings files and choose them here. Kotak Neo uses file import.",
-        steps: [
-          "Tap Start setup on your broker and follow the short steps to save your own API key.",
-          "Tap the fetch button. Log in on the broker's own page if asked. Running it again never adds anything twice.",
-          "For older trades, use Import trades with the broker's tradebook file.",
         ],
       },
       {
@@ -160,13 +180,13 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/form16",
         title: "Form 16",
         what: "Reads your Form 16 PDF so salary, exemptions, professional tax and TDS are exact.",
-        steps: ["Upload the PDF from your employer, check the figures and save. Add one per employer if you changed jobs."],
+        steps: ["Choose the PDF on the Data page, check the figures and save. Add one per employer if you changed jobs."],
       },
       {
         id: "tax-plan",
         href: "/app/tax-plan",
         title: "Tax plan",
-        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, which holdings to sell to save tax, and a plan for next year.",
+        what: "This year's dashboard: full tax calculation, how far you are from the ₹12 lakh limit, what to do before 31 March, which holdings to sell to save tax (tax loss harvesting), and a plan for next year.",
         steps: ["Check the full-year salary and other income, and type your own figure where the automatic one is wrong.", "See the steps under 'What to do before 31 March' and the tax each one saves.", "Before you sell or get extra income, type the amount under 'What if' to see its tax this year and next year.", "Check next year's salary under 'Next year'. The rates there are this year's until the Budget changes them."],
       },
       {
@@ -181,14 +201,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/tax-years",
         title: "Tax by year",
         what: "All your trades grouped by financial year: intraday, short-term, long-term and F&O results, likely tax, and losses to carry forward, with tips to save tax this year.",
-        steps: ["Import your trades (Brokers or Import trades) first.", "Look for years marked 'sale without a buy' and import an older tradebook for them."],
-      },
-      {
-        id: "harvest",
-        href: "/app/harvest",
-        title: "Save tax",
-        what: "Tax loss harvesting: which holdings in loss to sell before 31 March to cut tax, and which long-term gains to book without tax. The same list is on Tax plan.",
-        steps: ["Check prices (filled in automatically), then see the suggestions and the tax saved."],
+        steps: ["Bring in your trades on the Data page first.", "Look for years marked 'sale without a buy' and import an older tradebook for them."],
       },
       {
         id: "advance-tax",
@@ -203,27 +216,6 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         title: "Past losses",
         what: "Losses from earlier years (from that year's ITR) that you can set off against this year's gains.",
         steps: ["Enter the year, type of loss and the amount still left. The app applies the set-off rules and shows when each loss expires."],
-      },
-      {
-        id: "income",
-        href: "/app/income",
-        title: "Income sorting",
-        what: "Money that came into your bank accounts, grouped by payer and income tax head: salary, house property, business or profession, other sources, or not income.",
-        steps: ["Choose once what a payer's money is, such as Rent received or Freelance.", "Their other entries, and the ones you import later, are sorted the same way and counted in My tax by that head's rule."],
-      },
-      {
-        id: "ais",
-        href: "/app/ais",
-        title: "AIS check",
-        what: "Compares your Annual Information Statement with the app, so you catch missing salary, dividend, interest or share sales before filing.",
-        steps: ["Upload the AIS PDF with its password and fix anything marked Differs.", "Tap Use in My tax to count interest, dividends and TDS that are only in the AIS."],
-      },
-      {
-        id: "checks",
-        href: "/app/checks",
-        title: "Double check",
-        what: "Compares every income head and every data source with a second source, such as AIS, 26AS, Form 16, bank entries and your brokers' reports. Shows what is missing, different, saved twice or old.",
-        steps: ["Choose the year and fix what is marked in red first.", "Check yourself means that KuberFloww has nothing to compare that figure with."],
       },
       {
         id: "itr",
@@ -269,7 +261,6 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
 export interface ReportHelp {
   id: string;
   title: string;
-  usedIn: [string, string];
   steps: string[];
   note?: string;
 }
@@ -278,9 +269,8 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "upstox",
     title: "Upstox tradebook",
-    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
     steps: [
-      "Easiest: on the Brokers page tap Fetch Upstox holdings & trades and log in on Upstox's page. No fixed IP is needed. Trades for 3 years come in by themselves.",
+      "Easiest: on the Data page tap Fetch on Upstox and log in on Upstox's page. No fixed IP is needed. Trades for 3 years come in by themselves.",
       "File instead: Upstox app or website > Reports > Trade > Tradebook.",
       "Pick Equity, choose the financial year and download (Excel or CSV). Repeat for F&O and for each earlier year.",
     ],
@@ -288,18 +278,16 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "zerodha",
     title: "Zerodha tradebook",
-    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
     steps: [
       "Log in at console.zerodha.com > Reports > Tradebook.",
       "Choose segment Equity, pick the date range (up to about one year at a time) and download CSV.",
       "Repeat for F&O and for each earlier year.",
-      "Optional: to fetch holdings and today's trades automatically, create a free Personal app at developers.kite.trade, save its API key and secret in Settings, then tap Connect Zerodha on Import trades.",
+      "Optional: to fetch holdings and today's trades automatically, create a free Personal app at developers.kite.trade, save its API key and secret under Zerodha on the Data page, then tap Fetch.",
     ],
   },
   {
     id: "groww",
     title: "Groww order / trade history",
-    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
     steps: [
       "Groww app or website > Profile > Reports.",
       "Stocks: download Order history (or the stocks P&L report with trades) for each financial year.",
@@ -309,14 +297,12 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "kotak",
     title: "Kotak Neo trade book",
-    usedIn: ["/app/portfolio/import", "Portfolio > Import trades"],
     steps: ["Kotak Neo app or website > Reports > Trade book (or Transaction statement).", "Choose the dates and download Excel or CSV."],
     note: "If a column is not recognised, send us the first two lines of the file with your name and PAN hidden.",
   },
   {
     id: "cas",
     title: "Mutual fund CAS from CAMS + KFintech (full history of all funds)",
-    usedIn: ["/app/portfolio/mf-import", "Portfolio > Import mutual funds"],
     steps: [
       "Go to camsonline.com > Investors > Statements > CAS - CAMS+KFintech.",
       "Choose Detailed, period Specific period from your first investment till today, With zero balance folios.",
@@ -326,17 +312,15 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "mfcentral",
     title: "Mutual fund CAS from MF Central (other way to get the same CAS)",
-    usedIn: ["/app/portfolio/mf-import", "Portfolio > Import mutual funds"],
     steps: [
       "Log in at mfcentral.com with your PAN and mobile OTP.",
       "Go to Reports > CAS (Consolidated Account Statement), choose Detailed and the full period, and download the PDF.",
-      "Upload it on Import mutual funds. If the PDF asks for a password, it is the one MF Central shows or sets for you.",
+      "Choose it on the Data page. If the PDF asks for a password, it is the one MF Central shows or sets for you.",
     ],
   },
   {
     id: "depository",
     title: "NSDL / CDSL statement (all shares and funds on one date)",
-    usedIn: ["/app/portfolio/statement-import", "Portfolio > Import NSDL/CDSL statement"],
     steps: [
       "NSDL: the CAS comes by email every month you have transactions. Subscribe for email at nsdlcas.nsdl.com; older ones are on NSDL IDeAS (eservices.nsdl.com).",
       "CDSL: the CAS also comes by email every month. Use the CAS section on cdslindia.com, or ask your broker, to get it by email.",
@@ -348,7 +332,6 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "form16",
     title: "Form 16",
-    usedIn: ["/app/form16", "Tax > Form 16"],
     steps: [
       "Your employer issues it by 15 June each year. Download it from your company's HR or payroll portal, or ask HR.",
       "Upload the PDF. Add one Form 16 for each employer if you changed jobs.",
@@ -357,7 +340,6 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "ais",
     title: "AIS (Annual Information Statement)",
-    usedIn: ["/app/ais", "Tax > AIS check"],
     steps: [
       "Log in at incometax.gov.in > Annual Information Statement (AIS).",
       "Choose the financial year, open the AIS tile and download the PDF.",
@@ -367,11 +349,10 @@ export const REPORTS: ReportHelp[] = [
   {
     id: "bank",
     title: "Bank statement",
-    usedIn: ["/app/import", "Money > Bank import"],
     steps: [
       "Net banking > Accounts > Statement (or Download statement).",
       "Choose the dates and the CSV format (Excel works if you save it as CSV).",
-      "Upload it on Bank import and pick the account it belongs to.",
+      "Choose it on the Data page and pick the account it belongs to.",
     ],
   },
 ];

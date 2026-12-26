@@ -8,14 +8,15 @@ import {
   toPaise,
   type SalaryMonth,
 } from "@kuberflow/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
-import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
+import { FromFile } from "@/components/import-step";
+import { Card, ErrorNote, btnCls } from "@/components/ui";
 import { mayBeSaved, rememberOwner } from "@/lib/data-owner";
 import { db, userId } from "@/lib/db";
 import { pdfLines } from "@/lib/pdf";
 import { usePendingFile } from "@/lib/pending-file";
-import { TABLE_ACCEPT, readTable } from "@/lib/read-table";
+import { readTable } from "@/lib/read-table";
 
 type Row = SalaryMonth & { exists: boolean; include: boolean };
 
@@ -27,7 +28,6 @@ export default function SalaryStatementImport({
   existing: string[];
   onDone: () => void;
 }) {
-  const [password, setPassword] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [used, setUsed] = useState<string[]>([]);
@@ -37,12 +37,14 @@ export default function SalaryStatementImport({
   const [pans, setPans] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
 
+  const password = useRef("");
   usePendingFile("salary", (f, pw) => {
-    if (pw) setPassword(pw);
-    void read(f, pw);
+    password.current = pw;
+    void read(f);
   });
 
-  async function read(f: File, pw = password) {
+  async function read(f: File) {
+    const pw = password.current;
     setFile(f);
     setError(null);
     setMsg(null);
@@ -72,13 +74,7 @@ export default function SalaryStatementImport({
       );
     } catch (e) {
       const err = e as Error;
-      setError(
-        err.name === "PasswordException"
-          ? pw
-            ? "That password did not open the PDF."
-            : "This PDF is password protected. Type the password and press Read again."
-          : err.message,
-      );
+      setError(err.message);
     }
   }
 
@@ -119,7 +115,7 @@ export default function SalaryStatementImport({
           rows_imported: pick.length,
         });
       await rememberOwner(db(), uid, "pan", { ids: pans });
-      setMsg(`Saved ${pick.length} months of salary.`);
+      setMsg(`Saved ${pick.length} ${pick.length === 1 ? "month" : "months"} of salary.`);
       setRows([]);
       onDone();
     } catch (e) {
@@ -130,49 +126,13 @@ export default function SalaryStatementImport({
   }
 
   const count = rows.filter((r) => r.include).length;
+  if (!file) return <FromFile what="a month-wise salary statement (e-Kosh or payroll, Excel or PDF)" />;
   return (
-    <Card title="Import salary statement">
+    <Card title={`Check and save: ${file.name}`}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="opacity-80">
-          Upload a month-wise salary statement: the CG e-Kosh{" "}
-          <b>Yearly Salary / Deduction</b> report (Employee Corner), or your
-          payroll&apos;s Excel or PDF. Each month becomes a payslip. DA and
-          regular allowances go to &quot;Special allowance&quot;; GPF/NPS to
-          &quot;PF&quot;.
+          Each month becomes a payslip. DA and regular allowances go to &quot;Special allowance&quot;; GPF/NPS to &quot;PF&quot;.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Statement file (Excel, CSV or PDF)">
-            <input
-              type="file"
-              className={inputCls}
-              accept={`${TABLE_ACCEPT},.pdf,application/pdf`}
-              onChange={(e) =>
-                e.target.files?.[0] && void read(e.target.files[0])
-              }
-            />
-          </Field>
-          <Field label="Password (only if the file has one)">
-            <div className="flex gap-2">
-              <input
-                type="password"
-                autoComplete="off"
-                className={inputCls}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Used only on this device"
-              />
-              {file && (
-                <button
-                  type="button"
-                  className={btnCls}
-                  onClick={() => void read(file)}
-                >
-                  Read again
-                </button>
-              )}
-            </div>
-          </Field>
-        </div>
         <ErrorNote error={error} />
         {conflict && (
           <OwnerConflict
@@ -255,7 +215,7 @@ export default function SalaryStatementImport({
               disabled={busy || !count}
               onClick={() => void save()}
             >
-              {busy ? "Saving..." : `Save ${count} months`}
+              {busy ? "Saving..." : `Save ${count} ${count === 1 ? "month" : "months"}`}
             </button>
           </>
         )}

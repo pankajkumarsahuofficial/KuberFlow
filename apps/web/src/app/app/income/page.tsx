@@ -168,8 +168,8 @@ export default function IncomePage() {
         <Card>
           <p className="text-sm">
             No money received is saved for this year.{" "}
-            <Link href="/app/import" className="underline">
-              Import your bank statement
+            <Link href="/app/sync#upload" className="underline">
+              Bring in your bank statement
             </Link>
             .
           </p>

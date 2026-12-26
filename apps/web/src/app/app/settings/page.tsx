@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AndroidAppButton, AndroidAppHelp } from "@/components/android-app";
@@ -109,15 +108,6 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings and privacy</h1>
-      <Card title="Broker connections">
-        <p className="text-sm opacity-80">
-          API keys and tokens for Upstox, Zerodha and Groww are now on the{" "}
-          <Link href="/app/brokers" className="underline">
-            Brokers
-          </Link>{" "}
-          page.
-        </p>
-      </Card>
       <ErrorNote error={error} />
       <div className="app:hidden">
         <Card title="Android app">
