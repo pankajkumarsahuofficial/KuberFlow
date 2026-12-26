@@ -230,7 +230,7 @@ export const GUIDE_GROUPS: { title: string; pages: GuidePage[] }[] = [
         href: "/app/itr",
         title: "ITR",
         what: "Picks your ITR form, fills its schedules, and makes a checked file for the income tax portal. Also for correcting a return you already filed.",
-        steps: ["Open it when you file in June to August. Copy the numbers into the income tax portal or give the printout to your CA."],
+        steps: ["Fill what is still asked for, download the file, open it in the income tax Offline Utility, then upload and e-verify it on the portal yourself."],
       },
     ],
   },
