@@ -3,13 +3,13 @@
 import {
   assetMix,
   assetValue,
+  atMarketPrice,
   classOfAsset,
   classOfHolding,
   formatINR,
   mergeHoldings,
   type AssetClass,
   type AssetLike,
-  type MixHolding,
 } from "@kuberflow/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -58,7 +58,7 @@ export default function AssetMixCard({
       const [st, as] = await Promise.all([
         db()
           .from("statement_holdings")
-          .select("source,as_on,isin,name,kind,value_paise")
+          .select("source,as_on,isin,name,kind,qty,value_paise")
           .limit(5000),
         db()
           .from("assets")
@@ -67,15 +67,16 @@ export default function AssetMixCard({
           )
           .eq("closed", false),
       ]);
-      const hold: MixHolding[] = (st.data ?? []).map((r) => ({
+      const hold = (st.data ?? []).map((r) => ({
         source: r.source,
         asOn: r.as_on,
         isin: r.isin ?? "",
         name: r.name ?? r.isin,
-        kind: r.kind,
+        kind: r.kind as string,
+        qty: Number(r.qty),
         valuePaise: Number(r.value_paise),
       }));
-      const { held: merged, leftOut } = mergeHoldings(hold);
+      const { held: merged, leftOut } = mergeHoldings(atMarketPrice(hold));
       const out = merged.map((h) => ({
         cls: classOfHolding(h.name, h.kind, h.isin),
         name: h.name,

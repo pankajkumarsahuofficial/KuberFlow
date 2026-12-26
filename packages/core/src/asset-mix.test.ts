@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetMix, classOfAsset, classOfHolding, mergeHoldings } from "./asset-mix";
+import { assetMix, classOfAsset, classOfHolding, atMarketPrice, mergeHoldings } from "./asset-mix";
 
 describe("classOfHolding", () => {
   it("sorts holdings into classes", () => {
@@ -67,5 +67,18 @@ describe("assetMix", () => {
       ["stocks", 400, 0.8],
       ["debt_mf", 100, 0.2],
     ]);
+  });
+});
+
+describe("atMarketPrice", () => {
+  it("values Groww's API holdings at the latest statement price, not at the buy price", () => {
+    const row = (source: string, asOn: string, isin: string, qty: number, valuePaise: number) => ({ source, asOn, isin, name: isin, kind: "EQ", qty, valuePaise });
+    const rows = [
+      row("groww", "2026-12-26", "IN0020200146", 2, 200),
+      row("groww", "2026-12-26", "IN0020200088", 1, 100),
+      row("nsdl", "2026-10-31", "IN0020200146", 3, 330),
+      row("groww_statement", "2026-12-25", "IN0020200146", 3, 450),
+    ];
+    expect(atMarketPrice(rows).map((r) => r.valuePaise)).toEqual([300, 100, 330, 450]);
   });
 });
