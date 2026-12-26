@@ -1,6 +1,6 @@
 "use client";
 
-import { INCOME_KINDS, payerCategories } from "@kuberflow/core";
+import { fromPaise, INCOME_KINDS, payerCategories, payerOf } from "@kuberflow/core";
 import { db, listCategories, userId, type Category } from "@/lib/db";
 
 /** Value of a tax category that has not been made yet, in a category select. */
@@ -51,4 +51,25 @@ export async function learnedCategories(): Promise<Map<string, string>> {
     if (data.length < 1000) break;
   }
   return payerCategories(saved);
+}
+
+/** What the guesses on the Income sorting page look at besides the entries: net pay on payslips, and payers that money was sent to. */
+export async function guessContext(): Promise<{ netPays: { month: string; net: number }[]; paidTo: Set<string> }> {
+  const slips = await db().from("payslips").select("month,net_pay_paise");
+  if (slips.error) throw new Error(slips.error.message);
+  const paidTo = new Set<string>();
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await db()
+      .from("transactions")
+      .select("note")
+      .eq("kind", "expense")
+      .order("txn_date", { ascending: false })
+      .order("id")
+      .range(at, at + 999);
+    if (error) throw new Error(error.message);
+    for (const t of data) paidTo.add(payerOf((t.note as string | null) ?? ""));
+    if (data.length < 1000) break;
+  }
+  paidTo.delete("");
+  return { netPays: slips.data.map((p) => ({ month: p.month as string, net: fromPaise(Number(p.net_pay_paise ?? 0)) })), paidTo };
 }

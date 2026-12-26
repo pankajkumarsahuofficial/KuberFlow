@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { incomeKind, payerCategories, payerOf } from "./income-heads";
+import { guessCategory, parseBankTable, readableNarration } from "../bank-csv";
+import { guessIncome, incomeKind, payerCategories, payerOf } from "./income-heads";
 
 describe("payerOf", () => {
   it("finds the payer in common narrations", () => {
@@ -28,4 +29,59 @@ it("incomeKind: standard names and people's own names", () => {
   expect(incomeKind("Consulting fees")?.category).toBe("Freelance");
   expect(incomeKind("Own transfer or refund")?.head).toBe("Not income");
   expect(incomeKind("Pocket money")).toBeNull();
+});
+
+/** SBI layout: lines broken inside words, and a branch code at the end. Numbers and people are made up. */
+const sbi = (name: string) => `DEP TFR  ${name}  0099500000000 AT 00310 RAIPUR`;
+const TREASURY = sbi("NEFT*RBIS0GOCGEP*RBISH00100000001*Dis\r\ntrict Treasu");
+
+describe("SBI narrations", () => {
+  it("joins words broken over two lines", () => {
+    expect(readableNarration(TREASURY)).toBe("DEP TFR NEFT*RBIS0GOCGEP*RBISH00100000001*District Treasu");
+    expect(readableNarration("REVERSE\r\n  ATM WDL")).toBe("REVERSE ATM WDL");
+    expect(guessCategory("INTERES\r\nT CREDIT", "income")).toBe("Interest");
+    expect(parseBankTable([["Date", "Details", "Debit", "Credit"], ["25/06/2026", "INTERES\r\nT CREDIT", "", "259.00"]]).rows[0]!.description).toBe("INTEREST CREDIT");
+  });
+  it("finds the full payer", () => {
+    expect(payerOf(TREASURY)).toBe("DISTRICT TREASU");
+    expect(payerOf(sbi("NEFT*SCBL0036001*SCBLH10000000001*EDE\r\nLWEISS MUTUA"))).toBe("EDELWEISS MUTUA");
+    expect(payerOf(sbi("NEFT*UTIB0000052*AXNH100000000001*GR0\r\nWW INVEST TE"))).toBe("GROWW INVEST");
+    expect(payerOf(sbi("IMPS/600000000001/CNA-XX009-Groww I\r\nn/PTAAAAAAA"))).toBe("GROWW");
+    expect(payerOf(sbi("IMPS/600000000002/DBS-XX652-REFYNE \r\nF/Chhattisg"))).toBe("REFYNE");
+    expect(payerOf(sbi("UPI/CR/100000000001/RAMESH K/INDB/900\r\n0000000/NO R"))).toBe("RAMESH");
+  });
+  it("gives one payer for a name cut at different lengths, and none for a bare interest entry", () => {
+    expect(payerOf("CEMTEX DEP  ACHCr NACH000\r\n00000060757 CHEMMANUR CRED")).toBe("CHEMMANUR");
+    expect(payerOf("CEMTEX DEP  ACHCr NACH000000\r\n00008375 CHEMMANUR CREDITS AN")).toBe("CHEMMANUR");
+    for (const n of ["INTERES\r\nT CREDIT", "CEMTEX DEP \r\n  INT PAYOUT", "CEMTEX D\r\nEP  TRF"]) expect(payerOf(n)).toBe("");
+  });
+});
+
+describe("guessIncome", () => {
+  const ctx = { netPays: [{ month: "2026-05-01", net: 73580 }], paidTo: new Set(["RAMESH"]) };
+  const g = (note: string, amounts = [1000], date = "2026-06-25") => guessIncome(amounts.map((amount) => ({ note, amount, date })), ctx);
+  it("reads what the words say", () => {
+    expect(g(TREASURY)?.category).toBe("Salary");
+    expect(g(sbi("IMPS/600000000002/DBS-XX652-REFYNE \r\nF/Chhattisg"))?.category).toBe("Salary");
+    expect(g("INTERES\r\nT CREDIT")?.category).toBe("Interest");
+    expect(g("CEMTEX DEP \r\n  INT PAYOUT")?.category).toBe("Interest");
+    expect(g(sbi("NEFT*ICIC0099999*IN10000000000001*CEN\r\nTRAL DEPOSIT"))?.category).toBe("Interest");
+    expect(g("CEMTEX DEP  ITDTAX RE\r\nFUND 2026-27 AAAAA0000A")?.category).toBe("Own transfer or refund");
+    expect(g("REVERSE\r\n  ATM WDL")?.category).toBe("Own transfer or refund");
+    for (const n of ["SCBL0036001*S1*EDE\r\nLWEISS MUTUA", "HDFC0000240*H1*MI\r\nRAE ASSET MF", "HDFC0000240*H1*TM\r\nF REDEMPTION", "KKBK0000958*C1*MOT\r\nILAL OSWAL M", "HDFC0000240*H1*INV\r\nESCO MF A/C*"])
+      expect(g(sbi(`NEFT*${n}`))?.category).toBe("Sale of investments");
+  });
+  it("tells steady bond interest from a dividend", () => {
+    const ach = "CEMTEX DEP  ACHCr NACH000\r\n00000060757 CHEMMANUR CRED";
+    expect(g(ach, [493, 510, 493])).toMatchObject({ category: "Interest", likely: true });
+    expect(g(ach, [493])).toMatchObject({ category: "Dividend", likely: false });
+  });
+  it("knows salary by the net pay of a payslip", () => {
+    expect(g("NEFT-X1-ACME DESIGN LLP", [73580], "2026-05-31")?.category).toBe("Salary");
+    expect(g("NEFT-X1-ACME DESIGN LLP", [73580], "2026-12-31")).toBeNull();
+  });
+  it("only hints for people, and says nothing about strangers", () => {
+    expect(g("UPI/CR/1/RAMESH/INDB/x", [15000])).toMatchObject({ category: "Loan received or returned", likely: false });
+    expect(g("UPI/CR/1/SURESH/INDB/x", [15000])).toBeNull();
+  });
 });

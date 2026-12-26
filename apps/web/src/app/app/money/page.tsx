@@ -1,6 +1,6 @@
 "use client";
 
-import { formatINR, toPaise } from "@kuberflow/core";
+import { formatINR, readableNarration, toPaise } from "@kuberflow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, Field, btnCls, inputCls } from "@/components/ui";
 import AddCard from "@/components/add-card";
@@ -191,7 +191,7 @@ export default function MoneyPage() {
                     {t.kind === "transfer"
                       ? `${accName.get(t.account_id)} → ${accName.get(t.transfer_account_id ?? "")}`
                       : (catName.get(t.category_id ?? "") ?? "Uncategorised")}
-                    {t.note && <span className="opacity-60"> · {t.note}</span>}
+                    {t.note && <span className="opacity-60"> · {readableNarration(t.note)}</span>}
                   </p>
                   <p className="text-xs opacity-60">
                     {t.txn_date} · {accName.get(t.account_id)}

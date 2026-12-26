@@ -67,6 +67,19 @@ function iso(y: number, m: number, d: number): string | null {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/**
+ * SBI breaks a narration at a fixed width, inside words too: "NEFT*...*EDE\r\nLWEISS MUTUA". Where the break was a space,
+ * the next line starts with spaces, so the lines are joined with nothing in between.
+ */
+export const joinWrapped = (s: string) => s.replace(/ *\r?\n/g, (m) => (m.startsWith(" ") ? " " : "")).trim();
+
+/** A narration as a person would read it: one line, without the branch code SBI adds at the end. */
+export const readableNarration = (s: string) =>
+  joinWrapped(s)
+    .replace(/\s+\d{10,}\s+AT\s+\d{4,5}\s+[A-Z .]+$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 const num = (s: string | undefined) => {
   if (!s) return 0;
   const n = Number(s.replace(/[₹,\s]/g, "").replace(/(cr|dr)$/i, ""));
@@ -130,7 +143,7 @@ export function parseBankTable(table: string[][]): BankParseResult {
       skipped++;
       continue;
     }
-    rows.push({ date, description: r[ni] ?? "", amountPaise: Math.round(amount * 100), kind });
+    rows.push({ date, description: joinWrapped(r[ni] ?? ""), amountPaise: Math.round(amount * 100), kind });
   }
   return {
     rows,
@@ -160,7 +173,8 @@ const RULES: Array<[RegExp, string]> = [
   [/pharm|apollo|medplus|hospital|clinic|1mg|netmeds|practo/i, "Health"],
 ];
 
-export function guessCategory(description: string, kind: "income" | "expense"): string {
+export function guessCategory(narration: string, kind: "income" | "expense"): string {
+  const description = joinWrapped(narration);
   for (const [re, name] of RULES) {
     if (re.test(description)) {
       const incomeCats = ["Salary", "Dividend", "Interest"];
