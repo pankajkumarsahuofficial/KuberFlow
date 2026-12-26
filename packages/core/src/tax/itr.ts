@@ -152,6 +152,7 @@ export function schedule112A(
   }
   return [...rows.values()].map((r) => ({
     ...r,
+    qty: Math.round(r.qty * 1000) / 1000,
     salePrice: r2(r.saleValue / r.qty),
     saleValue: r2(r.saleValue),
     cost: r2(r.cost),
@@ -165,6 +166,7 @@ const csvCell = (v: string | number) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/** One line for each share bought before 1 February 2018 and one for all the others, as the return wants it. */
 export function schedule112ACsv(rows: Row112A[]): string {
   const head = [
     "Share/Unit acquired",
@@ -178,19 +180,12 @@ export function schedule112ACsv(rows: Row112A[]): string {
     "Expenditure wholly and exclusively in connection with transfer",
     "Balance",
   ];
-  const body = rows.map((r) => [
-    r.grandfathered
-      ? "On or before 31st January 2018"
-      : "After 31st January 2018",
-    r.isin,
-    r.name,
-    r.qty,
-    r.salePrice,
-    r.saleValue,
-    r.cost,
-    "",
-    r.expenses,
-    r.gain,
-  ]);
+  const newer = rows.filter((r) => !r.grandfathered);
+  const total = (k: "saleValue" | "cost" | "expenses" | "gain") => r2(newer.reduce((n, r) => n + r[k], 0));
+  const body: (string | number)[][] = rows
+    .filter((r) => r.grandfathered)
+    .map((r) => ["On or before 31st January 2018", r.isin, r.name, r.qty, r.salePrice, r.saleValue, r.cost, "", r.expenses, r.gain]);
+  if (newer.length)
+    body.push(["After 31st January 2018", "INNOTREQUIRD", "CONSOLIDATED", "", "", total("saleValue"), total("cost"), "", total("expenses"), total("gain")]);
   return [head, ...body].map((l) => l.map(csvCell).join(",")).join("\n") + "\n";
 }

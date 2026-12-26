@@ -119,12 +119,12 @@ export default function PortfolioPage() {
       .map((t) => {
         const key = t.isin || t.symbol;
         if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
-        return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
+        return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" };
       });
     const gains = computeGains(eq);
     const debtTrades = trades.filter(isDebtMf);
     for (const t of debtTrades) names.set(t.isin || t.symbol, t.symbol);
-    const debt = computeGains(debtTrades.map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })));
+    const debt = computeGains(debtTrades.map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" })));
     const debtGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
     const split = splitOtherFunds(gains.realised, otherFundKinds(trades));
     const realised = split.equity.filter((g) => fyOf(g.sellDate) === fy);

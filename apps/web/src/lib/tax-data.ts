@@ -233,7 +233,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
     .map((t) => {
       const key = t.isin || t.symbol;
       if (!names.has(key) || t.symbol.length < names.get(key)!.length) names.set(key, t.symbol);
-      return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price };
+      return { symbol: key, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" };
     });
   const elss = new Set(trades.filter((t) => t.segment === "MF" && isElssName(t.symbol)).map((t) => t.isin || t.symbol));
   const mfKeys = new Set(trades.filter((t) => t.segment === "MF").map((t) => t.isin || t.symbol));
@@ -244,7 +244,7 @@ export async function loadTaxData(fy: string, annualise: boolean): Promise<TaxDa
   const otherSum = (b: "STCG" | "LTCG") => otherReal.filter((g) => g.bucket === b).reduce((n, g) => n + g.gain, 0);
   // Debt mutual funds: gains are added to slab income.
   const debt = computeGains(
-    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" })),
   );
   const debtMfGain = debt.realised.filter((g) => fyOf(g.sellDate) === fy).reduce((n, g) => n + g.gain, 0);
   const fyGains = { INTRADAY: 0, STCG: 0, LTCG: 0 };

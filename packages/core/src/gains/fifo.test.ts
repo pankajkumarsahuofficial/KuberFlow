@@ -28,6 +28,17 @@ describe("computeGains", () => {
     expect(r.open).toEqual([]);
   });
 
+  it("sells the oldest units of a fund when an instalment falls on the same day", () => {
+    const r = computeGains([
+      { symbol: "F", date: "2021-05-03", side: "BUY", qty: 10, price: 100, fund: true },
+      { symbol: "F", date: "2025-04-08", side: "SELL", qty: 11, price: 240, fund: true },
+      { symbol: "F", date: "2025-04-08", side: "BUY", qty: 5, price: 240, fund: true },
+    ]);
+    expect(r.realised.map((g) => [g.bucket, g.qty])).toEqual([["LTCG", 10], ["STCG", 1]]);
+    expect(r.open).toEqual([{ symbol: "F", buyDate: "2025-04-08", qty: 4, price: 240 }]);
+    expect(r.unmatchedSells).toEqual([]);
+  });
+
   it("reports sells without a matching buy", () => {
     const r = computeGains([{ symbol: "SBIN", date: "2026-05-05", side: "SELL", qty: 3, price: 800 }]);
     expect(r.unmatchedSells).toHaveLength(1);

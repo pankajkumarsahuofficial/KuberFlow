@@ -1,6 +1,6 @@
 "use client";
 
-import { splitFixes, type SplitFix, type Trade } from "@kuberflow/core";
+import { splitBookings, splitFixes, type SplitFix, type Trade } from "@kuberflow/core";
 import { useEffect, useMemo, useState } from "react";
 import { Card, ErrorNote, btnCls } from "@/components/ui";
 import { mayBeSaved } from "@/lib/data-owner";
@@ -36,15 +36,20 @@ export default function SplitFixes({ trades, unmatched, onFixed }: { trades: Tra
     };
   }, [needed]);
 
-  const fixes = useMemo(
-    () =>
-      splitFixes(
-        unmatched,
-        reports.map((r) => r.lots),
-        trades.filter((t) => t.segment === "EQ").map((t) => ({ id: t.id, symbol: t.symbol, isin: t.isin, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
-      ),
-    [unmatched, reports, trades],
-  );
+  const fixes = useMemo(() => {
+    const shares = trades
+      .filter((t) => t.segment === "EQ")
+      .map((t) => ({ id: t.id, segment: t.segment, symbol: t.symbol, isin: t.isin, date: t.trade_date, side: t.side, qty: t.qty, price: t.price }));
+    const found = splitFixes(
+      unmatched,
+      reports.map((r) => r.lots),
+      shares,
+    );
+    // Booking entries saved next to the real purchases leave no sale unmatched: they show up as shares that are not there.
+    const listed = new Set(found.flatMap((f) => f.remove.map((t) => t.id)));
+    for (const t of splitBookings(shares, shares)) if (!listed.has(t.id)) found.push({ name: t.symbol, sellDate: t.date, remove: [t], setIsin: [], add: [] });
+    return found;
+  }, [unmatched, reports, trades]);
   if (!fixes.length) return error ? <ErrorNote error={error} /> : null;
 
   async function fix() {
@@ -96,8 +101,8 @@ export default function SplitFixes({ trades, unmatched, onFixed }: { trades: Tra
   return (
     <Card title={`Split corrections: ${count}`}>
       <p className="mb-2 text-sm opacity-80">
-        These shares were split. The split was saved as if it were a sale and a purchase, or the sale has the share&apos;s new ISIN, so the profit is wrong. Your broker&apos;s gains
-        report shows the real purchases.
+        These shares were split. The split was saved as if it were a sale and a purchase, or the sale has the share&apos;s new ISIN, so the profit or the number of
+        shares is wrong. The real purchases are already saved or come from your broker&apos;s gains report.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -114,7 +119,7 @@ export default function SplitFixes({ trades, unmatched, onFixed }: { trades: Tra
           <tbody>
             {fixes.flatMap((f) =>
               lines(f).map(([what, side, date, qty, price], i) => (
-                <tr key={`${f.name}${f.sellDate}${i}`} className="border-t border-black/5 dark:border-white/10">
+                <tr key={`${f.name}${f.sellDate}${f.remove[0]?.id}${i}`} className="border-t border-black/5 dark:border-white/10">
                   <td className="pr-2">{f.name}</td>
                   <td className="pr-2">{what}</td>
                   <td className="pr-2">{side}</td>
