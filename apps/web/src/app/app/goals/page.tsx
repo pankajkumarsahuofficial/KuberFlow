@@ -60,7 +60,7 @@ export default function GoalsPage() {
     const bal = [...balances(accounts, txns).values()];
     const priceOf = new Map((prices.data ?? []).map((p) => [p.symbol, Number(p.price)]));
     const lots = computeGains(
-      trades.filter((t) => t.segment !== "FO").map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+      trades.filter((t) => t.segment !== "FO").map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" })),
     ).open;
     for (const [k, v] of Object.entries(await fetchNavs(lots.map((l) => l.symbol)))) priceOf.set(k, v.nav);
     const eqKeys = eqSymbols(trades);

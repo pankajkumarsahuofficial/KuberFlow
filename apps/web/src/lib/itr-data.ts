@@ -9,6 +9,7 @@ import {
   mergeReturns,
   readItrJson,
   readItrPdf,
+  type FiledIncome,
   type FiledReturn,
   type GainBlock,
   type ItrBank,
@@ -48,6 +49,7 @@ export interface ItrExtras {
   debt: { short: RealisedGain[]; long: RealisedGain[] };
   loans: LoanView[];
   health: { insurer: string; policyNo: string }[];
+  /** Earlier returns. They are read after the rest, because opening the PDFs takes a while. */
   returns: FiledReturn[];
   /** Files in Tax records that look like a return but could not be read. */
   unread: string[];
@@ -80,7 +82,7 @@ function wanted(f: RecordFile, fy: string): boolean {
   return /itr.?v|ack/i.test(f.name) || /\.json$/i.test(f.name) || age <= 1;
 }
 
-async function recordedReturns(fy: string, p: Profile): Promise<Pick<ItrExtras, "returns" | "unread">> {
+export async function recordedReturns(fy: string, p: Profile): Promise<Pick<ItrExtras, "returns" | "unread">> {
   const returns: FiledReturn[] = [];
   const unread: string[] = [];
   // Without Tax records the details can still be typed or imported, so a failure here is not fatal.
@@ -105,17 +107,16 @@ export async function loadItrExtras(fy: string, data: TaxData): Promise<ItrExtra
   if (profileRow.error) throw new Error(profileRow.error.message);
   const profile = (profileRow.data as Profile) ?? {};
   const months = data.payslips.map((s) => `${s.month}-01`);
-  const [pay, slips, trades, loans, policies, records] = await Promise.all([
+  const [pay, slips, trades, loans, policies] = await Promise.all([
     db().from("tax_payments").select("paid_on,amount_paise,challan").eq("fy", fy),
     db().from("payslips").select("basic_paise,hra_paise").in("month", months),
     listTrades(),
     loadLoans(),
     db().from("insurance_policies").select("insurer,policy_no").eq("kind", "health"),
-    recordedReturns(fy, profile),
   ]);
   for (const r of [pay, slips]) if (r.error) throw new Error(r.error.message);
   const debt = computeGains(
-    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price })),
+    trades.filter(isDebtMf).map((t) => ({ symbol: t.isin || t.symbol, date: t.trade_date, side: t.side, qty: t.qty, price: t.price, fund: t.segment === "MF" })),
   ).realised.filter((g) => fyOf(g.sellDate) === fy);
   const isLong = (g: RealisedGain) => {
     const two = `${Number(g.buyDate.slice(0, 4)) + 2}${g.buyDate.slice(4)}`;
@@ -138,7 +139,8 @@ export async function loadItrExtras(fy: string, data: TaxData): Promise<ItrExtra
     debt: { short: debt.filter((g) => !isLong(g)), long: debt.filter(isLong) },
     loans: loans.views,
     health: (policies.data ?? []).map((p) => ({ insurer: p.insurer as string, policyNo: (p.policy_no as string | null) ?? "" })),
-    ...records,
+    returns: [],
+    unread: [],
   };
 }
 
@@ -153,6 +155,17 @@ export interface ItrDetails {
   /** Date each earlier year's return was filed. */
   filedOn: Record<string, string>;
   banks: ItrBank[];
+  income: IncomeRow[];
+  dividendQuarters?: number[];
+}
+
+/** One kind of income: what the app's data shows, what the first return of the year declared, and what goes in the file. */
+export interface IncomeRow {
+  key: "inSalary" | "inSavings" | "inDeposit" | "inDividends" | "inOther";
+  label: string;
+  app: number;
+  filed?: number;
+  used: number;
 }
 
 export function itrDetails(fy: string, x: ItrExtras, data: TaxData, typed: Typed): ItrDetails {
@@ -187,12 +200,30 @@ export function itrDetails(fy: string, x: ItrExtras, data: TaxData, typed: Typed
   found.ack = mine?.ack ?? "";
   found.ackDate = mine?.filedOn ?? "";
   const get = (key: string) => typed[key] || found[key] || "";
+  const declared = x.returns.filter((r) => r.fy === fy).reduce<FiledIncome>((all, r) => ({ ...r.income, ...all }), {});
+  const row = (key: IncomeRow["key"], label: string, app: number, filed?: number): IncomeRow => ({
+    key,
+    label,
+    app,
+    filed,
+    // Where the app has nothing yet, what the first return declared is the best figure there is.
+    used: typed[key] ? num(typed[key]) : app > 0 ? app : (filed ?? 0),
+  });
+  const income = [
+    row("inSalary", "Salary (gross)", data.input.salary, declared.salary),
+    row("inSavings", "Savings interest", data.savingsInterest, declared.savings),
+    row("inDeposit", "Deposit interest", data.depositInterest, declared.deposit),
+    row("inDividends", "Dividend", data.dividends, declared.dividends),
+    row("inOther", "Other income", data.receipts.other, declared.other),
+  ];
   const revised = typed.revised ? typed.revised === "yes" : !!mine;
   return {
     get,
     original: revised ? { ack: get("ack"), date: get("ackDate") } : null,
     filedOn: Object.fromEntries(data.pastLosses.live.map((l) => [l.fy, typed[`filed:${l.fy}`] || first(l.fy)?.filedOn || ""])),
     banks: all.banks,
+    income,
+    dividendQuarters: data.dividends > 0 ? undefined : declared.dividendQuarters,
   };
 }
 
@@ -243,6 +274,7 @@ export interface ItrChoices {
 /** Puts everything together for the builders of ITR-1 to ITR-4. */
 export function toItrInput(data: TaxData, x: ItrExtras, d: ItrDetails, c: ItrChoices): ItrInput {
   const i = data.input;
+  const income = (key: IncomeRow["key"]) => d.income.find((r) => r.key === key)!.used;
   const name = (x.profile.full_name ?? "").trim().split(/\s+/);
   const of = (b: string, rows: RealisedGain[]) => rows.filter((g) => g.bucket === b);
   const stcg = of("STCG", data.realised);
@@ -285,7 +317,7 @@ export function toItrInput(data: TaxData, x: ItrExtras, d: ItrDetails, c: ItrCho
     },
     banks: c.banks,
     original: d.original ?? undefined,
-    employer: i.salary > 0
+    employer: income("inSalary") > 0
       ? {
           name: d.get("employerName"),
           tan: d.get("employerTan").toUpperCase(),
@@ -296,12 +328,12 @@ export function toItrInput(data: TaxData, x: ItrExtras, d: ItrDetails, c: ItrCho
           pin: num(d.get("employerPin")) || undefined,
         }
       : undefined,
-    salary: { gross: i.salary, exempt: data.exemptAllowances, professionalTax: data.professionalTax, tds: data.tdsPaid, basic: x.basic, hra: x.hra },
+    salary: { gross: income("inSalary"), exempt: data.exemptAllowances, professionalTax: data.professionalTax, tds: data.tdsPaid, basic: x.basic, hra: x.hra },
     hraRent: num(d.get("rentPaid")) ? { rentPaid: num(d.get("rentPaid")), metro: d.get("metro") === "yes" } : undefined,
-    interest: { savings: data.savingsInterest, deposit: data.depositInterest, taxRefund: data.refundInterest },
-    otherIncome: data.receipts.other,
-    dividends: data.dividends,
-    dividendQuarters: byQuarter(data.dividendRows, (r) => r.pay_date, (r) => r.gross),
+    interest: { savings: income("inSavings"), deposit: income("inDeposit"), taxRefund: data.refundInterest },
+    otherIncome: income("inOther"),
+    dividends: income("inDividends"),
+    dividendQuarters: d.dividendQuarters ?? byQuarter(data.dividendRows, (r) => r.pay_date, (r) => r.gross),
     stcg: block(stcg, c.expenseRate),
     stcgQuarters: byQ(stcg),
     ltcgRows: c.rows112A,
