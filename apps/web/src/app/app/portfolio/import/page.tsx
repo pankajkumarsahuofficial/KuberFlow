@@ -1,7 +1,7 @@
 "use client";
 
 import { usePendingFile } from "@/lib/pending-file";
-import { findClientId, findHolder, markDuplicates, parseTradebook, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
+import { findClientId, findHolder, markDuplicates, parseTradebook, splitBookings, tradeOverlap, type Broker, type TradeRow } from "@kuberflow/core";
 import { readTable } from "@/lib/read-table";
 import { useState } from "react";
 import { OwnerConflict } from "@/components/clear-data";
@@ -54,6 +54,12 @@ export default function TradeImportPage() {
     }));
   }
 
+  /** Entries that only book a split of shares already saved count as saved too: they would add those shares twice. */
+  function marked(incoming: TradeRow[], saved: Awaited<ReturnType<typeof savedTrades>>, b: Broker) {
+    const booked = new Set(splitBookings(incoming, saved));
+    return markDuplicates(incoming, saved, b).map((r, i) => (booked.has(incoming[i]!) ? { ...r, duplicate: true } : r));
+  }
+
   usePendingFile("trades", (f) => void onFile(f));
 
   /** chosen: the broker picked by the user, for a file that does not say whose it is. */
@@ -79,7 +85,7 @@ export default function TradeImportPage() {
       setClient(c);
       setSkipped(parsed.skipped);
       const saved = await savedTrades();
-      if (await sameOwner(b, c, parsed.rows, saved)) setRows(markDuplicates(parsed.rows, saved, b));
+      if (await sameOwner(b, c, parsed.rows, saved)) setRows(marked(parsed.rows, saved, b));
     } catch (e) {
       setError(`Could not read the file: ${(e as Error).message}`);
     }
@@ -93,7 +99,7 @@ export default function TradeImportPage() {
       // Check again just before saving, in case the same file was imported in another tab meanwhile.
       const saved = await savedTrades();
       if (!(await sameOwner(broker, client, rows, saved))) return;
-      const fresh = markDuplicates(rows, saved, broker).filter((r) => !r.duplicate);
+      const fresh = marked(rows, saved, broker).filter((r) => !r.duplicate);
       await rememberOwner(db(), uid, broker, broker === "other" ? { ids: [], name: client.name } : ownerOf(client));
       if (fresh.length === 0) {
         setDone("Nothing new to import: all these trades are already saved.");
