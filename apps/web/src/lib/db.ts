@@ -75,11 +75,17 @@ export const listAccounts = async () =>
 export const listCategories = async () =>
   must(await db().from("categories").select("*").order("name")) as Category[];
 
+/** Every entry in the period, newest first. Reads in pages because the API returns at most 1000 rows a call. */
 export const listTxns = async (from?: string, to?: string) => {
-  let q = db().from("transactions").select("*").order("txn_date", { ascending: false }).order("created_at", { ascending: false });
-  if (from) q = q.gte("txn_date", from);
-  if (to) q = q.lte("txn_date", to);
-  return must(await q.limit(2000)) as Txn[];
+  const out: Txn[] = [];
+  for (let at = 0; ; at += 1000) {
+    let q = db().from("transactions").select("*").order("txn_date", { ascending: false }).order("created_at", { ascending: false }).order("id");
+    if (from) q = q.gte("txn_date", from);
+    if (to) q = q.lte("txn_date", to);
+    const page = must(await q.range(at, at + 999)) as Txn[];
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
 };
 
 /** Balance per account = opening + income - expense - transfers out + transfers in. Credit cards and loans go negative. */

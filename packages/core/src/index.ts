@@ -45,3 +45,6 @@ export * from "./itr/itr14-2026";
 export * from "./tax-records";
 export * from "./owner";
 export * from "./portal";
+export * from "./checks/form26as";
+export * from "./checks/gains-report";
+export * from "./checks/double-check";
